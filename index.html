@@ -3742,6 +3742,13 @@ function getPayHistory(sid) {
   return (h[sid] || []).sort(function(a,b){ return b.mo.localeCompare(a.mo); });
 }
 
+// 납부 ↔ 미납: 누를 때마다 지금 상태를 읽어서 반대로 바꾸고 표를 다시 그림
+function toggleWonbiPaid(mo, sid) {
+  var cur = !!getWonbiRecord(mo, sid).paid;
+  setWonbiField(mo, sid, 'paid', !cur);
+  renderWonbi();
+}
+
 function setWonbiField(mo, sid, field, val) {
   const d = loadWonbiData();
   if (!d[mo]) d[mo] = {};
@@ -3958,7 +3965,7 @@ function renderWonbi() {
       <td>
         <span id="wb-paid-${s.id}" class="${rec.paid?'wb-paid':'wb-unpaid'}"
           style="cursor:pointer;font-size:12px;padding:3px 8px;border-radius:6px;border:1px solid ${rec.paid?'rgba(62,207,142,0.4)':'rgba(247,95,95,0.3)'};background:${rec.paid?'rgba(62,207,142,0.1)':'rgba(247,95,95,0.08)'};"
-          onclick="setWonbiField('${mo}',${s.id},'paid',!${rec.paid})"
+          onclick="toggleWonbiPaid('${mo}',${s.id})"
           title="${rec.paid ? (getPayHistory(s.id).find(r=>r.mo===mo)||{}).paidDate||'납부완료' : '클릭하여 납부 처리'}">
           ${rec.paid ? '✅ ' + ((getPayHistory(s.id).find(r=>r.mo===mo)||{}).paidDate||'납부') : '미납'}
         </span>
