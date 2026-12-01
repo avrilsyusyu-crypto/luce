@@ -6513,6 +6513,10 @@ function renderEnrollTab() {
     box.innerHTML = '<div class="card" style="color:var(--muted);font-size:13px;">Firebase에 연결되지 않아 입학원서를 불러올 수 없습니다. 인터넷 연결을 확인해 주세요.</div>';
     return;
   }
+  if (au.currentUser && _enrollViewId) {
+    var fl = document.getElementById('enroll-filters'); if (fl) fl.innerHTML = '';
+    _renderEnrollViewer(box); return;
+  }
   if (!au.currentUser) {
     box.innerHTML =
       '<div class="card" style="max-width:380px;">' +
@@ -6561,6 +6565,7 @@ function renderEnrollList() {
   var box = document.getElementById('enroll-body');
   var au = _eAuth();
   if (!box || !au || !au.currentUser) return;
+  if (_enrollViewId) { _renderEnrollViewer(box); return; }
   renderEnrollFilters();
   var list = _enrollList.filter(function(d) { return _enrollFilter === 'all' || _eGroup(d) === _enrollFilter; });
   if (list.length === 0) {
@@ -6618,7 +6623,37 @@ function editEnrollMemo(id) {
   setEnrollStatus(id, 'consult', { consultMemo: _eClean(memo).slice(0, 100) });
 }
 
-function openEnrollDoc(id) { window.open(ENROLL_PAGE + '?admin&id=' + encodeURIComponent(id)); }
+// 원서 보기: 새 창 대신 입학원서 탭 안에 표시
+var _enrollViewId = null;
+function openEnrollDoc(id) {
+  _enrollViewId = id;
+  var md = document.getElementById('modal-detail'); if (md) md.classList.add('hidden');
+  var tab = document.getElementById('tab-enroll');
+  if (!tab.classList.contains('active')) { var btn = document.querySelector(".tab-btn[onclick*=\"'enroll'\"]"); switchTab('enroll', btn); }
+  else renderEnrollTab();
+  window.scrollTo(0, 0);
+}
+function closeEnrollDoc() { _enrollViewId = null; renderEnrollTab(); }
+window.addEventListener('message', function(e) {
+  if (e.data && e.data.type === 'enroll-closed') { _enrollViewId = null; renderEnrollTab(); toast('🗑 원서를 삭제했어요'); }
+});
+function _renderEnrollViewer(box) {
+  var d = _enrollList.find(function(x) { return x.id === _enrollViewId; }) || {};
+  var s0 = d.s || {};
+  var head = '<div class="flex" style="gap:8px;align-items:center;"><button class="btn btn-ghost btn-sm" onclick="closeEnrollDoc()">← 원서 목록</button>' +
+    '<strong style="font-size:15px;">' + _eEsc(s0.name || '') + ' 입학원서</strong>' +
+    '<span style="font-size:12px;color:var(--muted);">' + _eEsc((s0.school || '') + ' ' + (s0.grade || '')) + '</span>' +
+    (d.status === 'registered' ? ' <span class="tag tag-green">등록완료</span>' : d.status === 'consult' ? ' <span class="tag tag-purple">상담만</span>' : '') + '</div>' +
+    (d.id && d.status !== 'registered' ? '<div class="flex" style="gap:6px;"><button class="btn btn-green btn-sm" onclick="startEnrollRegister(\'' + d.id + '\')">➕ 학생 등록</button>' +
+      (d.status !== 'consult' ? '<button class="btn btn-ghost btn-sm" onclick="markEnrollConsult(\'' + d.id + '\')">💬 상담만</button>' : '') + '</div>' : '');
+  var cur = document.getElementById('enroll-viewer');
+  if (cur && cur.getAttribute('data-id') === _enrollViewId) {          // 원서 화면은 그대로 두고 위쪽 버튼만 갱신
+    document.getElementById('enroll-viewer-head').innerHTML = head; return;
+  }
+  box.innerHTML = '<div id="enroll-viewer-head" class="flex" style="justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">' + head + '</div>' +
+    '<iframe id="enroll-viewer" data-id="' + _eEsc(_enrollViewId) + '" title="입학원서" src="' + ENROLL_PAGE + '?admin&embed&id=' + encodeURIComponent(_enrollViewId) + '" ' +
+    'style="width:100%;height:calc(100vh - 190px);min-height:600px;border:1px solid var(--border);border-radius:12px;background:#fff;display:block;"></iframe>';
+}
 
 function startEnrollRegister(id) {
   var d = _enrollList.find(function(x) { return x.id === id; });
