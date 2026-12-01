@@ -593,70 +593,74 @@ function SignaturePad(wrap){
 /* =============================== 손글씨 상담 메모 ===============================
    캔버스 내부 좌표는 가로 1600 고정(화면 폭과 무관) → PNG로 enroll_inbox/{id}/memoInk 에 저장 */
 const Ink = (() => {
-  const W = 1600, H0 = 900, STEP = 600, HMAX = 4200;
-  let cv, ctx, tool = "pen", color = "#1d1d1f", drawing = false, last = null, penSeen = false;
-  let undo = [], dirty = false, saveT = null, docId = null, H = H0, touchY = null;
+  /* 빠른 필기를 위해: 획을 벡터(점 목록)로 기억 → 되돌리기는 다시 그리기,
+     저장(PNG 변환)은 펜을 놓고 4초 쉬었을 때·화면을 떠날 때만 비동기로 */
+  const W = 1600, H0 = 900, STEP = 600, HMAX = 4200, IDLE = 4000;
+  let cv, ctx, tool = "pen", color = "#1d1d1f", penSeen = false, touchY = null;
+  let H = H0, base = null, strokes = [], cur = null, dirty = false, saving = false, saveT = null, docId = null, rect = null, k = 1;
   const st = t => { const e = $("#inkSt"); if (e) e.textContent = t; };
-  function setSize(h, keep){
-    const img = keep ? ctx.getImageData(0, 0, cv.width, cv.height) : null;
-    H = h; cv.width = W; cv.height = H; cv.style.aspectRatio = W + " / " + H;
-    ctx.lineCap = "round"; ctx.lineJoin = "round"; if (img) ctx.putImageData(img, 0, 0);
-  }
-  const pt = e => { const r = cv.getBoundingClientRect(); const k = W / r.width; return { x:(e.clientX - r.left)*k, y:(e.clientY - r.top)*k, p:e.pressure || 0.5, k }; };
-  function snap(){ undo.push(ctx.getImageData(0, 0, W, H)); if (undo.length > 25) undo.shift(); }
-  function seg(a, b, pen){
-    ctx.globalCompositeOperation = tool === "eraser" ? "destination-out" : "source-over";
-    ctx.strokeStyle = color;
-    ctx.lineWidth = tool === "eraser" ? 34 : (pen ? 1.6 + b.p * 3.4 : 3.2);
+  function setSize(h){ H = h; cv.width = W; cv.height = H; cv.style.aspectRatio = W + " / " + H; ctx.lineCap = "round"; ctx.lineJoin = "round"; }
+  const P = e => ({ x:(e.clientX - rect.left) * k, y:(e.clientY - rect.top) * k, w: e.pointerType === "pen" ? 1.6 + (e.pressure || 0.5) * 3.4 : 3.2 });
+  function seg(s, a, b){
+    ctx.globalCompositeOperation = s.er ? "destination-out" : "source-over";
+    ctx.strokeStyle = s.c; ctx.lineWidth = s.er ? 34 : b.w;
     ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
   }
+  function drawStroke(s){ const p = s.p; if (p.length === 1) seg(s, p[0], { ...p[0], x:p[0].x + 0.1 }); for (let i = 1; i < p.length; i++) seg(s, p[i-1], p[i]); }
+  function redraw(){ ctx.globalCompositeOperation = "source-over"; ctx.clearRect(0, 0, W, H); if (base) ctx.drawImage(base, 0, 0); strokes.forEach(drawStroke); }
+  function schedule(ms){ clearTimeout(saveT); saveT = setTimeout(save, ms == null ? IDLE : ms); }
   function down(e){
     if (!docId) return;
     if (e.pointerType === "pen") penSeen = true;
     if (e.pointerType === "touch" && penSeen) { touchY = e.clientY; return; }   // 펜을 쓰는 중이면 손가락은 스크롤
-    e.preventDefault(); cv.setPointerCapture(e.pointerId);
-    clearTimeout(saveT); snap(); drawing = true; last = pt(e);
-    seg(last, { ...last, x:last.x + 0.1 }, e.pointerType === "pen");
+    e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch(_) {}
+    clearTimeout(saveT); rect = cv.getBoundingClientRect(); k = W / rect.width;
+    cur = { c: color, er: tool === "eraser", p: [P(e)] }; drawStroke(cur);
   }
   function move(e){
-    if (e.pointerType === "touch" && penSeen && !drawing){
-      if (touchY != null){ window.scrollBy(0, touchY - e.clientY); touchY = e.clientY; } return;
+    if (!cur){
+      if (e.pointerType === "touch" && touchY != null){ window.scrollBy(0, touchY - e.clientY); touchY = e.clientY; }
+      return;
     }
-    if (!drawing) return; e.preventDefault();
+    e.preventDefault();
     const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
-    for (const ev of evs){ const p = pt(ev); seg(last, p, e.pointerType === "pen"); last = p; }
+    for (const ev of (evs.length ? evs : [e])){ const q = P(ev), l = cur.p[cur.p.length - 1];
+      if (Math.abs(q.x - l.x) + Math.abs(q.y - l.y) < 1.2) continue; cur.p.push(q); seg(cur, l, q); }
   }
-  function up(){ touchY = null; if (!drawing) return; drawing = false; dirty = true; st("입력 중…"); clearTimeout(saveT); saveT = setTimeout(save, 1500); }
-  function blank(){ const d = ctx.getImageData(0, 0, W, H).data; for (let i = 3; i < d.length; i += 16) if (d[i]) return false; return true; }
+  function up(){ touchY = null; if (!cur) return; strokes.push(cur); cur = null; dirty = true; st("✏️ 쓰는 중 — 잠시 멈추면 저장돼요"); schedule(); }
   async function save(){
-    clearTimeout(saveT); if (!dirty || !docId) return; dirty = false;
-    const id = docId, empty = blank();
-    const patch = { memoInk: empty ? "" : cv.toDataURL("image/png"), memoInkH: H, memoInkAt: Date.now() };
-    st("저장 중…");
-    try { await store.update(id, patch); if (curDoc && curDoc.id === id) Object.assign(curDoc, patch);
+    clearTimeout(saveT); if (!dirty || !docId || cur) return;
+    if (saving) { schedule(1000); return; }
+    saving = true; dirty = false; const id = docId; st("저장 중…");
+    try {
+      const empty = !base && !strokes.some(s => !s.er);
+      const url = empty ? "" : await new Promise((res, rej) => cv.toBlob(b => { if (!b) return rej(new Error("blob")); const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(b); }, "image/png"));
+      const patch = { memoInk: url, memoInkH: H, memoInkAt: Date.now() };
+      await store.update(id, patch); if (curDoc && curDoc.id === id) Object.assign(curDoc, patch);
       const t = new Date(); st("✅ 저장됨 " + String(t.getHours()).padStart(2,"0") + ":" + String(t.getMinutes()).padStart(2,"0"));
       if (EMBED) { try { parent.postMessage({ type: "enroll-saved" }, "*"); } catch(e) {} }
     } catch(e){ console.error(e); dirty = true; st("⚠️ 저장 실패"); toast("손글씨 메모를 저장하지 못했습니다 (인터넷 확인)"); }
+    saving = false;
   }
   function init(){
-    cv = $("#inkCv"); ctx = cv.getContext("2d"); setSize(H0);
+    cv = $("#inkCv"); ctx = cv.getContext("2d", { desynchronized: true }) || cv.getContext("2d"); setSize(H0);
     cv.addEventListener("pointerdown", down); cv.addEventListener("pointermove", move);
-    ["pointerup","pointercancel","pointerleave"].forEach(t => cv.addEventListener(t, up));
+    ["pointerup","pointercancel"].forEach(t => cv.addEventListener(t, up));
     $$("#ink [data-tool]").forEach(b => b.onclick = () => { tool = b.dataset.tool; $$("#ink [data-tool]").forEach(x => x.classList.toggle("on", x === b)); });
     $$("#ink [data-color]").forEach(b => b.onclick = () => { color = b.dataset.color; tool = "pen";
       $$("#ink [data-color]").forEach(x => x.classList.toggle("on", x === b)); $$("#ink [data-tool]").forEach(x => x.classList.toggle("on", x.dataset.tool === "pen")); });
-    $("#inkUndo").onclick = () => { if (!undo.length) return; const im = undo.pop(); if (im.height !== H) setSize(im.height); ctx.putImageData(im, 0, 0); dirty = true; clearTimeout(saveT); saveT = setTimeout(save, 800); };
-    $("#inkClear").onclick = () => { if (blank()) return; if (!confirm("손글씨 메모를 모두 지울까요?")) return; snap(); ctx.clearRect(0, 0, W, H); dirty = true; save(); };
-    $("#inkMore").onclick = () => { if (H >= HMAX) return toast("더 이상 늘릴 수 없어요"); setSize(Math.min(HMAX, H + STEP), true); dirty = true; clearTimeout(saveT); saveT = setTimeout(save, 800); };
+    $("#inkUndo").onclick = () => { if (!strokes.length) return toast("되돌릴 획이 없어요"); strokes.pop(); redraw(); dirty = true; schedule(); };
+    $("#inkClear").onclick = () => { if (!base && !strokes.length) return; if (!confirm("손글씨 메모를 모두 지울까요?")) return; base = null; strokes = []; redraw(); dirty = true; save(); };
+    $("#inkMore").onclick = () => { if (H >= HMAX) return toast("더 이상 늘릴 수 없어요"); setSize(Math.min(HMAX, H + STEP)); redraw(); dirty = true; schedule(); };
     window.addEventListener("pagehide", save); document.addEventListener("visibilitychange", () => { if (document.hidden) save(); });
     $("#btnBack").addEventListener("click", save, true);
   }
   function load(d){
     if (dirty) save();
-    docId = d.id; undo = []; dirty = false; clearTimeout(saveT);
-    setSize(Math.max(H0, Math.min(HMAX, +d.memoInkH || H0)));
+    docId = d.id; strokes = []; cur = null; base = null; dirty = false; clearTimeout(saveT);
+    setSize(Math.max(H0, Math.min(HMAX, +d.memoInkH || H0))); redraw();
     st(d.memoInkAt ? "마지막 저장 " + new Date(d.memoInkAt).toLocaleString("ko-KR", { month:"numeric", day:"numeric", hour:"2-digit", minute:"2-digit" }) : "");
-    if (d.memoInk){ const im = new Image(); im.onload = () => { if (docId === d.id) ctx.drawImage(im, 0, 0); }; im.src = d.memoInk; }
+    if (d.memoInk){ const im = new Image(); im.onload = () => { if (docId === d.id){ base = im; redraw(); } }; im.src = d.memoInk; }
   }
   return { init, load, save };
 })();
