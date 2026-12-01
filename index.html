@@ -545,7 +545,7 @@ input::placeholder { color: var(--muted); }
     <button class="tab-btn" onclick="switchTab('students', this)">👥 학생 현황</button>
     <button class="tab-btn" onclick="switchTab('enroll', this)">📝 입학원서 <span id="enroll-badge" style="display:none;background:var(--red);color:#fff;border-radius:10px;padding:0 6px;font-size:11px;margin-left:2px;"></span></button>
     <button class="tab-btn" onclick="switchTab('wonbi', this)">💰 원비</button>
-    <button class="tab-btn" onclick="window.open('ledger.html')" title="학원 가계부 (새 창)">📒 가계부</button>
+    <button class="tab-btn" onclick="switchTab('ledger', this)">📒 가계부</button>
     <button class="tab-btn" onclick="switchTab('grades', this)">🏆 성적 관리</button>
     <button class="tab-btn" onclick="switchTab('export', this)">📊 데이터 내보내기</button>
   </div>
@@ -1303,6 +1303,15 @@ input::placeholder { color: var(--muted); }
         </table>
       </div>
     </div>
+  </div>
+
+  <!-- ══ TAB: 가계부 (ledger.html을 이 화면 안에 표시) ══════════════════ -->
+  <div id="tab-ledger" class="tab-content">
+    <div class="flex" style="justify-content:flex-end;margin:-8px 0 8px;">
+      <button class="btn btn-ghost btn-sm" onclick="window.open('ledger.html')" title="가계부만 크게 보기">↗ 새 창으로 크게 보기</button>
+    </div>
+    <iframe id="ledger-frame" title="학원 가계부"
+      style="width:100%;height:calc(100vh - 170px);min-height:560px;border:1px solid var(--border);border-radius:12px;background:#fff;display:block;"></iframe>
   </div>
 
   <!-- ══ TAB: 입학원서 (아이패드 전자 원서 연동) ══════════════════ -->
@@ -6649,9 +6658,13 @@ openDetailModal = function(id) {
   }
 };
 
-// 탭 전환 시 입학원서 탭 그리기
+// 탭 전환 시 입학원서 탭 그리기 / 가계부는 처음 열 때 불러오기
 var _origSwitchTab = switchTab;
-switchTab = function(name, btn) { _origSwitchTab(name, btn); if (name === 'enroll') renderEnrollTab(); };
+switchTab = function(name, btn) {
+  _origSwitchTab(name, btn);
+  if (name === 'enroll') renderEnrollTab();
+  if (name === 'ledger') { var f = document.getElementById('ledger-frame'); if (f && !f.getAttribute('src')) f.setAttribute('src', 'ledger.html'); }
+};
 
 window.addEventListener('load', function() { setTimeout(initEnrollSync, 300); });
 
