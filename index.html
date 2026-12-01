@@ -1439,6 +1439,14 @@ input::placeholder { color: var(--muted); }
       </div>
       <div class="day-schedule" id="day-schedule-inputs" style="border-top:none;border-radius:0 0 8px 8px;"></div>
     </div>
+    <div id="f-eff-wrap" class="mt12" style="display:none;background:rgba(46,111,218,0.06);border:1px solid rgba(46,111,218,0.2);border-radius:8px;padding:10px 12px;">
+      <div class="flex" style="gap:10px;flex-wrap:wrap;align-items:center;">
+        <label style="font-size:12px;font-weight:700;color:var(--accent);">📅 요일·시간 변경 적용일</label>
+        <input type="date" id="f-eff-date" style="width:170px;">
+      </div>
+      <div style="font-size:11px;color:var(--muted);margin-top:6px;line-height:1.6;">요일·시간을 바꾸면 <strong>이 날짜부터</strong> 출결·시간표·원비에 새 일정이 적용되고, 그 전 날짜는 기존 일정 그대로 남아요.</div>
+      <div id="f-sched-hist" style="font-size:11px;color:var(--muted);margin-top:8px;line-height:1.8;"></div>
+    </div>
 
     <!-- 할인 -->
     <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:14px 0 8px;">할인 설정</div>
@@ -1932,6 +1940,37 @@ function timeToSlot(t) {
   return (h - 15) * 2 + (m >= 30 ? 1 : 0);
 }
 
+// ─── 요일·시간 변경 이력 ───────────────────────────────
+// s.daysHist = [{from:'0000-00-00', days:{...}}, {from:'2026-12-08', days:{...}}]  (from 날짜부터 적용)
+// s.days 는 항상 가장 최근(마지막) 일정
+function daysOn(s, ymd) {
+  var h = s && s.daysHist;
+  if (!h || !h.length || !ymd) return (s && s.days) || {};
+  var cur = null;
+  for (var i = 0; i < h.length; i++) if (h[i].from <= ymd) cur = h[i];
+  return (cur ? cur.days : h[0].days) || {};
+}
+function daysOnToday(s) { return daysOn(s, toLocalDateStr(new Date())); }
+function fmtDays(days) {
+  days = days || {};
+  var a = DAYS_ALL.filter(function(d) { return days[d]; }).map(function(d) { return d + ' ' + days[d].in + '~' + days[d].out; });
+  return a.length ? a.join(', ') : '수업 없음';
+}
+function upcomingSched(s) {
+  var t = toLocalDateStr(new Date());
+  return (s.daysHist || []).find(function(h) { return h.from > t; }) || null;
+}
+function schedHistHtml(s) {
+  var h = s.daysHist || [];
+  if (h.length < 2) return '';
+  return h.map(function(x, i) {
+    var to = h[i + 1] ? (function() { var d = new Date(h[i + 1].from + 'T00:00:00'); d.setDate(d.getDate() - 1); return toLocalDateStr(d).slice(2).replace(/-/g, '.'); })() : '';
+    var from = x.from === '0000-00-00' ? '' : x.from.slice(2).replace(/-/g, '.');
+    var label = (from || '처음') + ' ~ ' + (to || '');
+    return '<div><span style="display:inline-block;min-width:118px;color:var(--text);font-weight:600;">' + label + '</span>' + fmtDays(x.days) + '</div>';
+  }).join('');
+}
+
 function getFriendDiscount(s) {
   if (!s.friend || !s.friendStart) return 0;
   const start = new Date(s.friendStart + '-01');
@@ -2002,8 +2041,8 @@ function getDaysSummary(s) {
 }
 
 function getTimeRange(s, day) {
-  if (!s.days || !s.days[day]) return '';
-  const {in: inn, out} = s.days[day];
+  const _sd = daysOnToday(s); if (!_sd[day]) return '';
+  const {in: inn, out} = _sd[day];
   return `${inn}~${out}`;
 }
 
@@ -2061,8 +2100,8 @@ function renderTimetable() {
   });
   active.forEach(s => {
     days.forEach(d => {
-      if (!s.days || !s.days[d]) return;
-      const {in: inn, out} = s.days[d];
+      const _sd = daysOnToday(s); if (!_sd[d]) return;
+      const {in: inn, out} = _sd[d];
       const startSlot = timeToSlot(inn);
       const endSlot   = timeToSlot(out);
       for (let si = startSlot; si < endSlot; si++) {
@@ -2155,11 +2194,11 @@ function renderStudentTable() {
   const tbody = document.getElementById('stu-tbody');
   tbody.innerHTML = active.map(s => {
     const dayStr = DAYS_ALL.map(d =>
-      `<div class="day-tag ${s.days && s.days[d] ? 'day-on' : 'day-off'}">${d}</div>`
+      `<div class="day-tag ${daysOnToday(s)[d] ? 'day-on' : 'day-off'}">${d}</div>`
     ).join('');
 
-    const timeStr = DAYS_ALL.filter(d => s.days && s.days[d])
-      .map(d => `<div style="font-size:11px;color:var(--muted);white-space:nowrap">${d} ${s.days[d].in}~${s.days[d].out}</div>`)
+    const timeStr = DAYS_ALL.filter(d => daysOnToday(s)[d])
+      .map(d => `<div style="font-size:11px;color:var(--muted);white-space:nowrap">${d} ${daysOnToday(s)[d].in}~${daysOnToday(s)[d].out}</div>`)
       .join('');
 
     const disc = discountTags(s);
@@ -2179,7 +2218,7 @@ function renderStudentTable() {
       <td style="color:var(--muted)">${s.school} · ${s.grade}</td>
       <td><span class="tag tag-blue">${s.cls}</span></td>
       <td><div class="days-cell">${dayStr}</div></td>
-      <td><div style="display:flex;flex-direction:column;gap:2px">${timeStr}</div></td>
+      <td><div style="display:flex;flex-direction:column;gap:2px">${timeStr}${(function(){ var u = upcomingSched(s); return u ? `<div style="font-size:10px;color:var(--accent);font-weight:700;white-space:nowrap;">📅 ${u.from.slice(5).replace('-','/')}부터 변경</div>` : ''; })()}</div></td>
       <td style="font-family:'DM Mono',monospace">${(s.base||0).toLocaleString()}</td>
       <td>${disc || '<span style="color:var(--muted)">—</span>'}</td>
       <td style="font-weight:700;color:var(--accent);font-family:'DM Mono',monospace">${final.toLocaleString()}원</td>
@@ -2212,10 +2251,10 @@ function openDetailModal(id) {
   const discTotal = getDiscount(s);
   const final = getFinal(s);
 
-  const scheduleRows = DAYS_ALL.filter(d => s.days && s.days[d]).map(d =>
+  const scheduleRows = DAYS_ALL.filter(d => daysOnToday(s)[d]).map(d =>
     `<div class="detail-row">
       <span class="detail-label">${d}요일</span>
-      <span class="detail-value">${s.days[d].in} ~ ${s.days[d].out}</span>
+      <span class="detail-value">${daysOnToday(s)[d].in} ~ ${daysOnToday(s)[d].out}</span>
     </div>`
   ).join('');
 
@@ -2647,7 +2686,7 @@ function renderCalPopup() {
       var dt  = new Date(y, m, d2);
       var dow = DAYS[dt.getDay()];
       var ymd2 = toLocalDateStr(dt);
-      if (s.days[dow] && !isSchoolClosed(ymd2)) schoolDays.add(ymd2);
+      if (daysOn(s, ymd2)[dow] && !isSchoolClosed(ymd2)) schoolDays.add(ymd2);
     }
   });
 
@@ -2789,7 +2828,7 @@ function renderCalPopupGeneric() {
         var dt2  = new Date(y, m, d2);
         var dow2 = DAYS2[dt2.getDay()];
         var ymd2 = toLocalDateStr(dt2);
-        if (s.days[dow2] && !isSchoolClosed(ymd2)) schoolDays.add(ymd2);
+        if (daysOn(s, ymd2)[dow2] && !isSchoolClosed(ymd2)) schoolDays.add(ymd2);
       }
     });
   }
@@ -2968,7 +3007,7 @@ function getDayOfWeek(ymd) {
 // 해당 날짜 요일에 수업 있는 학생만 반환
 function getStudentsForDate(ymd) {
   const dow = getDayOfWeek(ymd);
-  return students.filter(s => !s.withdrawn && s.days && s.days[dow]);
+  return students.filter(s => !s.withdrawn && daysOn(s, ymd)[dow]);
 }
 // 보충 포함 전체 (타임테이블·체크리스트용)
 function getAllStudentsForDate(ymd) {
@@ -3072,8 +3111,8 @@ function openMakeupModal(origYmd, sid) {
     const d = new Date(base); d.setDate(base.getDate() + offset);
     const ymd = d.toISOString().split('T')[0];
     const dow = DOW_MAP[d.getDay()];
-    if (s && s.days && s.days[dow] && !isSchoolClosed(ymd)) {
-      nextDates.push({ ymd, dow, time: s.days[dow].in + '~' + s.days[dow].out });
+    if (s && daysOn(s, ymd)[dow] && !isSchoolClosed(ymd)) {
+      nextDates.push({ ymd, dow, time: daysOn(s, ymd)[dow].in + '~' + daysOn(s, ymd)[dow].out });
     }
   }
 
@@ -3102,7 +3141,7 @@ function openMakeupModal(origYmd, sid) {
   selectCalDateG(defaultYmd);
   // 보충 시간 기본값: 이미 잡힌 보충 시간 → 없으면 결석한 수업과 같은 시간
   var exT = existingMakeupDate && ms[existingMakeupDate][sid];
-  var origSched = s && s.days ? s.days[getDayOfWeek(origYmd)] : null;
+  var origSched = s ? daysOn(s, origYmd)[getDayOfWeek(origYmd)] : null;
   mkFillTime('makeup', exT && exT.in ? exT : origSched, existingMakeupDate && !(exT && exT.in));
   document.getElementById('modal-makeup').classList.remove('hidden');
 }
@@ -3153,7 +3192,7 @@ function setAllPresent() {
   var DOW_MAP = {0:'일',1:'월',2:'화',3:'수',4:'목',5:'금',6:'토'};
   var dow = DOW_MAP[new Date(ymd+'T00:00:00').getDay()];
   var todayStu = students.filter(function(s){
-    return !s.withdrawn && s.days && s.days[dow] && !isSchoolClosed(ymd);
+    return !s.withdrawn && daysOn(s, ymd)[dow] && !isSchoolClosed(ymd);
   });
   // 보충 학생도 포함
   var makeupStu = getMakeupStudentsForDate(ymd);
@@ -3244,7 +3283,7 @@ function renderAttendance() {
 
   const grid = slots.map(() => []);
   todayStudents.forEach(s => {
-    const sc = s.days[dow];
+    const sc = daysOn(s, ymd)[dow];
     for (let i = slotIdx(sc.in); i < slotIdx(sc.out); i++) if (grid[i]) grid[i].push({ s: s, mk: null });
   });
   makeupItems.concat(regMakeups).forEach(m => {
@@ -3308,13 +3347,13 @@ function renderAttendance() {
 
   // ── 체크리스트 (시간순 정렬)
   const sorted = [...todayStudents].sort((a, b) => {
-    const ta = a.days[dow].in, tb = b.days[dow].in;
+    const ta = daysOn(a, ymd)[dow].in, tb = daysOn(b, ymd)[dow].in;
     return ta < tb ? -1 : ta > tb ? 1 : 0;
   });
 
   function makeCheckRow(s, isMakeup, origDate, mkTime) {
     const status = dayAtt[s.id] || (isMakeup ? 'makeup' : 'none');
-    const sched  = isMakeup ? null : s.days[dow];
+    const sched  = isMakeup ? null : daysOn(s, ymd)[dow];
     const origStr = origDate ? `${origDate.slice(5).replace('-','/')} 결석 보충` : '보충';
     const timeStr = sched
       ? `${sched.in}~${sched.out}`
@@ -3419,7 +3458,7 @@ function renderAttendance() {
                 : '보충 미지정'
               : (origAbsDate
                 ? `${origAbsDate.slice(5).replace('-','/')} 결석분`
-                : s.days[dow] ? s.days[dow].in+'~'+s.days[dow].out : '');
+                : daysOn(s, ymd)[dow] ? daysOn(s, ymd)[dow].in+'~'+daysOn(s, ymd)[dow].out : '');
             const changeBtn = st === 'absent'
               ? `<button onclick="openMakeupModal('${ymd}',${s.id})" style="font-size:10px;padding:2px 7px;border-radius:5px;border:1px solid ${makeupYmd?'rgba(26,158,110,0.4)':'rgba(79,142,247,0.4)'};background:${makeupYmd?'rgba(26,158,110,0.1)':'rgba(79,142,247,0.08)'};color:${makeupYmd?'var(--green)':'var(--accent)'};cursor:pointer;margin-left:6px;">${makeupYmd?'📅 변경':'📅 지정'}</button>`
               : '';
@@ -3476,8 +3515,8 @@ function openMakeupTimeModal(ymd, sid) {
   _mkTimeYmd = ymd; _mkTimeSid = sid;
   const s = students.find(x => x.id === sid);
   const e = (loadMakeupSchedule()[ymd] || {})[sid];
-  const origSched = s && s.days && e && e.origDate ? s.days[getDayOfWeek(e.origDate)] : null;
-  const anySched = s && s.days ? s.days[DAYS_ALL.find(d => s.days[d])] : null;
+  const origSched = s && e && e.origDate ? daysOn(s, e.origDate)[getDayOfWeek(e.origDate)] : null;
+  const anySched = s ? daysOn(s, ymd)[DAYS_ALL.find(d => daysOn(s, ymd)[d])] : null;
   document.getElementById('mktime-title').textContent = `⏰ ${s ? s.name : ''} 보충 시간`;
   document.getElementById('mktime-desc').textContent = `${ymd.slice(5).replace('-','/')} (${getDayOfWeek(ymd)}) 보충` +
     (e && e.origDate ? ` · ${e.origDate.slice(5).replace('-','/')} 결석분` : '');
@@ -3841,7 +3880,7 @@ function getStudentSessions(s) {
     const date = mo + '-' + String(d).padStart(2,'0');
     if (isSchoolClosed(date)) continue;
     const dow = DOW_MAP[new Date(date + 'T00:00:00').getDay()];
-    if (s.days && s.days[dow]) count++;
+    if (daysOn(s, date)[dow]) count++;
   }
   return count;
 }
@@ -4104,9 +4143,9 @@ function renderFbTodayStudents() {
   var DOW_MAP = {0:'일',1:'월',2:'화',3:'수',4:'목',5:'금',6:'토'};
   var dow = DOW_MAP[new Date(ymd + 'T00:00:00').getDay()];
   var todayStus = students.filter(function(s) {
-    return !s.withdrawn && s.days && s.days[dow];
+    return !s.withdrawn && daysOn(s, ymd)[dow];
   }).sort(function(a, b) {
-    return a.days[dow].in < b.days[dow].in ? -1 : 1;
+    return daysOn(a, ymd)[dow].in < daysOn(b, ymd)[dow].in ? -1 : 1;
   });
 
   if (todayStus.length === 0) {
@@ -4120,7 +4159,7 @@ function renderFbTodayStudents() {
     html += '<div class="fb-stu-tag" data-name="' + s.name + '" style="display:inline-flex;align-items:center;gap:4px;background:var(--surface2);border:1px solid var(--border);border-radius:20px;padding:3px 10px;font-size:12px;cursor:pointer;">' +
       '<span style="font-weight:700;">' + s.name + '</span>' +
       '<span style="color:var(--muted);">' + s.grade + '</span>' +
-      '<span style="color:var(--muted);font-size:10px;">' + s.days[dow].in + '</span>' +
+      '<span style="color:var(--muted);font-size:10px;">' + daysOn(s, ymd)[dow].in + '</span>' +
       '</div>';
   }
   el.innerHTML = html;
@@ -4155,9 +4194,9 @@ function insertTodayNames() {
   var DOW_MAP = {0:'일',1:'월',2:'화',3:'수',4:'목',5:'금',6:'토'};
   var dow = DOW_MAP[new Date(ymd + 'T00:00:00').getDay()];
   var todayStus = students.filter(function(s) {
-    return !s.withdrawn && s.days && s.days[dow];
+    return !s.withdrawn && daysOn(s, ymd)[dow];
   }).sort(function(a, b) {
-    return a.days[dow].in < b.days[dow].in ? -1 : 1;
+    return daysOn(a, ymd)[dow].in < daysOn(b, ymd)[dow].in ? -1 : 1;
   });
 
   if (todayStus.length === 0) { toast('⚠️ 오늘 수업 학생이 없어요'); return; }
@@ -4518,7 +4557,7 @@ function renderMonthly() {
 
     dates.forEach(function(dt) {
       var dow = dt.dow;
-      var isSchoolDay = s.days && s.days[dow] && !isSchoolClosed(dt.ymd);
+      var isSchoolDay = daysOn(s, dt.ymd)[dow] && !isSchoolClosed(dt.ymd);
       // 보충 예정일 체크
       var isMakeupDay = ms[dt.ymd] && ms[dt.ymd][s.id];
       var status = (att[dt.ymd] && att[dt.ymd][s.id]) ? att[dt.ymd][s.id] : null;
@@ -5354,9 +5393,9 @@ function buildStudentSheet() {
   var DOW_ORDER = ['월','화','수','목','금','토','일'];
   var rows = [['#','이름','학교','학년','반','출석요일','수업시간','기본원비','할인내역','최종원비','상태','비고']];
   students.forEach(function(s) {
-    var dayStr = DOW_ORDER.filter(function(d){ return s.days && s.days[d]; }).join('');
-    var timeStr = DOW_ORDER.filter(function(d){ return s.days && s.days[d]; })
-      .map(function(d){ return d+'('+s.days[d].in+'~'+s.days[d].out+')'; }).join(', ');
+    var dayStr = DOW_ORDER.filter(function(d){ return daysOnToday(s)[d]; }).join('');
+    var timeStr = DOW_ORDER.filter(function(d){ return daysOnToday(s)[d]; })
+      .map(function(d){ return d+'('+daysOnToday(s)[d].in+'~'+daysOnToday(s)[d].out+')'; }).join(', ');
     var discArr = [];
     if (s.sibling) discArr.push('형제 -'+s.sibling.toLocaleString());
     if (s.competition) discArr.push((s.grade.startsWith('초')?'경시':'성적우수')+' -'+s.competition.toLocaleString());
@@ -5423,7 +5462,7 @@ function buildAttSheet(mo) {
     var cnt = {present:0, absent:0, extend:0, makeup:0, early:0};
     dates.forEach(function(dt) {
       var st = att[dt.ymd] && att[dt.ymd][s.id] ? att[dt.ymd][s.id] : '';
-      var isSchoolDay = s.days && s.days[dt.dow] && !isSchoolClosed(dt.ymd);
+      var isSchoolDay = daysOn(s, dt.ymd)[dt.dow] && !isSchoolClosed(dt.ymd);
       if (!st && isSchoolDay) { st = 'present'; }
       if (cnt[st] !== undefined) cnt[st]++;
       row.push(LABELS[st] || '');
@@ -5451,7 +5490,7 @@ function buildSummarySheet(mo) {
       var ymd = mo + '-' + String(d).padStart(2,'0');
       var dow = DOW_MAP[new Date(ymd+'T00:00:00').getDay()];
       var st = att[ymd] && att[ymd][s.id] ? att[ymd][s.id] : '';
-      var isSchoolDay = s.days && s.days[dow] && !isSchoolClosed(ymd);
+      var isSchoolDay = daysOn(s, ymd)[dow] && !isSchoolClosed(ymd);
       if (!st && isSchoolDay) st = 'present';
       if (cnt[st] !== undefined) cnt[st]++;
     }
@@ -6638,6 +6677,53 @@ var _origSwitchTab = switchTab;
 switchTab = function(name, btn) { _origSwitchTab(name, btn); if (name === 'enroll') renderEnrollTab(); };
 
 window.addEventListener('load', function() { setTimeout(initEnrollSync, 300); });
+
+// ═══ 요일·시간 변경 적용일 ═══
+var _origOpenAddModal2 = openAddModal;
+openAddModal = function() { _origOpenAddModal2(); document.getElementById('f-eff-wrap').style.display = 'none'; };
+
+var _origOpenEditModal = openEditModal;
+openEditModal = function(id) {
+  _origOpenEditModal(id);
+  var st = students.find(function(x) { return x.id === id; });
+  document.getElementById('f-eff-wrap').style.display = '';
+  document.getElementById('f-eff-date').value = toLocalDateStr(new Date());
+  var hist = st ? schedHistHtml(st) : '';
+  document.getElementById('f-sched-hist').innerHTML = hist ? '<div style="font-weight:700;color:var(--text);margin-bottom:2px;">지금까지의 일정</div>' + hist : '';
+};
+
+var _origSaveStudent2 = saveStudent;
+saveStudent = function() {
+  var editId = parseInt(document.getElementById('f-edit-id').value);
+  var before = editId ? students.find(function(x) { return x.id === editId; }) : null;
+  var oldDays = before ? JSON.parse(JSON.stringify(before.days || {})) : null;
+  var oldHist = before && before.daysHist ? JSON.parse(JSON.stringify(before.daysHist)) : null;
+  var eff = document.getElementById('f-eff-date').value || toLocalDateStr(new Date());
+  _origSaveStudent2();
+  if (!before) return;
+  var st = students.find(function(x) { return x.id === editId; });
+  if (!st || JSON.stringify(st.days || {}) === JSON.stringify(oldDays)) return;   // 요일 변경 없음
+  var hist = (oldHist && oldHist.length) ? oldHist : [{ from: '0000-00-00', days: oldDays }];
+  hist = hist.filter(function(h) { return h.from < eff; });
+  hist.push({ from: eff, days: st.days });
+  st.daysHist = hist;
+  saveData();
+  renderAll();
+  if (typeof renderAttendance === 'function') renderAttendance();
+  toast('✅ ' + st.name + ' 요일·시간 변경 — ' + eff.slice(5).replace('-', '/') + '부터 적용');
+};
+
+var _origOpenDetailModal2 = openDetailModal;
+openDetailModal = function(id) {
+  _origOpenDetailModal2(id);
+  var st = students.find(function(x) { return x.id === id; });
+  if (!st || !st.daysHist || st.daysHist.length < 2) return;
+  var u = upcomingSched(st);
+  document.getElementById('modal-body').insertAdjacentHTML('beforeend',
+    '<div style="margin:12px 0 6px;font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.05em">일정 변경 이력</div>' +
+    (u ? '<div style="font-size:12px;color:var(--accent);font-weight:700;margin-bottom:4px;">📅 ' + u.from.slice(5).replace('-', '/') + '부터 ' + fmtDays(u.days) + '</div>' : '') +
+    '<div style="font-size:12px;color:var(--muted);line-height:1.8;">' + schedHistHtml(st) + '</div>');
+};
 
 // INIT — Firebase 초기화 후 앱 시작
 fbInitAndLoad();
