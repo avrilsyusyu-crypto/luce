@@ -543,6 +543,7 @@ input::placeholder { color: var(--muted); }
     <button class="tab-btn" onclick="switchTab('students', this)">👥 학생 현황</button>
     <button class="tab-btn" onclick="switchTab('enroll', this)">📝 입학원서 <span id="enroll-badge" style="display:none;background:var(--red);color:#fff;border-radius:10px;padding:0 6px;font-size:11px;margin-left:2px;"></span></button>
     <button class="tab-btn" onclick="switchTab('wonbi', this)">💰 원비</button>
+    <button class="tab-btn" onclick="window.open('ledger.html')" title="학원 가계부 (새 창)">📒 가계부</button>
     <button class="tab-btn" onclick="switchTab('feedback', this)">✏️ 피드백</button>
     <button class="tab-btn" onclick="switchTab('grades', this)">🏆 성적 관리</button>
     <button class="tab-btn" onclick="switchTab('export', this)">📊 데이터 내보내기</button>
@@ -3752,7 +3753,7 @@ function savePayHistory(d) { localStorage.setItem('luche_pay_hist_v1', JSON.stri
 function recordPayment(mo, sid, amount, paid) {
   var h = loadPayHistory();
   if (!h[sid]) h[sid] = [];
-  var today = new Date().toISOString().split('T')[0];
+  var today = toLocalDateStr(new Date());
   if (paid) {
     // 납부 기록 추가 (같은 월 중복 방지)
     var exists = h[sid].find(function(r){ return r.mo === mo; });
@@ -6677,6 +6678,92 @@ var _origSwitchTab = switchTab;
 switchTab = function(name, btn) { _origSwitchTab(name, btn); if (name === 'enroll') renderEnrollTab(); };
 
 window.addEventListener('load', function() { setTimeout(initEnrollSync, 300); });
+
+// ═══════════════════════════════════════════════
+// 학원 가계부 자동 기록 (원비·특강 납부 → academy_ledger 수입)
+// ═══════════════════════════════════════════════
+var LEDGER_BASE = 'academy_ledger';
+var LEDGER_QUEUE_KEY = 'luche_ledger_queue';   // 로그인 전·오프라인일 때 이 기기에 잠시 보관
+
+function _ledgerQ() { try { return JSON.parse(localStorage.getItem(LEDGER_QUEUE_KEY) || '[]'); } catch(e) { return []; } }
+function _ledgerQSave(q) { try { if (q.length) localStorage.setItem(LEDGER_QUEUE_KEY, JSON.stringify(q)); else localStorage.removeItem(LEDGER_QUEUE_KEY); } catch(e) {} }
+function _ledgerReady() { var au = _eAuth(); return !!(fbDb && au && au.currentUser); }
+
+function _ledgerRun(op) {
+  var key = op.key;
+  return fbDb.ref(LEDGER_BASE + '/months/' + key).transaction(function(cur) {
+    var items = (cur && cur.items) ? (Array.isArray(cur.items) ? cur.items : Object.values(cur.items)) : [];
+    items = items.filter(function(x) { return x && x.id !== op.id; });
+    if (op.op === 'upsert') items.push(op.item);
+    return { items: items };
+  });
+}
+function ledgerOp(op) {
+  if (!_ledgerReady()) {
+    var q = _ledgerQ().filter(function(x) { return !(x.id === op.id && x.key === op.key); });
+    q.push(op); _ledgerQSave(q);
+    toast('📒 가계부 반영 대기 — 입학원서 탭에서 원장 로그인하면 자동 반영돼요');
+    return;
+  }
+  _ledgerRun(op).catch(function(e) {
+    console.warn('가계부 기록 실패', e);
+    var q = _ledgerQ(); q.push(op); _ledgerQSave(q);
+    toast('⚠️ 가계부 기록 실패 — 다음 접속 때 다시 시도해요');
+  });
+}
+function flushLedgerQueue() {
+  if (!_ledgerReady()) return;
+  var q = _ledgerQ(); if (!q.length) return;
+  _ledgerQSave([]);
+  q.reduce(function(p, op) { return p.then(function() { return _ledgerRun(op); }).catch(function() { var qq = _ledgerQ(); qq.push(op); _ledgerQSave(qq); }); }, Promise.resolve())
+    .then(function() { toast('📒 대기 중이던 ' + q.length + '건을 가계부에 반영했어요'); });
+}
+(function() { // 로그인되면 대기열 비우기
+  var tryHook = function() { var au = _eAuth(); if (!au) return setTimeout(tryHook, 500); au.onAuthStateChanged(function(u) { if (u) setTimeout(flushLedgerQueue, 800); }); };
+  window.addEventListener('load', function() { setTimeout(tryHook, 400); });
+  window.addEventListener('online', function() { setTimeout(flushLedgerQueue, 1000); });
+})();
+
+// 원비 납부 표시 ↔ 가계부
+var _origSetWonbiField = setWonbiField;
+setWonbiField = function(mo, sid, field, val) {
+  var prev = field === 'paid' ? (getPayHistory(sid).find(function(r) { return r.mo === mo; }) || null) : null;
+  _origSetWonbiField(mo, sid, field, val);
+  if (field !== 'paid') return;
+  var id = 'wb-' + sid + '-' + mo;
+  if (prev && prev.paidDate) ledgerOp({ op: 'remove', id: id, key: prev.paidDate.slice(0, 7) });
+  if (val) {
+    var r = getPayHistory(sid).find(function(x) { return x.mo === mo; });
+    var s = students.find(function(x) { return x.id === sid; });
+    if (!r || !r.amount) return;
+    ledgerOp({ op: 'upsert', id: id, key: r.paidDate.slice(0, 7), item: {
+      id: id, date: r.paidDate, type: 'income', cat: 't1', amount: r.amount,
+      memo: (s ? s.name : '학생') + ' ' + Number(mo.slice(5)) + '월 원비', who: '계좌이체', src: 'wonbi', ts: Date.now() } });
+  }
+};
+
+// 특강 납부 표시 ↔ 가계부
+var _origToggleSpecialPaid = toggleSpecialPaid;
+toggleSpecialPaid = function(sid) {
+  var before = (loadSpecialData().enrolled || {})[sid] || {};
+  var start  = document.getElementById('sp-start').value || '';
+  var id = 'sp-' + sid + '-' + (start || 'nostart');
+  _origToggleSpecialPaid(sid);
+  var after = (loadSpecialData().enrolled || {})[sid] || {};
+  if (before.paid && before.paidDate) ledgerOp({ op: 'remove', id: id, key: before.paidDate.slice(0, 7) });
+  if (after.paid && after.paidDate) {
+    var end    = document.getElementById('sp-end').value || '';
+    var weekly = parseInt(document.getElementById('sp-weekly').value) || 3;
+    var base   = parseInt(document.getElementById('sp-base-price').value) || 110000;
+    var amount = Math.round(base / 9) * calcSpecialSessions(start, end, weekly);
+    var s = students.find(function(x) { return x.id === sid; });
+    if (!amount) return;
+    ledgerOp({ op: 'upsert', id: id, key: after.paidDate.slice(0, 7), item: {
+      id: id, date: after.paidDate, type: 'income', cat: 't2', amount: amount,
+      memo: (s ? s.name : '학생') + ' 특강' + (start && end ? ' ' + start.slice(5).replace('-', '/') + '~' + end.slice(5).replace('-', '/') : ''),
+      who: '계좌이체', src: 'special', ts: Date.now() } });
+  }
+};
 
 // ═══ 요일·시간 변경 적용일 ═══
 var _origOpenAddModal2 = openAddModal;
