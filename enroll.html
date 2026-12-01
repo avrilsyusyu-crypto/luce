@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="robots" content="noindex">
+<title>루체수학 입학원서</title>
+<style>
+/* ===================== 공통 ===================== */
+:root{
+  --head:#EFDA9A; --headText:#4A3A0A; --accent:#8A733F; --note:#857150;
+  --light:#FAF3DC; --side:#F0E2B4; --line:#A7A9AC; --text:#4C4D4F; --logoIn:#FDF9EC; --logoText:#7A6534;
+  --ok:#5B8C3A; --err:#C0392B;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:#F6F3EA;color:var(--text);font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif}
+button{font-family:inherit}
+.hidden{display:none!important}
+
+/* ===================== 작성 화면 (아이패드) ===================== */
+#app{max-width:900px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column;background:#fff;box-shadow:0 0 30px rgba(0,0,0,.05)}
+header.top{display:flex;align-items:center;gap:16px;padding:22px 32px 14px;border-bottom:1px solid #eee}
+.mark{width:58px;height:58px;border-radius:50%;background:var(--head);display:flex;align-items:center;justify-content:center;flex:none}
+.mark div{width:46px;height:46px;border-radius:50%;background:var(--logoIn);color:var(--logoText);font-weight:800;font-size:13px;line-height:1.1;text-align:center;display:flex;align-items:center;justify-content:center}
+header.top h1{margin:0;font-size:26px;color:var(--accent);font-weight:600}
+header.top small{display:block;font-size:13px;color:#888;font-weight:400;margin-top:2px}
+.steps{display:flex;gap:6px;padding:14px 32px;border-bottom:1px solid #f0f0f0;overflow-x:auto}
+.steps span{flex:1;min-width:92px;text-align:center;font-size:13px;padding:8px 4px;border-radius:20px;background:#f3f3f3;color:#999;white-space:nowrap}
+.steps span.on{background:var(--head);color:var(--headText);font-weight:700}
+.steps span.done{background:var(--light);color:var(--accent)}
+main{flex:1;padding:24px 32px 40px}
+.step h2{font-size:21px;color:var(--accent);margin:0 0 18px}
+.step h3{font-size:17px;color:var(--headText);margin:26px 0 10px;padding-left:10px;border-left:4px solid var(--head)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px 18px}
+.grid .full{grid-column:1/-1}
+label.f{display:block;font-size:14px;color:#666;margin-bottom:6px}
+label.f b{color:var(--err);font-weight:400}
+input[type=text],input[type=tel],input[type=date],input[type=email],input[type=password],textarea,select{width:100%;font-size:18px;padding:12px 14px;border:1.5px solid #ddd;border-radius:10px;background:#fff;color:#222;font-family:inherit;-webkit-appearance:none;appearance:none}
+input:focus,textarea:focus,select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(239,218,154,.5)}
+textarea{min-height:120px;resize:vertical}
+.invalid{border-color:var(--err)!important;background:#FFF6F5!important}
+.chips{display:flex;flex-wrap:wrap;gap:10px}
+.chip{border:1.5px solid #ddd;background:#fff;border-radius:24px;padding:11px 18px;font-size:16px;color:#555;cursor:pointer}
+.chip.on{background:var(--head);border-color:#D9BF6A;color:var(--headText);font-weight:700}
+.read{background:var(--light);border-radius:12px;padding:18px 20px;font-size:15.5px;line-height:1.75}
+.read p{margin:0 0 8px}
+.read ul{margin:4px 0 8px;padding-left:20px}
+.read .k{color:var(--accent);font-weight:700}
+.read h4{margin:14px 0 4px;color:var(--headText);font-size:15.5px}
+.read h4:first-child{margin-top:0}
+.consent{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 0;border-bottom:1px solid #eee}
+.consent .q{font-size:15.5px;line-height:1.6;flex:1}
+.consent .q em{font-style:normal;color:var(--err);font-size:13px;margin-left:4px}
+.yn{display:flex;gap:8px;flex:none}
+.yn button{font-size:15px;padding:10px 14px;border-radius:10px;border:1.5px solid #ddd;background:#fff;color:#666;cursor:pointer}
+.yn button.on-y{background:var(--head);border-color:#D9BF6A;color:var(--headText);font-weight:700}
+.yn button.on-n{background:#eee;border-color:#bbb;color:#333;font-weight:700}
+.yn.invalid{border-radius:12px;outline:2px solid var(--err);outline-offset:3px;background:transparent!important}
+table.refund{width:100%;border-collapse:collapse;margin:8px 0 14px;font-size:15px;background:#fff}
+table.refund th,table.refund td{border:1px solid #ddd;padding:10px;text-align:center}
+table.refund th{background:var(--head);color:var(--headText);font-weight:600}
+.agreebox{display:flex;gap:14px;align-items:center;margin-top:16px;padding:16px 18px;border:2px solid #ddd;border-radius:12px;cursor:pointer;font-size:16.5px;line-height:1.5;background:#fff}
+.agreebox .box{width:30px;height:30px;border-radius:8px;border:2px solid #ccc;flex:none;display:flex;align-items:center;justify-content:center;font-size:20px;color:#fff}
+.agreebox.on{border-color:#D9BF6A;background:#FFFCF2}
+.agreebox.on .box{background:var(--accent);border-color:var(--accent)}
+.agreebox.invalid{border-color:var(--err)}
+.rule h4{margin:16px 0 4px}
+.rule p{padding-left:1.3em;text-indent:-1.3em;margin:3px 0}
+.sigwrap{margin-top:8px}
+.sigpad{position:relative;border:2px dashed #ccc;border-radius:12px;background:#FFFEFA;height:200px}
+.sigpad canvas{width:100%;height:100%;display:block;touch-action:none;border-radius:12px}
+.sigpad .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#ccc;font-size:20px;pointer-events:none}
+.sigpad.invalid{border-color:var(--err)}
+.sigtools{display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:14px;color:#888}
+.sigtools button{border:none;background:none;color:var(--accent);font-size:15px;padding:6px 4px;cursor:pointer}
+.msg{display:none;margin-top:18px;padding:12px 16px;border-radius:10px;background:#FFF1EF;color:var(--err);font-size:15px}
+.msg.show{display:block}
+footer.nav{position:sticky;bottom:0;display:flex;gap:12px;padding:16px 32px calc(16px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #eee}
+footer.nav button{flex:1;font-size:19px;padding:16px;border-radius:12px;border:none;cursor:pointer;font-weight:600}
+#btnPrev{background:#f0f0f0;color:#666;flex:0 0 30%}
+#btnNext{background:var(--accent);color:#fff}
+#btnNext.submit{background:#6E5A2C}
+#btnNext:disabled{opacity:.6}
+.summary{font-size:15px;line-height:1.8;background:#fafafa;border-radius:12px;padding:14px 18px}
+.summary b{display:inline-block;min-width:110px;color:#888;font-weight:400}
+
+#done{position:fixed;inset:0;background:#fff;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px}
+#done .big{width:96px;height:96px;border-radius:50%;background:var(--head);color:var(--headText);font-size:52px;display:flex;align-items:center;justify-content:center;margin-bottom:24px}
+#done h2{font-size:28px;color:var(--accent);margin:0 0 10px}
+#done p{font-size:18px;color:#666;line-height:1.7;margin:0}
+#done button{margin-top:34px;font-size:18px;padding:14px 40px;border-radius:12px;border:none;background:var(--accent);color:#fff}
+#cornerAdmin{position:fixed;right:0;top:0;width:44px;height:44px;opacity:0}
+
+/* ===================== 관리자 화면 ===================== */
+#admin{max-width:1200px;margin:0 auto;padding:24px}
+#admin .bar{display:flex;align-items:center;gap:14px;margin-bottom:18px}
+#admin .bar h1{font-size:22px;margin:0;color:var(--accent);flex:1}
+.btn{font-size:15px;padding:10px 16px;border-radius:9px;border:1.5px solid #D9BF6A;background:var(--head);color:var(--headText);cursor:pointer;font-weight:600}
+.btn.ghost{background:#fff;border-color:#ddd;color:#555;font-weight:400}
+.btn.danger{background:#fff;border-color:#e3b3ad;color:var(--err);font-weight:400}
+.card{background:#fff;border-radius:14px;padding:22px;box-shadow:0 1px 6px rgba(0,0,0,.05)}
+#login{max-width:420px;margin:80px auto}
+#login h2{margin:0 0 18px;color:var(--accent)}
+#login .grid{grid-template-columns:1fr}
+#list table{width:100%;border-collapse:collapse;font-size:15px}
+#list th{background:var(--light);color:var(--headText);text-align:left;padding:10px;font-weight:600}
+#list td{padding:12px 10px;border-bottom:1px solid #eee;cursor:pointer}
+#list tr:hover td{background:#FFFCF2}
+.tag{font-size:12px;padding:3px 8px;border-radius:10px;background:#eee;color:#777}
+.tag.new{background:var(--head);color:var(--headText)}
+#detail .layout{display:grid;grid-template-columns:300px 1fr;gap:20px;align-items:start}
+#detail .side .grid{grid-template-columns:1fr;gap:10px}
+#detail .side input{font-size:15px;padding:9px 11px}
+#detail .side .btn{width:100%;margin-top:8px}
+.preview{background:#e9e6dc;border-radius:14px;padding:16px;overflow:auto;max-height:calc(100vh - 120px)}
+.preview .doc{transform-origin:top left}
+.empty{text-align:center;color:#999;padding:40px}
+.toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:#333;color:#fff;padding:12px 22px;border-radius:24px;font-size:15px;z-index:99;opacity:0;transition:opacity .25s;pointer-events:none}
+.toast.show{opacity:.92}
+.demo{background:#FFF1EF;color:var(--err);font-size:13px;padding:8px 14px;text-align:center}
+
+/* ===================== A4 원서 문서 (관리자 미리보기·인쇄) ===================== */
+.doc{color:#4C4D4F;font-family:"Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif;font-size:9pt}
+.doc .page{width:210mm;height:297mm;position:relative;padding:14mm 14mm 12mm 22mm;background:#fff;overflow:hidden;margin:0 auto 12px;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.doc .barl{position:absolute;left:0;top:0;width:8mm;height:100%;background:linear-gradient(var(--light) 0 68%,var(--side) 68% 100%)}
+.doc .logo{position:absolute;right:14mm;top:0;width:30mm;height:30mm;background:var(--head);border-radius:0 0 15mm 15mm;display:flex;align-items:flex-end;justify-content:center;padding-bottom:5mm}
+.doc .logo div{width:21mm;height:21mm;border-radius:50%;background:var(--logoIn);color:var(--logoText);display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:700;font-size:10.5pt;line-height:1.15}
+.doc .logo small{font-size:6pt;font-weight:500}
+.doc .slogan{margin-top:8mm;font-size:9.5pt;font-weight:500}
+.doc h1{margin:1mm 0 6mm;font-weight:400;color:var(--accent);font-size:26pt}
+.doc h1 span{font-size:15pt;margin-left:3mm}
+.doc h2{color:var(--accent);font-size:10.5pt;font-weight:500;margin:5mm 0 2mm}
+.doc table{width:100%;border-collapse:collapse;table-layout:fixed}
+.doc td,.doc th{border:.6pt solid #A7A9AC;height:8.5mm;padding:1mm 2mm;vertical-align:middle;font-size:8.5pt}
+.doc th{background:var(--head);color:var(--headText);font-weight:500;text-align:center}
+.doc th.sub{background:var(--light);color:var(--accent)}
+.doc td.c{text-align:center}
+.doc td.nw{white-space:nowrap;font-size:8pt;padding:1mm 1mm}
+.doc .v{color:#1d1d1f}
+.doc .note{font-size:7.5pt;color:var(--note);margin:1.5mm 0 0;line-height:1.5}
+.doc .box{border:.8pt solid #A7A9AC;border-radius:3mm;padding:2.6mm 4mm;position:relative;margin-top:5.5mm}
+.doc .box>.tt{position:absolute;top:-3.2mm;left:4mm;background:#fff;padding:0 2mm;color:var(--accent);font-weight:500;font-size:10pt}
+.doc .box p,.doc li{line-height:1.42;margin:.8mm 0;font-size:7.9pt}
+.doc .box td,.doc .box th{height:6.2mm}
+.doc .row{display:flex;justify-content:space-between;align-items:flex-start;gap:4mm}
+.doc .row>:first-child{flex:1}
+.doc .chk{white-space:nowrap;font-size:8pt;color:var(--accent)}
+.doc b.k{color:var(--accent)}
+.doc ul{margin:1mm 0;padding-left:5mm}
+.doc .sign{text-align:right;margin-top:2mm;font-size:8.5pt}
+.doc .sl{display:inline-block;min-width:32mm;border-bottom:.6pt solid #4C4D4F;text-align:center;position:relative;color:#1d1d1f;height:5mm;vertical-align:bottom}
+.doc .sl img{position:absolute;left:50%;bottom:-1.5mm;transform:translateX(-50%);height:9mm;max-width:40mm}
+.doc .seal{position:relative;display:inline-block}
+.doc .p2{padding-top:10mm}
+.doc .foot{text-align:center;margin-top:5mm}
+.doc .foot .date{font-size:10pt;margin-bottom:1.5mm}
+.doc .foot .name{font-size:16pt;color:var(--accent);font-weight:500}
+.doc .rules{padding-top:11mm}
+.doc .rules h3{font-size:9.5pt;color:var(--accent);margin:2.4mm 0 .6mm}
+.doc .rules p{margin:.4mm 0 .4mm 4mm;text-indent:-4mm;font-size:8.4pt;line-height:1.45}
+.doc .agree{margin-top:4mm;border:1pt solid var(--accent);border-radius:3mm;padding:3mm 6mm}
+.doc .agree .t{text-align:center;font-weight:700;color:var(--accent);font-size:10.5pt;margin-bottom:2mm}
+.doc .agree p{text-indent:0;margin:0 0 3mm!important;font-size:8.8pt;line-height:1.6}
+.doc .agree td{border:none;height:8mm;font-size:9pt;padding:0 1mm}
+.doc .agree td.line{border-bottom:.6pt solid #4C4D4F;position:relative;color:#1d1d1f}
+.doc .agree td.line img{position:absolute;right:10mm;bottom:-1mm;height:10mm}
+.doc .stamp{font-size:6.5pt;color:#999;position:absolute;bottom:5mm;left:22mm;right:14mm;text-align:right}
+
+#printArea{display:none}
+@page{size:A4;margin:0}
+@media print{
+  body{background:#fff}
+  body>*:not(#printArea){display:none!important}
+  #printArea{display:block!important}
+  #printArea .page{margin:0;box-shadow:none;page-break-after:always}
+  #printArea .page:last-child{page-break-after:auto}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+
+<!-- =============================== 작성 화면 =============================== -->
+<div id="app">
+  <div id="demoBanner" class="demo hidden">⚠ 테스트 모드: Firebase 설정이 비어 있어 이 기기에만 저장됩니다.</div>
+  <header class="top">
+    <div class="mark"><div>루체<br>수학</div></div>
+    <h1>루체수학 입학원서<small>학교별 내신 대비 · 소수정예 맞춤 코칭</small></h1>
+  </header>
+  <div class="steps" id="steps"></div>
+  <main id="main">
+
+    <!-- STEP 1 -->
+    <section class="step" data-title="학생·보호자">
+      <h2>1. 기본 인적사항</h2>
+      <h3>학생</h3>
+      <div class="grid">
+        <div><label class="f">학생 성명 <b>*</b></label><input type="text" data-k="s.name" required autocomplete="off"></div>
+        <div><label class="f">생년월일 <b>*</b></label><input type="date" data-k="s.birth" required></div>
+        <div><label class="f">학교 <b>*</b></label><input type="text" data-k="s.school" required placeholder="예: 성신초등학교"></div>
+        <div><label class="f">학년 <b>*</b></label>
+          <select data-k="s.grade" required><option value="">선택</option>
+            <option>초1</option><option>초2</option><option>초3</option><option>초4</option><option>초5</option><option>초6</option>
+            <option>중1</option><option>중2</option><option>중3</option><option>고1</option><option>고2</option><option>고3</option></select></div>
+        <div><label class="f">학생 휴대폰</label><input type="tel" data-k="s.phone" inputmode="numeric" placeholder="010-0000-0000"></div>
+        <div><label class="f">비상연락처</label><input type="tel" data-k="s.emergency" inputmode="numeric"></div>
+        <div class="full"><label class="f">주소</label><input type="text" data-k="s.address"></div>
+      </div>
+      <h3>보호자 <span style="font-size:13px;color:#999;font-weight:400">(한 분 이상 필수)</span></h3>
+      <div class="grid">
+        <div><label class="f">부 성명</label><input type="text" data-k="f.name"></div>
+        <div><label class="f">부 휴대폰</label><input type="tel" data-k="f.phone" inputmode="numeric"></div>
+        <div><label class="f">모 성명</label><input type="text" data-k="m.name"></div>
+        <div><label class="f">모 휴대폰</label><input type="tel" data-k="m.phone" inputmode="numeric"></div>
+      </div>
+      <div class="read" style="margin-top:18px;font-size:14px">☞ 미성년자와의 계약은 보호자의 동의가 필요하며, 본원은 보호자로부터 학생 보호 권한을 위임받아 학생을 보호할 의무가 있으므로 보호자의 인적사항을 반드시 기재해 주시기 바랍니다.</div>
+    </section>
+
+    <!-- STEP 2 -->
+    <section class="step hidden" data-title="학습 현황">
+      <h2>2. 참고사항 · 3. 학습 현황</h2>
+      <h3>학원 등록 동기 <span style="font-size:13px;color:#999;font-weight:400">(여러 개 선택 가능)</span></h3>
+      <div class="chips" data-multi="motive" data-opts="맘카페|블로그·검색|학생 소개|학부모 소개|기타"></div>
+      <div class="grid" style="margin-top:12px"><div class="full"><label class="f">소개해 주신 분</label><input type="text" data-k="referrer"></div></div>
+      <h3>수학 성적 및 학습 이력</h3>
+      <div class="grid">
+        <div><label class="f">최근 학교 수학 점수</label><input type="text" data-k="score" placeholder="예: 2학년 1학기 기말 85점"></div>
+        <div><label class="f">모의고사 수학 (고등)</label><input type="text" data-k="mock" placeholder="예: 3등급"></div>
+        <div class="full"><label class="f">이전 수학 학습 (학원·과외·자기주도 등)</label><input type="text" data-k="prev"></div>
+      </div>
+      <h3>현재 학습 진도</h3>
+      <div class="grid">
+        <div><label class="f">현행</label><input type="text" data-k="cur" placeholder="예: 중2-1 일차함수"></div>
+        <div><label class="f">선행</label><input type="text" data-k="adv"></div>
+        <div class="full"><label class="f">사용 교재</label><input type="text" data-k="book"></div>
+      </div>
+      <h3>수학 학습 고민 <span style="font-size:13px;color:#999;font-weight:400">(여러 개 선택 가능)</span></h3>
+      <div class="chips" data-multi="worries" data-opts="개념 이해|계산 실수|서술형 풀이|응용·심화 문제|학습 습관·숙제|시험 불안|수학에 대한 흥미"></div>
+      <div class="grid" style="margin-top:12px">
+        <div class="full"><label class="f">기타 고민</label><input type="text" data-k="worryEtc"></div>
+        <div class="full"><label class="f">희망 진로·진학</label><input type="text" data-k="career"></div>
+        <div class="full"><label class="f">학부모 요청사항</label><textarea data-k="request"></textarea></div>
+      </div>
+    </section>
+
+    <!-- STEP 3 -->
+    <section class="step hidden" data-title="개인정보 동의">
+      <h2>4. 개인정보 수집 및 이용 동의</h2>
+      <div class="read" id="privacyText"></div>
+      <h3>필수동의</h3>
+      <div id="reqConsents"></div>
+      <h3>선택동의</h3>
+      <div class="read" style="font-size:14px;margin-bottom:4px">아래 항목은 동의하지 않으셔도 수강 신청에 제한이 없으며, 동의 후에도 언제든지 철회할 수 있습니다.</div>
+      <div id="optConsents"></div>
+      <div class="read" style="margin-top:16px;font-size:14px" id="privacyNotice"></div>
+    </section>
+
+    <!-- STEP 4 -->
+    <section class="step hidden" data-title="반환기준·서약">
+      <h2>5. 교습비 반환기준</h2>
+      <div class="read">
+        <p style="font-size:13.5px;color:#888">「학원의 설립·운영 및 과외교습에 관한 법률 시행령」 제18조 제3항 관련</p>
+        <table class="refund">
+          <tr><th>수업 시작 전</th><td colspan="2">이미 납부한 교습비 전액 반환</td></tr>
+          <tr><th rowspan="3">수업 시작 후</th><td>총 교습시간의 1/3 경과 전</td><td>교습비의 2/3 반환</td></tr>
+          <tr><td>총 교습시간의 1/2 경과 전</td><td>교습비의 1/2 반환</td></tr>
+          <tr><td>총 교습시간의 1/2 경과 후</td><td>반환하지 않음</td></tr>
+        </table>
+        <div id="refundText"></div>
+      </div>
+      <div class="agreebox" data-agree="refund"><div class="box">✓</div><div>위 교습비 반환기준에 대하여 확인하였습니다. <b style="color:var(--err);font-weight:400">*</b></div></div>
+
+      <h2 style="margin-top:36px">6. 학원 내 폭력 및 수업 방해 금지 서약</h2>
+      <div class="read" id="pledgeText"></div>
+      <div class="agreebox" data-agree="pledge"><div class="box">✓</div><div>학생과 보호자는 위 내용을 확인하고 서약합니다. <b style="color:var(--err);font-weight:400">*</b></div></div>
+    </section>
+
+    <!-- STEP 5 -->
+    <section class="step hidden" data-title="보강 규정">
+      <h2>7. 루체수학 결석 및 보강수업 운영 규정</h2>
+      <div class="read rule" id="rulesText"></div>
+      <div class="agreebox" data-agree="makeup"><div class="box">✓</div><div>본인은 루체수학의 결석 및 보강수업 운영 규정을 충분히 확인하고 이해하였으며, 원활한 수업 운영을 위하여 상기 규정을 준수할 것에 동의합니다. <b style="color:var(--err);font-weight:400">*</b></div></div>
+    </section>
+
+    <!-- STEP 6 -->
+    <section class="step hidden" data-title="확인·서명">
+      <h2>확인 및 서명</h2>
+      <div class="summary" id="summary"></div>
+      <div class="grid" style="margin-top:20px">
+        <div><label class="f">서명하는 보호자 성명 <b>*</b></label><input type="text" data-k="g.name" required></div>
+        <div><label class="f">학생과의 관계</label>
+          <select data-k="g.rel"><option value="">선택</option><option>부</option><option>모</option><option>기타 보호자</option></select></div>
+      </div>
+      <h3>보호자 서명 <b style="color:var(--err);font-weight:400">*</b></h3>
+      <div class="sigwrap"><div class="sigpad" id="padG"><canvas></canvas><div class="ph">이곳에 서명해 주세요</div></div>
+        <div class="sigtools"><span>교습비 반환기준·서약·보강 규정·입학 신청서에 같은 서명이 들어갑니다.</span><button type="button" data-clear="padG">다시 쓰기</button></div></div>
+      <h3>학생 서명 <span style="font-size:13px;color:#999;font-weight:400">(폭력 및 수업 방해 금지 서약)</span> <b style="color:var(--err);font-weight:400">*</b></h3>
+      <div class="sigwrap"><div class="sigpad" id="padS" style="height:160px"><canvas></canvas><div class="ph">학생이 직접 서명해 주세요</div></div>
+        <div class="sigtools"><span></span><button type="button" data-clear="padS">다시 쓰기</button></div></div>
+      <p style="font-size:15px;color:#666;margin-top:18px">위와 같이 루체수학 입학을 신청합니다. 작성일: <b id="today"></b></p>
+    </section>
+
+    <div class="msg" id="msg"></div>
+  </main>
+  <footer class="nav">
+    <button id="btnPrev" type="button">이전</button>
+    <button id="btnNext" type="button">다음</button>
+  </footer>
+</div>
+
+<div id="done" class="hidden">
+  <div class="big">✓</div>
+  <h2>입학원서 제출이 완료되었습니다</h2>
+  <p id="doneText">작성해 주셔서 감사합니다.<br>아이패드를 선생님께 전달해 주세요.</p>
+  <button type="button" id="btnNew">처음 화면으로</button>
+</div>
+<div id="cornerAdmin" title=""></div>
+
+<!-- =============================== 관리자 화면 =============================== -->
+<div id="admin" class="hidden">
+  <div id="login" class="card hidden">
+    <h2>원장 로그인</h2>
+    <div class="grid">
+      <div><label class="f">이메일</label><input type="email" id="lgEmail" autocomplete="username"></div>
+      <div><label class="f">비밀번호</label><input type="password" id="lgPw" autocomplete="current-password"></div>
+    </div>
+    <button class="btn" style="width:100%;margin-top:16px;padding:14px" id="btnLogin">로그인</button>
+    <div class="msg" id="lgMsg"></div>
+  </div>
+
+  <div id="list" class="hidden">
+    <div class="bar"><h1>입학원서 보관함 <span style="font-size:13px;color:#999;font-weight:400">· 학생 등록은 학생 현황 프로그램의 ‘입학원서’ 탭에서</span></h1>
+      <input type="text" id="search" placeholder="학생·보호자 이름 검색" style="max-width:260px;font-size:15px;padding:9px 12px">
+      <button class="btn ghost" id="btnReload">새로고침</button>
+      <button class="btn ghost" id="btnLogout">로그아웃</button></div>
+    <div class="card" style="padding:0;overflow:hidden"><table><thead><tr><th>제출일</th><th>학생</th><th>학교·학년</th><th>보호자</th><th>연락처</th><th>반</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+      <div class="empty hidden" id="emptyList">아직 제출된 입학원서가 없습니다.</div></div>
+  </div>
+
+  <div id="detail" class="hidden">
+    <div class="bar"><button class="btn ghost" id="btnBack">← 목록</button><h1 id="dTitle"></h1>
+      <button class="btn" id="btnPrint">인쇄 / PDF 저장</button></div>
+    <div class="layout">
+      <div class="side card">
+        <div style="font-weight:700;color:var(--accent);margin-bottom:10px">학원 기재란</div>
+        <div class="grid">
+          <div><label class="f">수업 시작일</label><input type="date" id="aStart"></div>
+          <div><label class="f">반명</label><input type="text" id="aClass"></div>
+          <div><label class="f">수업 요일·시간</label><input type="text" id="aTime" placeholder="예: 월수금 17:00"></div>
+          <div><label class="f">수강료</label><input type="text" id="aFee" placeholder="예: 280,000원"></div>
+          <div><label class="f">메모 (원서에 인쇄되지 않음)</label><textarea id="aMemo" style="min-height:80px;font-size:14px"></textarea></div>
+        </div>
+        <button class="btn" id="btnSaveAdmin">저장</button>
+        <button class="btn danger" id="btnDelete" style="margin-top:22px">이 원서 삭제</button>
+        <div style="font-size:12px;color:#999;margin-top:14px;line-height:1.6" id="dMeta"></div>
+      </div>
+      <div class="preview" id="preview"></div>
+    </div>
+  </div>
+</div>
+
+<div id="printArea"></div>
+<div class="toast" id="toast"></div>
+
+<script type="module">
+/* ==========================================================================
+   ① Firebase 설정 — 학생 현황 프로그램과 같은 프로젝트(luce-math-1)를 씁니다.
+      apiKey를 비우면 '테스트 모드'로 동작하며 이 기기(localStorage)에만 저장됩니다.
+   ========================================================================== */
+const FIREBASE_CONFIG = {
+  apiKey:            "AIzaSyDLwMMEeLnu2efeJTj989qIKidMkrEHaIs",
+  authDomain:        "luce-math-1.firebaseapp.com",
+  databaseURL:       "https://luce-math-1-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId:         "luce-math-1",
+  storageBucket:     "luce-math-1.firebasestorage.app",
+  messagingSenderId: "434046906271",
+  appId:             "1:434046906271:web:00c923586ff609068f17aa"
+};
+const ENROLL_PATH = "enroll_inbox";     // Realtime Database 저장 위치 (학생 현황 프로그램과 같아야 함)
+const PAYMENT_DAY = "";                 // 교습비 납부일 (예: "10"). 비우면 빈칸으로 인쇄됩니다.
+const AUTO_RESET_SEC = 20;              // 제출 완료 화면에서 처음으로 돌아가는 시간(초)
+
+/* ======================= 원서 문구 (여기서만 고치면 화면·인쇄 모두 바뀝니다) ======================= */
+const TXT = {
+  privacyIntro: "루체수학(이하 ‘학원’)은 수강 신청, 상담, 학습 서비스 제공을 위해 최초 입학원서 작성 시 아래와 같은 개인정보를 수집합니다. 학원은 이용 목적에 필요한 최소한의 정보만을 수집하며, 개인정보 수집에 대한 동의를 거부하실 수 있으나 이 경우 수강 신청이 제한됩니다.",
+  privacyReq: "학원 서비스 이용을 위해 아래 개인정보의 수집 및 이용 내용을 확인하여 주시기 바랍니다. 이용 동의는 언제든지 철회할 수 있으며, 철회 시 개인정보는 복구·열람할 수 없는 방법으로 삭제됩니다. (일부 정보는 보유기간 동안 보관)",
+  privacyItems: [
+    "수집 목적 : 수강 등록, 학습 관리, 출결 및 학부모 상담 안내",
+    "필수 항목 : 학생·보호자 성명, 생년월일, 연락처, 학교·학년",
+    "보유 기간 : 퇴원 및 이용 동의 철회 시까지 (결제 정보 → 퇴원일로부터 5년 / 학습 이력 및 상담 내역 → 퇴원일로부터 1년)"
+  ],
+  req: [
+    {k:"pReq",   q:"① 개인정보 수집 및 이용에 동의합니다."},
+    {k:"pUnder14", q:"② (만 14세 미만 아동의 경우) 법정대리인의 개인정보 제공 및 이용에 동의합니다.", under14:true}
+  ],
+  opt: [
+    {k:"o1", q:"① 주소, 성적 및 학습 이력, 학습 고민 등 상담·맞춤 지도를 위한 정보의 수집 및 이용에 동의합니다. (보유기간은 필수 항목과 같음)"},
+    {k:"o2", q:"② 재원 중 상급학교 진학, 수학 경시대회 입상, 학교 성적 향상 등의 성과를 학원 홍보(블로그 등)에 활용하는 것에 동의합니다. (성명 일부 비공개)"},
+    {k:"o3", q:"③ 학원 소식, 특강·이벤트 등 광고성 정보의 문자·카카오톡 수신에 동의합니다."},
+    {k:"o4", q:"④ 위 ③의 광고성 정보를 야간(오후 9시 ~ 다음 날 오전 8시)에도 수신하는 것에 동의합니다."}
+  ],
+  privacyNotice: [
+    "학원 일정, 출결, 수업 피드백 등 수업 운영에 필요한 안내는 광고성 정보에 해당하지 않으며, 수강 서비스 제공을 위해 보호자 연락처로 발송됩니다.",
+    "학원은 수집한 개인정보를 제3자에게 제공하지 않으며, 제공이 필요한 경우 제공받는 자·목적·항목을 미리 알리고 별도의 동의를 받습니다."
+  ],
+  refund: [
+    "① 위 반환기준은 교습기간이 1개월 이내인 경우로서 학습자가 본인의 의사로 수강을 중단하는 경우에 적용하며, 기타 반환 사유에 대해서는 관련 법령에 따른 교습비 반환기준을 적용합니다.",
+    "② 위 표의 총 교습시간은 교습기간(1개월) 중의 총 교습시간을 말하며, 반환 금액은 반환 사유가 발생한 날까지 경과된 교습시간을 기준으로 산정합니다.",
+    "③ 월 중간에 등록한 경우 총 교습시간은 등록 후 첫 수업일부터 해당 교습기간 종료일까지의 교습시간을 말합니다.",
+    "④ 교습비는 선불이며, 납부기한은 매월 {DAY}일까지입니다."
+  ],
+  pledgeIntro: "학교와 학원 내에서 발생하는 폭력 사건을 예방하기 위하여 학원은 입학생에게 다음과 같은 서약을 요청드리며, 폭력 사고의 사전 예방을 위해 최선의 노력을 다할 것을 약속합니다.",
+  pledge: "“나는 학원 내에서 타인에게 어떠한 종류의 폭력(언어폭력, 사이버폭력 및 성폭력을 포함)도 가하지 않고, 다른 학생의 학습을 방해하지 않을 것이며, 이를 위반할 경우 아래 학원의 조치에 따를 것을 서약합니다.”",
+  pledgeAction: "학원 내 폭력 및 다른 학생의 학습권을 침해하는 행위가 발생할 경우, 학원은 사안의 경중에 따라 보호자 상담, 경고, 수업 참여 제한 및 퇴원 조치 등을 실시할 수 있으며, 필요한 경우 관계 기관에 신고할 수 있습니다.",
+  rules: [
+    ["제1조. 보강수업의 기본 원칙",[
+      "① 본원은 학생의 학습 공백을 최소화하고 학습의 연속성을 유지하기 위하여 본 운영 규정 및 학원의 수업 일정이 허용하는 범위 내에서 결석에 따른 보강수업을 제공하는 것을 원칙으로 합니다.",
+      "② 보강수업은 결석으로 인한 학습 결손을 보완하기 위한 제도로, 정규수업 시간표를 자유롭게 변경하기 위한 제도가 아닙니다.",
+      "③ 학생 개인 사정으로 인한 지각 및 조퇴에 대해서는 별도의 보강수업을 제공하지 않는 것을 원칙으로 합니다."]],
+    ["제2조. 결석 및 사전 통보",[
+      "① 개인 일정, 가족행사, 여행 등 사전에 예정된 결석은 반드시 학원에 미리 알려주시기 바랍니다.",
+      "② 질병 및 기타 불가피한 사유로 인한 결석은 가능한 한 수업 시작 전까지 학원에 알려주시기 바랍니다.",
+      "③ 결석이 예정된 경우 결석 예정일과 사유를 명확하게 전달하여야 하며, 보강 희망 일정의 전달만으로는 결석 통보 및 보강 일정 확정으로 간주하지 않습니다.",
+      "④ 사전 연락 없이 무단으로 결석한 경우 보강수업이 제공되지 않을 수 있습니다."]],
+    ["제3조. 보강수업의 유효기간",[
+      "① 보강수업은 결석일로부터 가급적 빠른 시일 내에 진행하는 것을 원칙으로 합니다.",
+      "② 미실시 보강이 누적될 경우 학생별 출결 및 보강 이력 관리에 어려움이 발생하므로, 모든 보강수업은 결석이 발생한 해당 월 내에 진행하는 것을 원칙으로 합니다.",
+      "③ 학원에서 보강 가능 일정을 안내하였으나 학생 개인 사정으로 해당 월 내에 진행하지 못한 보강은 월 종료와 함께 소멸됩니다.",
+      "④ 학생 개인 사정으로 진행하지 못한 보강은 다음 달로 이월하거나 누적하여 사용할 수 없습니다. 다만 학원 측 사정으로 보강 기회를 제공하지 못한 경우에는 별도로 협의합니다."]],
+    ["제4조. 보강수업 일정 및 시간",[
+      "① 보강 일정은 학생 및 학부모의 희망 일정을 최대한 고려하되, 최종적으로 학원의 수업 운영 상황에 따라 결정합니다.",
+      "② 다만 본원의 정규수업 일정, 시간대별 수강 인원 및 학생별 학습 관리 등을 고려하여 학원에서 안내하는 보강 가능 요일 및 시간에 한하여 진행합니다.",
+      "③ 학원에서 안내한 보강 가능 시간에 학생 개인 사정으로 등원이 어려운 경우, 별도의 추가 보강 일정은 보장되지 않습니다.",
+      "④ 보강수업은 학원과 사전에 협의하여 확정된 일정에만 진행할 수 있으며, 협의되지 않은 임의 등원 및 수업 일정 변경은 불가합니다."]],
+    ["제5조. 정규수업 우선의 원칙",[
+      "① 보강수업은 기존 정규수업 학생들의 학습권과 수업의 질을 침해하지 않는 범위에서 진행합니다.",
+      "② 해당 시간대의 수강 인원이 많거나 기존 학생들의 학습 지도에 지장이 발생할 우려가 있는 경우 보강수업 배정이 불가합니다.",
+      "③ 여러 차례의 결석에 따른 보강수업을 특정 요일 또는 주차에 집중하여 진행하는 것은 원칙적으로 불가합니다.",
+      "④ 반복적인 정규수업 일정 변경이 필요한 경우 보강수업이 아닌 정규수업 시간표 변경을 별도로 협의하여야 합니다."]],
+    ["제6조. 보강수업의 변경 및 재결석",[
+      "① 사전에 협의하여 확정된 보강수업 일정은 준수하여야 하며, 일정 변경은 원칙적으로 불가합니다. 다만 불가피한 사유가 있는 경우에 한하여 학원의 수업 일정에 따라 재협의할 수 있습니다.",
+      "② 확정된 보강수업에 학생 개인 사정으로 불참하는 경우 해당 보강은 소멸되며, 추가 보강은 제공되지 않습니다."]],
+    ["제7조. 기타 사항",[
+      "① 입원, 장기 질병 등 불가피한 사유로 인한 장기 결석은 학원과 별도로 협의합니다.",
+      "② 학원 측 사정으로 인한 휴강 또는 보강 미실시는 학생 개인 사정으로 인한 결석과 구분하여 처리합니다.",
+      "③ 교습비 반환에 관한 사항은 관련 법령에서 정한 기준(본 원서 5항)을 따릅니다."]]
+  ]
+};
+const FORM_VERSION = "2026-12-01";
+
+/* =============================== 유틸 =============================== */
+const $ = (s, r=document) => r.querySelector(s);
+const $$ = (s, r=document) => [...r.querySelectorAll(s)];
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const toast = t => { const el=$("#toast"); el.textContent=t; el.classList.add("show"); clearTimeout(toast._t); toast._t=setTimeout(()=>el.classList.remove("show"),2200); };
+const fmtPhone = v => { const d=v.replace(/\D/g,"").slice(0,11);
+  if(d.startsWith("02")) return d.length<=2?d:d.length<=5?d.slice(0,2)+"-"+d.slice(2):d.length<=9?d.slice(0,2)+"-"+d.slice(2,5)+"-"+d.slice(5):d.slice(0,2)+"-"+d.slice(2,6)+"-"+d.slice(6,10);
+  return d.length<=3?d:d.length<=7?d.slice(0,3)+"-"+d.slice(3):d.length<=10?d.slice(0,3)+"-"+d.slice(3,6)+"-"+d.slice(6):d.slice(0,3)+"-"+d.slice(3,7)+"-"+d.slice(7); };
+const todayStr = () => { const d=new Date(); return `${d.getFullYear()}년 ${d.getMonth()+1}월 ${d.getDate()}일`; };
+const ageOn = (birth, at=new Date()) => { if(!birth) return null; const b=new Date(birth+"T00:00:00"); let a=at.getFullYear()-b.getFullYear(); const m=at.getMonth()-b.getMonth(); if(m<0||(m===0&&at.getDate()<b.getDate())) a--; return a; };
+const DEMO = !FIREBASE_CONFIG.apiKey || !FIREBASE_CONFIG.databaseURL;
+const LS_QUEUE = "luce_enroll_queue", LS_DEMO = "luce_enroll_demo";
+
+/* =============================== Firebase =============================== */
+let fb = null;
+async function initFirebase(){
+  if (DEMO || fb) return fb;
+  const V = "10.12.0";
+  const appM = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`);
+  const dbM  = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-database.js`);
+  const auM  = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`);
+  const app = appM.initializeApp(FIREBASE_CONFIG);
+  fb = { rt: dbM, au: auM, db: dbM.getDatabase(app), auth: auM.getAuth(app) };
+  return fb;
+}
+
+/* 저장소 추상화: Firebase 또는 테스트 모드(localStorage) */
+const store = {
+  async add(doc){
+    if (DEMO){ const all=JSON.parse(localStorage.getItem(LS_DEMO)||"[]"); doc.id="demo_"+Date.now(); doc.submittedAt=new Date().toISOString(); all.push(doc); localStorage.setItem(LS_DEMO,JSON.stringify(all)); return; }
+    const f = await initFirebase();
+    await f.rt.set(f.rt.push(f.rt.ref(f.db, ENROLL_PATH)), JSON.parse(JSON.stringify({...doc, submittedAt: f.rt.serverTimestamp()})));
+  },
+  async list(){
+    if (DEMO) return JSON.parse(localStorage.getItem(LS_DEMO)||"[]").sort((a,b)=>b.submittedAt.localeCompare(a.submittedAt));
+    const f = await initFirebase();
+    const v = (await f.rt.get(f.rt.ref(f.db, ENROLL_PATH))).val() || {};
+    return Object.keys(v).map(id => { const x=v[id]; return {...x, id, submittedAt: typeof x.submittedAt==="number" ? new Date(x.submittedAt).toISOString() : (x.clientAt||"")}; })
+      .sort((a,b)=>b.submittedAt.localeCompare(a.submittedAt));
+  },
+  async update(id, patch){
+    if (DEMO){ const all=JSON.parse(localStorage.getItem(LS_DEMO)||"[]"); const i=all.findIndex(x=>x.id===id); if(i>=0){ all[i]={...all[i],...patch}; localStorage.setItem(LS_DEMO,JSON.stringify(all)); } return; }
+    const f = await initFirebase(); await f.rt.update(f.rt.ref(f.db, `${ENROLL_PATH}/${id}`), JSON.parse(JSON.stringify(patch)));
+  },
+  async remove(id){
+    if (DEMO){ localStorage.setItem(LS_DEMO, JSON.stringify(JSON.parse(localStorage.getItem(LS_DEMO)||"[]").filter(x=>x.id!==id))); return; }
+    const f = await initFirebase(); await f.rt.remove(f.rt.ref(f.db, `${ENROLL_PATH}/${id}`));
+  }
+};
+
+/* 인터넷이 끊겼을 때 이 기기에 임시 보관 후 자동 재전송 */
+async function flushQueue(){
+  const q = JSON.parse(localStorage.getItem(LS_QUEUE)||"[]"); if(!q.length) return;
+  const left = [];
+  for (const d of q){ try { await store.add(d); } catch(e){ left.push(d); } }
+  if (left.length) localStorage.setItem(LS_QUEUE, JSON.stringify(left)); else localStorage.removeItem(LS_QUEUE);
+}
+window.addEventListener("online", flushQueue);
+
+/* =============================== 서명 패드 =============================== */
+function SignaturePad(wrap){
+  const cv = $("canvas", wrap), ph = $(".ph", wrap), ctx = cv.getContext("2d");
+  let drawing=false, last=null, dirty=false, sized=false;
+  function size(){ dirty=false; ph.style.display=""; ctx.clearRect(0,0,cv.width,cv.height); const r=cv.getBoundingClientRect(); if(!r.width) return; const dpr=window.devicePixelRatio||1;
+    cv.width=Math.round(r.width*dpr); cv.height=Math.round(r.height*dpr); ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.lineCap="round"; ctx.lineJoin="round"; ctx.strokeStyle="#1d1d1f"; ctx.fillStyle="#1d1d1f"; dirty=false; sized=true; ph.style.display=""; }
+  const pos = e => { const r=cv.getBoundingClientRect(); return {x:e.clientX-r.left, y:e.clientY-r.top, p:e.pressure||0.5}; };
+  cv.addEventListener("pointerdown", e => { e.preventDefault(); if(!sized) size(); drawing=true; last=pos(e); cv.setPointerCapture(e.pointerId);
+    ctx.beginPath(); ctx.arc(last.x,last.y,1.4,0,Math.PI*2); ctx.fill(); dirty=true; ph.style.display="none"; wrap.classList.remove("invalid"); });
+  cv.addEventListener("pointermove", e => { if(!drawing) return; e.preventDefault();
+    const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+    for (const ev of evs){ const p=pos(ev); ctx.lineWidth = e.pointerType==="pen" ? 1.2+p.p*2.6 : 2.6;
+      ctx.beginPath(); ctx.moveTo(last.x,last.y); ctx.lineTo(p.x,p.y); ctx.stroke(); last=p; } });
+  ["pointerup","pointercancel","pointerleave"].forEach(t => cv.addEventListener(t, () => drawing=false));
+  return {
+    ensure(){ if(!sized || !dirty) size(); },
+    clear(){ size(); },
+    isEmpty(){ return !dirty; },
+    toPNG(){ // 여백을 잘라내고 작게 줄여 저장 (용량 절약)
+      const w=cv.width,h=cv.height,d=ctx.getImageData(0,0,w,h).data; let x0=w,y0=h,x1=0,y1=0;
+      for(let y=0;y<h;y+=2) for(let x=0;x<w;x+=2){ if(d[(y*w+x)*4+3]>0){ if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y; } }
+      if(x1<=x0) return ""; const pad=8; x0=Math.max(0,x0-pad); y0=Math.max(0,y0-pad); x1=Math.min(w,x1+pad); y1=Math.min(h,y1+pad);
+      const bw=x1-x0, bh=y1-y0, s=Math.min(1, 420/bw, 150/bh); const o=document.createElement("canvas");
+      o.width=Math.max(1,Math.round(bw*s)); o.height=Math.max(1,Math.round(bh*s)); o.getContext("2d").drawImage(cv,x0,y0,bw,bh,0,0,o.width,o.height);
+      return o.toDataURL("image/png"); }
+  };
+}
+
+/* =============================== A4 원서 렌더링 (인쇄용) =============================== */
+function docHTML(d){
+  const v = x => `<span class="v">${esc(x)}</span>`;
+  const ck = c => c ? "■" : "□";
+  const yn = val => `${ck(val==="Y")} 동의함 &nbsp; ${ck(val==="N")} 동의하지 않음`;
+  const has = (arr, x) => (arr||[]).includes(x);
+  const c = d.consent||{}, a = d.academy||{}, s=d.s||{};
+  const sigG = d.sig?.g ? `<img src="${d.sig.g}">` : "", sigS = d.sig?.s ? `<img src="${d.sig.s}">` : "";
+  const date = d.signedDate || "";
+  const birth = s.birth ? s.birth.split("-") : ["","",""];
+  const ag = ageOn(s.birth, d.clientAt? new Date(d.clientAt): new Date()); const under14 = ag!==null && ag<14;
+  const day = PAYMENT_DAY ? PAYMENT_DAY : "______";
+  const stamp = `전자서명 · 제출 ${esc((d.submittedAt||"").replace("T"," ").slice(0,16))} · 양식 ${esc(d.formVersion||"")}`;
+  const motives = ["맘카페","블로그·검색","학생 소개","학부모 소개","기타"];
+  return `
+<section class="page">
+  <div class="barl"></div><div class="logo"><div>루체<br>수학<small>LUCE MATH</small></div></div>
+  <div class="slogan">학교별 내신 대비 · 소수정예 맞춤 코칭</div>
+  <h1>루체수학<span>입학원서</span></h1>
+  <h2>1. 기본 인적사항 (학생 및 보호자)</h2>
+  <table><colgroup><col style="width:13%"><col style="width:9%"><col style="width:22%"><col style="width:13%"><col style="width:17%"><col style="width:13%"><col style="width:13%"></colgroup>
+    <tr><th>학생 성명</th><td colspan="2">${v(s.name)}</td><th>생년월일</th><td class="c">${v(birth[0])}년 ${v(+birth[1]||"")}월 ${v(+birth[2]||"")}일</td><th>수업 시작일</th><td class="c">${v(a.start||"")}</td></tr>
+    <tr><th>학교</th><td colspan="2">${v(s.school)}</td><th>학년</th><td class="c">${v(s.grade)}</td><th>학생 휴대폰</th><td class="nw">${v(s.phone)}</td></tr>
+    <tr><th>주소</th><td colspan="4">${v(s.address)}</td><th>비상연락처</th><td class="nw">${v(s.emergency)}</td></tr>
+    <tr><th rowspan="2">보호자</th><th class="sub">부</th><td colspan="3">${v(d.f?.name)}</td><th>휴대폰</th><td class="nw">${v(d.f?.phone)}</td></tr>
+    <tr><th class="sub">모</th><td colspan="3">${v(d.m?.name)}</td><th>휴대폰</th><td class="nw">${v(d.m?.phone)}</td></tr></table>
+  <p class="note">☞ 미성년자와의 계약은 보호자의 동의가 필요하며, 본원은 보호자로부터 학생 보호 권한을 위임받아 학생을 보호할 의무가 있으므로 보호자의 인적사항을 반드시 기재해 주시기 바랍니다.</p>
+  <h2>2. 참고사항</h2>
+  <table><colgroup><col style="width:18%"><col><col><col><col><col><col style="width:18%"></colgroup>
+    <tr><th rowspan="2">학원등록 동기</th>${motives.map(m=>`<th class="sub">${m}</th>`).join("")}<th class="sub">소개해 주신 분</th></tr>
+    <tr>${motives.map(m=>`<td class="c">${has(d.motive,m)?'<span class="v">○</span>':""}</td>`).join("")}<td class="c">${v(d.referrer)}</td></tr>
+    <tr><th rowspan="2">수학 성적 및<br>학습 이력</th><th class="sub" colspan="2">최근 학교 수학 점수</th><th class="sub" colspan="2">모의고사 수학 (고등)</th><th class="sub" colspan="2">이전 수학 학습</th></tr>
+    <tr><td colspan="2" class="c">${v(d.score)}</td><td colspan="2" class="c">${v(d.mock)}</td><td colspan="2">${v(d.prev)}</td></tr>
+    <tr><th>반명 *</th><td colspan="2">${v(a.cls)}</td><th class="sub">수업 요일·시간 *</th><td colspan="2">${v(a.time)}</td><td class="c" style="font-size:8pt">수강료 * ${v(a.fee)}</td></tr></table>
+  <p class="note">☞ * 표시된 란은 학원에서 기재하는 내용입니다.</p>
+  <h2>3. 학습 현황 및 요청사항</h2>
+  <table><colgroup><col style="width:18%"><col></colgroup>
+    <tr><th>현재 학습 진도</th><td>현행 : ${v(d.cur)} &nbsp; &nbsp; 선행 : ${v(d.adv)} &nbsp; &nbsp; 사용 교재 : ${v(d.book)}</td></tr>
+    <tr><th style="height:14mm">수학 학습 고민</th><td style="line-height:1.9">${["개념 이해","계산 실수","서술형 풀이","응용·심화 문제","학습 습관·숙제","시험 불안","수학에 대한 흥미"].map(w=>`${ck(has(d.worries,w))} ${w}`).join(" &nbsp; ")} &nbsp; ${ck(!!d.worryEtc)} 기타 ( ${v(d.worryEtc)} )</td></tr>
+    <tr><th>희망 진로·진학</th><td>${v(d.career)}</td></tr>
+    <tr><th style="height:46mm">학부모 요청사항</th><td style="vertical-align:top;white-space:pre-wrap;line-height:1.6">${v(d.request)}</td></tr></table>
+  <div class="stamp">${stamp}</div>
+</section>
+<section class="page p2">
+  <div class="barl"></div>
+  <div class="box" style="margin-top:2mm"><span class="tt">4. 개인정보 수집 및 이용 동의</span>
+    <p>${TXT.privacyIntro}</p>
+    <p><b class="k">필수동의</b><br>${TXT.privacyReq}</p>
+    <div class="row"><div><p>① 개인정보 수집 및 이용에 대한 안내</p><ul>${TXT.privacyItems.map(i=>`<li>${i}</li>`).join("")}</ul></div><div class="chk">${yn(c.pReq)}</div></div>
+    <div class="row"><p>② (만 14세 미만 아동의 경우) 법정대리인의 개인정보 제공 및 이용 동의가 필요합니다.</p><div class="chk">${under14 ? yn(c.pUnder14) : "해당 없음 (만 14세 이상)"}</div></div>
+    <p style="margin-top:2.5mm"><b class="k">선택동의</b><br>아래 항목은 동의하지 않으셔도 수강 신청에 제한이 없으며, 동의 후에도 언제든지 철회할 수 있습니다.</p>
+    ${TXT.opt.map(o=>`<div class="row"><p>${o.q}</p><div class="chk">${yn(c[o.k])}</div></div>`).join("")}
+    <p style="margin-top:2.5mm"><b class="k">안내사항</b></p>
+    <p>${TXT.privacyNotice.map(t=>"· "+t).join("<br>")}</p></div>
+  <div class="box"><span class="tt">5. 교습비 반환기준 (「학원의 설립·운영 및 과외교습에 관한 법률 시행령」 제18조 제3항 관련)</span>
+    <table style="margin-top:2mm"><colgroup><col style="width:24%"><col><col></colgroup>
+      <tr><th>수업 시작 전</th><td colspan="2" class="c">이미 납부한 교습비 전액 반환</td></tr>
+      <tr><th rowspan="3">수업 시작 후</th><td class="c">총 교습시간의 1/3 경과 전</td><td class="c">교습비의 2/3 반환</td></tr>
+      <tr><td class="c">총 교습시간의 1/2 경과 전</td><td class="c">교습비의 1/2 반환</td></tr>
+      <tr><td class="c">총 교습시간의 1/2 경과 후</td><td class="c">반환하지 않음</td></tr></table>
+    <p style="margin-top:2mm"><b class="k">필수동의</b></p>
+    ${TXT.refund.map(t=>`<p>${t.replace("{DAY}",day)}</p>`).join("")}
+    <div class="sign">${ck(d.agree?.refund)} 위 교습비 반환기준에 대하여 확인하였습니다. &nbsp; 성명(법정대리인) : <span class="sl">${esc(d.g?.name)}${sigG}</span> (인)</div></div>
+  <div class="box"><span class="tt">6. 학원 내 폭력 및 수업 방해 금지 서약</span>
+    <p>${TXT.pledgeIntro}</p><p style="color:var(--accent)">${TXT.pledge}</p><p>${TXT.pledgeAction}</p>
+    <div class="sign">${ck(d.agree?.pledge)} 학생 성명 : <span class="sl">${esc(s.name)}${sigS}</span> &nbsp; &nbsp; 성명(법정대리인) : <span class="sl">${esc(d.g?.name)}${sigG}</span> (인)</div></div>
+  <div class="foot"><div class="date">위와 같이 입학을 신청합니다. &nbsp; ${esc(date)} &nbsp; 성명(법정대리인) : <span class="sl">${esc(d.g?.name)}${sigG}</span> (인)</div>
+    <div class="name">루체수학 원장 귀하</div></div>
+  <div class="stamp">${stamp}</div>
+</section>
+<section class="page rules">
+  <div class="barl"></div>
+  <h2 style="margin-top:0;font-size:13pt">7. 루체수학 결석 및 보강수업 운영 규정</h2>
+  ${TXT.rules.map(([t,ps])=>`<h3>${t}</h3>${ps.map(p=>`<p>${p}</p>`).join("")}`).join("")}
+  <div class="agree"><div class="t">보강수업 운영 규정 확인 및 동의</div>
+    <p>${ck(d.agree?.makeup)} 본인은 루체수학의 결석 및 보강수업 운영 규정을 충분히 확인하고 이해하였으며, 원활한 수업 운영을 위하여 상기 규정을 준수할 것에 동의합니다.</p>
+    <table><colgroup><col style="width:16%"><col style="width:34%"><col style="width:16%"><col style="width:34%"></colgroup>
+      <tr><td>학생 성명 :</td><td class="line">${esc(s.name)}</td><td style="padding-left:6mm">보호자 성명 :</td><td class="line">${esc(d.g?.name)}${d.g?.rel?` (${esc(d.g.rel)})`:""}</td></tr>
+      <tr><td>작성일 :</td><td class="line">${esc(date)}</td><td style="padding-left:6mm">보호자 서명 :</td><td class="line" style="text-align:right">${sigG}(인)</td></tr></table></div>
+  <div style="text-align:center;margin-top:3mm;font-size:12pt;color:var(--accent);font-weight:500">루체수학</div>
+  <div class="stamp">${stamp}</div>
+</section>`;
+}
+
+/* =============================== 작성 화면 로직 =============================== */
+const steps = $$("section.step");
+let cur = 0, pads = {}, data = {};
+
+function buildStatic(){
+  $("#steps").innerHTML = steps.map((s,i)=>`<span>${i+1}. ${s.dataset.title}</span>`).join("");
+  $("#privacyText").innerHTML = `<p>${TXT.privacyIntro}</p><h4>필수동의 안내</h4><p>${TXT.privacyReq}</p><ul>${TXT.privacyItems.map(i=>`<li>${i}</li>`).join("")}</ul>`;
+  const ynHTML = (k,q,req) => `<div class="consent" data-c="${k}"><div class="q">${q}${req?'<em>필수</em>':''}</div><div class="yn" data-yn="${k}"><button type="button" data-v="Y">동의함</button><button type="button" data-v="N">동의하지 않음</button></div></div>`;
+  $("#reqConsents").innerHTML = TXT.req.map(r=>ynHTML(r.k,r.q,true)).join("");
+  $("#optConsents").innerHTML = TXT.opt.map(o=>ynHTML(o.k,o.q,false)).join("");
+  $("#privacyNotice").innerHTML = TXT.privacyNotice.map(t=>"· "+t).join("<br>");
+  $("#refundText").innerHTML = TXT.refund.map(t=>`<p>${t.replace("{DAY}", PAYMENT_DAY||"____")}</p>`).join("");
+  $("#pledgeText").innerHTML = `<p>${TXT.pledgeIntro}</p><p class="k">${TXT.pledge}</p><p>${TXT.pledgeAction}</p>`;
+  $("#rulesText").innerHTML = TXT.rules.map(([t,ps])=>`<h4>${t}</h4>${ps.map(p=>`<p>${p}</p>`).join("")}`).join("");
+  $$(".chips[data-multi]").forEach(el => el.innerHTML = el.dataset.opts.split("|").map(o=>`<button type="button" class="chip" data-o="${o}">${o}</button>`).join(""));
+}
+
+function resetForm(){
+  data = { motive:[], worries:[], consent:{}, agree:{} };
+  $$("[data-k]").forEach(el => { el.value=""; el.classList.remove("invalid"); });
+  $$(".chip").forEach(c=>c.classList.remove("on"));
+  $$(".yn button").forEach(b=>b.className="");
+  $$(".yn").forEach(b=>b.classList.remove("invalid"));
+  $$(".agreebox").forEach(b=>b.classList.remove("on","invalid"));
+  Object.values(pads).forEach(p=>p.clear());
+  $("#msg").classList.remove("show");
+  go(0);
+}
+
+function bindInputs(){
+  $$("input[type=tel]").forEach(el => el.addEventListener("input", () => { el.value = fmtPhone(el.value); }));
+  $$("[data-k]").forEach(el => el.addEventListener("input", () => el.classList.remove("invalid")));
+  $$("[data-k]").forEach(el => el.addEventListener("change", () => { el.classList.remove("invalid"); if(el.dataset.k==="s.birth") updateUnder14(); }));
+  document.addEventListener("click", e => {
+    const chip = e.target.closest(".chip");
+    if (chip){ chip.classList.toggle("on"); return; }
+    const yb = e.target.closest(".yn button");
+    if (yb){ const g=yb.parentElement; $$("button",g).forEach(b=>b.className=""); yb.className = yb.dataset.v==="Y"?"on-y":"on-n"; data.consent[g.dataset.yn]=yb.dataset.v; g.classList.remove("invalid"); return; }
+    const ab = e.target.closest(".agreebox");
+    if (ab){ ab.classList.toggle("on"); ab.classList.remove("invalid"); data.agree[ab.dataset.agree]=ab.classList.contains("on"); return; }
+    const cl = e.target.closest("[data-clear]");
+    if (cl){ pads[cl.dataset.clear].clear(); }
+  });
+}
+
+function updateUnder14(){
+  const birth = $('[data-k="s.birth"]').value; const a = ageOn(birth);
+  const row = $('[data-c="pUnder14"]'); if(!row) return;
+  const show = a !== null && a < 14; row.classList.toggle("hidden", !show);
+  if (!show) delete data.consent.pUnder14;
+}
+
+function collect(){
+  const get = k => $(`[data-k="${k}"]`)?.value.trim() || "";
+  const d = {
+    s:{ name:get("s.name"), birth:get("s.birth"), school:get("s.school"), grade:get("s.grade"), phone:get("s.phone"), emergency:get("s.emergency"), address:get("s.address") },
+    f:{ name:get("f.name"), phone:get("f.phone") }, m:{ name:get("m.name"), phone:get("m.phone") },
+    motive: $$('[data-multi="motive"] .chip.on').map(c=>c.dataset.o), referrer:get("referrer"),
+    score:get("score"), mock:get("mock"), prev:get("prev"), cur:get("cur"), adv:get("adv"), book:get("book"),
+    worries: $$('[data-multi="worries"] .chip.on').map(c=>c.dataset.o), worryEtc:get("worryEtc"), career:get("career"), request:get("request"),
+    consent:{...data.consent}, agree:{...data.agree},
+    g:{ name:get("g.name"), rel:get("g.rel") }
+  };
+  return d;
+}
+
+function validate(i){
+  const sec = steps[i], errs = [];
+  const bad = el => { el.classList.add("invalid"); return el; };
+  $$("[required]", sec).forEach(el => { if(!el.value.trim()) errs.push(bad(el)); });
+  if (i===0){
+    const fn=$('[data-k="f.name"]'), fp=$('[data-k="f.phone"]'), mn=$('[data-k="m.name"]'), mp=$('[data-k="m.phone"]');
+    const fOk = fn.value.trim() && fp.value.replace(/\D/g,"").length>=9, mOk = mn.value.trim() && mp.value.replace(/\D/g,"").length>=9;
+    if (!fOk && !mOk){ errs.push(bad(fn.value?fp:fn)); if(!mn.value) bad(mn); }
+    const b=$('[data-k="s.birth"]'); if (b.value && (new Date(b.value) > new Date() || ageOn(b.value) > 25)) errs.push(bad(b));
+  }
+  if (i===2){
+    TXT.req.forEach(r => { const row=$(`[data-c="${r.k}"]`); if(row.classList.contains("hidden")) return;
+      if (!data.consent[r.k]) errs.push(bad($(`[data-yn="${r.k}"]`)));
+      else if (data.consent[r.k]==="N") { errs.push(bad($(`[data-yn="${r.k}"]`))); errs.reqRefused=true; } });
+    TXT.opt.forEach(o => { if(!data.consent[o.k]) errs.push(bad($(`[data-yn="${o.k}"]`))); });
+  }
+  if (i===3 || i===4) $$(".agreebox", sec).forEach(b => { if(!b.classList.contains("on")) errs.push(bad(b)); });
+  if (i===5){ if(pads.padG.isEmpty()) errs.push(bad($("#padG"))); if(pads.padS.isEmpty()) errs.push(bad($("#padS"))); }
+  const msg = $("#msg");
+  if (errs.length){
+    msg.textContent = errs.reqRefused ? "필수 개인정보 수집·이용에 동의하지 않으시면 수강 신청이 어렵습니다. 궁금하신 점은 선생님께 문의해 주세요."
+      : i===2 ? "각 항목마다 ‘동의함’ 또는 ‘동의하지 않음’을 선택해 주세요."
+      : i===0 && !errs.some(e=>e.hasAttribute("required")) ? "보호자 한 분 이상의 성명과 휴대폰 번호를 입력해 주세요."
+      : "빨간색으로 표시된 항목을 확인해 주세요.";
+    msg.classList.add("show"); errs[0].scrollIntoView({behavior:"smooth", block:"center"});
+    return false;
+  }
+  msg.classList.remove("show"); return true;
+}
+
+function go(i){
+  cur = i;
+  steps.forEach((s,k)=>s.classList.toggle("hidden", k!==i));
+  $$("#steps span").forEach((s,k)=>{ s.className = k===i?"on":k<i?"done":""; });
+  $("#btnPrev").style.visibility = i===0?"hidden":"visible";
+  const last = i===steps.length-1;
+  $("#btnNext").textContent = last ? "작성 완료" : "다음"; $("#btnNext").classList.toggle("submit", last);
+  if (i===2) updateUnder14();
+  if (last){
+    const d = collect();
+    $("#today").textContent = todayStr();
+    $("#summary").innerHTML = `<div><b>학생</b>${esc(d.s.name)} (${esc(d.s.school)} ${esc(d.s.grade)})</div><div><b>보호자</b>${esc([d.f.name&&"부 "+d.f.name+" "+d.f.phone, d.m.name&&"모 "+d.m.name+" "+d.m.phone].filter(Boolean).join(" / "))}</div><div><b>동의 내용</b>개인정보 필수 동의 · 교습비 반환기준 확인 · 서약 · 보강 규정 동의</div>`;
+    const g=$('[data-k="g.name"]'); if(!g.value) g.value = d.m.name || d.f.name || "";
+    const r=$('[data-k="g.rel"]'); if(!r.value) r.value = g.value===d.m.name&&d.m.name?"모":g.value===d.f.name&&d.f.name?"부":"";
+    requestAnimationFrame(()=>{ pads.padG.ensure(); pads.padS.ensure(); });
+  }
+  $("#main").scrollTop = 0; window.scrollTo(0,0);
+}
+
+async function submit(){
+  const btn=$("#btnNext"); btn.disabled=true; btn.textContent="저장 중…";
+  const d = collect();
+  d.sig = { g: pads.padG.toPNG(), s: pads.padS.toPNG() };
+  d.signedDate = todayStr(); d.clientAt = new Date().toISOString(); d.formVersion = FORM_VERSION;
+  d.device = navigator.userAgent.slice(0,180); d.academy = {}; d.status = "new";
+  let queued = false;
+  try { await Promise.race([store.add(d), new Promise((_,rej)=>setTimeout(()=>rej(new Error("timeout")),15000))]); }
+  catch(e){ console.error(e); const q=JSON.parse(localStorage.getItem(LS_QUEUE)||"[]"); q.push(d); localStorage.setItem(LS_QUEUE, JSON.stringify(q)); queued = true; }
+  btn.disabled=false;
+  $("#doneText").innerHTML = queued
+    ? "작성해 주셔서 감사합니다.<br><span style='color:#C0392B;font-size:15px'>인터넷 연결이 불안정해 이 아이패드에 임시 보관했습니다.<br>연결되면 자동으로 전송됩니다.</span>"
+    : "작성해 주셔서 감사합니다.<br>아이패드를 선생님께 전달해 주세요.";
+  resetForm();               // 다음 학부모가 이전 내용을 볼 수 없도록 즉시 초기화
+  $("#done").classList.remove("hidden");
+  clearTimeout(submit._t); submit._t = setTimeout(()=>$("#done").classList.add("hidden"), AUTO_RESET_SEC*1000);
+}
+
+/* =============================== 관리자 화면 =============================== */
+let docs = [], curDoc = null;
+async function showAdmin(){
+  $("#app").classList.add("hidden"); $("#admin").classList.remove("hidden"); $("#cornerAdmin").classList.add("hidden");
+  if (DEMO){ document.body.insertAdjacentHTML("afterbegin", `<div class="demo">⚠ 테스트 모드: 이 기기에 저장된 원서만 보입니다.</div>`); return loadList(); }
+  const f = await initFirebase();
+  f.au.onAuthStateChanged(f.auth, u => { if (u) { $("#login").classList.add("hidden"); loadList(); } else { $("#login").classList.remove("hidden"); $("#list").classList.add("hidden"); $("#detail").classList.add("hidden"); } });
+}
+async function doLogin(){
+  const f = await initFirebase(); const m=$("#lgMsg");
+  try { await f.au.signInWithEmailAndPassword(f.auth, $("#lgEmail").value.trim(), $("#lgPw").value); m.classList.remove("show"); }
+  catch(e){ m.textContent="로그인에 실패했습니다. 이메일과 비밀번호를 확인해 주세요."; m.classList.add("show"); }
+}
+async function loadList(){
+  $("#list").classList.remove("hidden"); $("#detail").classList.add("hidden");
+  try { docs = await store.list(); } catch(e){ console.error(e); toast("목록을 불러오지 못했습니다 (권한 또는 네트워크 확인)"); docs=[]; }
+  renderRows();
+  const want = new URLSearchParams(location.search).get("id");
+  if (want && !loadList._opened){ loadList._opened = true; openDetail(want); }
+}
+function renderRows(){
+  const q = $("#search").value.trim();
+  const rows = docs.filter(d => !q || [d.s?.name, d.f?.name, d.m?.name, d.g?.name].some(x => (x||"").includes(q)));
+  $("#emptyList").classList.toggle("hidden", rows.length>0);
+  $("#rows").innerHTML = rows.map(d => `<tr data-id="${esc(d.id)}"><td>${esc((d.submittedAt||"").slice(0,10))}</td><td><b>${esc(d.s?.name)}</b></td><td>${esc(d.s?.school)} ${esc(d.s?.grade)}</td><td>${esc(d.g?.name)}${d.g?.rel?` (${esc(d.g.rel)})`:""}</td><td>${esc(d.m?.phone||d.f?.phone)}</td><td>${esc(d.academy?.cls||"")}</td><td>${d.status==="new"?'<span class="tag new">신규</span>':d.status==="registered"?'<span class="tag" style="background:#E3F1DA;color:#4C7A2E">등록완료</span>':'<span class="tag">확인</span>'}</td></tr>`).join("");
+}
+function openDetail(id){
+  curDoc = docs.find(d=>d.id===id); if(!curDoc) return;
+  $("#list").classList.add("hidden"); $("#detail").classList.remove("hidden");
+  $("#dTitle").textContent = `${curDoc.s?.name} 입학원서`;
+  const a = curDoc.academy||{};
+  $("#aStart").value=a.start||""; $("#aClass").value=a.cls||""; $("#aTime").value=a.time||""; $("#aFee").value=a.fee||""; $("#aMemo").value=curDoc.memo||"";
+  $("#dMeta").innerHTML = (curDoc.status==="registered" ? `<b style="color:#4C7A2E">학생 현황에 등록됨 (학생 #${esc(curDoc.studentId)})</b><br>` : `<b style="color:var(--accent)">아직 학생 현황에 등록 전</b><br>`) + `제출: ${esc((curDoc.submittedAt||"").replace("T"," ").slice(0,19))}<br>양식 버전: ${esc(curDoc.formVersion)}<br>기기: ${esc((curDoc.device||"").slice(0,60))}…`;
+  renderPreview();
+  if (curDoc.status==="new" || !curDoc.status){ store.update(id,{status:"seen"}).catch(()=>{}); curDoc.status="seen"; }
+}
+function renderPreview(){
+  const pv = $("#preview"); pv.innerHTML = `<div class="doc">${docHTML(curDoc)}</div>`;
+  const fit = () => { const w = pv.clientWidth - 32, pageW = 210*3.7795; const s = Math.min(1, w/pageW); const dd=$(".doc",pv); dd.style.transform=`scale(${s})`; dd.style.height = (297*3.7795*3+36)*s+"px"; dd.style.width=pageW+"px"; };
+  fit(); window.onresize = fit;
+}
+async function saveAdmin(){
+  const patch = { academy:{ start:$("#aStart").value, cls:$("#aClass").value.trim(), time:$("#aTime").value.trim(), fee:$("#aFee").value.trim() }, memo:$("#aMemo").value };
+  try { await store.update(curDoc.id, patch); Object.assign(curDoc, patch); renderPreview(); toast("저장했습니다"); } catch(e){ console.error(e); toast("저장하지 못했습니다"); }
+}
+function printDoc(){
+  $("#printArea").innerHTML = `<div class="doc">${docHTML(curDoc)}</div>`;
+  const old = document.title; document.title = `루체수학_입학원서_${curDoc.s?.name||""}_${(curDoc.submittedAt||"").slice(0,10)}`;
+  setTimeout(()=>{ window.print(); document.title = old; }, 150);
+}
+async function deleteDoc(){
+  if (!confirm(`${curDoc.s?.name} 학생의 입학원서를 삭제할까요?\n삭제하면 되돌릴 수 없습니다.`)) return;
+  try { await store.remove(curDoc.id); docs = docs.filter(d=>d.id!==curDoc.id); toast("삭제했습니다"); loadList(); } catch(e){ toast("삭제하지 못했습니다"); }
+}
+
+/* =============================== 시작 =============================== */
+const isAdmin = /[?&]admin\b/.test(location.search) || location.hash === "#admin";
+if (isAdmin) {
+  showAdmin();
+  $("#btnLogin").onclick = doLogin; $("#lgPw").addEventListener("keydown", e=>{ if(e.key==="Enter") doLogin(); });
+  $("#btnLogout").onclick = async () => { const f=await initFirebase(); if(f) f.au.signOut(f.auth); else location.reload(); };
+  $("#btnReload").onclick = loadList; $("#search").oninput = renderRows;
+  $("#rows").onclick = e => { const tr=e.target.closest("tr[data-id]"); if(tr) openDetail(tr.dataset.id); };
+  $("#btnBack").onclick = () => { $("#detail").classList.add("hidden"); $("#list").classList.remove("hidden"); renderRows(); };
+  $("#btnSaveAdmin").onclick = saveAdmin; $("#btnPrint").onclick = printDoc; $("#btnDelete").onclick = deleteDoc;
+} else {
+  if (DEMO) $("#demoBanner").classList.remove("hidden");
+  buildStatic(); bindInputs();
+  pads.padG = SignaturePad($("#padG")); pads.padS = SignaturePad($("#padS"));
+  resetForm();
+  $("#btnNext").onclick = () => { if (!validate(cur)) return; if (cur === steps.length-1) submit(); else go(cur+1); };
+  $("#btnPrev").onclick = () => { $("#msg").classList.remove("show"); go(Math.max(0,cur-1)); };
+  $("#btnNew").onclick = () => $("#done").classList.add("hidden");
+  // 오른쪽 위 모서리를 5번 연속 탭하면 관리자 화면으로 이동
+  let taps=0, tt; $("#cornerAdmin").addEventListener("click", ()=>{ taps++; clearTimeout(tt); tt=setTimeout(()=>taps=0,1500); if(taps>=5) location.href = location.pathname + "?admin"; });
+  window.addEventListener("beforeunload", e => { if (cur>0 && $("#done").classList.contains("hidden")) { e.preventDefault(); e.returnValue=""; } });
+  if (!DEMO) flushQueue();
+}
+</script>
+</body>
+</html>
