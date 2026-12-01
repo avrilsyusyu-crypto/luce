@@ -6558,7 +6558,8 @@ function renderEnrollFilters() {
   el.innerHTML = defs.map(function(x) {
     return '<button class="btn btn-ghost btn-sm monthly-filter-btn' + (_enrollFilter === x[0] ? ' active' : '') + '" onclick="setEnrollFilter(\'' + x[0] + '\')">' + x[1] + ' ' + x[2] + '</button>';
   }).join('') +
-  '<span style="font-size:12px;color:var(--muted);margin-left:8px;">원서 ' + tot + '건 중 등록 ' + cnt.done + '건 · 등록률 <strong style="color:var(--green)">' + conv + '%</strong></span>';
+  '<span style="font-size:12px;color:var(--muted);margin-left:8px;">원서 ' + tot + '건 중 등록 ' + cnt.done + '건 · 등록률 <strong style="color:var(--green)">' + conv + '%</strong></span>' +
+  '<button class="btn btn-ghost btn-sm" style="margin-left:auto;" onclick="openEnrollDoc(\'__archive__\')">📂 보관함 화면</button>';
 }
 
 function renderEnrollList() {
@@ -6566,6 +6567,8 @@ function renderEnrollList() {
   var au = _eAuth();
   if (!box || !au || !au.currentUser) return;
   if (_enrollViewId) { _renderEnrollViewer(box); return; }
+  var ae = document.activeElement;
+  if (ae && ae.classList && ae.classList.contains('en-note')) return;   // 메모 입력 중에는 목록을 다시 그리지 않음
   renderEnrollFilters();
   var list = _enrollList.filter(function(d) { return _enrollFilter === 'all' || _eGroup(d) === _enrollFilter; });
   if (list.length === 0) {
@@ -6585,7 +6588,11 @@ function renderEnrollList() {
       : g === 'consult' ? '<span class="tag tag-purple">상담만</span>'
       : d.status === 'seen' ? '<span class="tag tag-blue">확인함</span>' : '<span class="tag tag-orange">신규</span>';
     var memo = d.consultMemo ? '<div style="font-size:11px;color:var(--muted);margin-top:2px;">💬 ' + _eEsc(d.consultMemo) + '</div>' : '';
-    var act = '<button class="btn btn-ghost btn-sm" onclick="openEnrollDoc(\'' + d.id + '\')">📄 원서</button>';
+    var noteTxt = (d.memo || '').trim();
+    if (noteTxt) memo += '<div style="font-size:11px;color:var(--text);margin-top:3px;max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;" onclick="toggleEnrollNote(\'' + d.id + '\')" title="' + _eEsc(noteTxt) + '">📝 ' + _eEsc(noteTxt.split('\n')[0]) + '</div>';
+    var noteOpen = !!_enrollNoteOpen[d.id];
+    var act = '<button class="btn btn-ghost btn-sm" onclick="openEnrollDoc(\'' + d.id + '\')">📄 원서</button>' +
+      ' <button class="btn btn-sm" style="' + (noteOpen ? 'background:var(--accent);color:#fff;border:1px solid var(--accent);' : 'background:rgba(196,154,0,0.1);color:var(--yellow);border:1px solid rgba(196,154,0,0.35);') + '" onclick="toggleEnrollNote(\'' + d.id + '\')">📝 ' + (noteTxt ? '메모' : '메모 쓰기') + '</button>';
     if (g !== 'done') act += ' <button class="btn btn-green btn-sm" onclick="startEnrollRegister(\'' + d.id + '\')">➕ 학생 등록</button>';
     if (g === 'wait') act += ' <button class="btn btn-ghost btn-sm" onclick="markEnrollConsult(\'' + d.id + '\')">💬 상담만</button>';
     if (g === 'consult') act += ' <button class="btn btn-ghost btn-sm" onclick="editEnrollMemo(\'' + d.id + '\')">메모</button>' +
@@ -6598,12 +6605,44 @@ function renderEnrollList() {
       '<td style="white-space:nowrap;">' + _eEsc(phone) + '</td>' +
       '<td>' + status + '</td>' +
       '<td><div class="flex" style="gap:4px;flex-wrap:wrap;">' + act + '</div></td>' +
-    '</tr>';
+    '</tr>' + (noteOpen ?
+      '<tr><td colspan="7" style="background:rgba(196,154,0,0.05);padding:10px 14px 14px;">' +
+        '<div class="flex" style="justify-content:space-between;margin-bottom:6px;"><span style="font-size:12px;font-weight:700;color:var(--muted);">📝 상담 메모 — ' + _eEsc(s.name) + '</span>' +
+        '<span id="en-note-st-' + d.id + '" style="font-size:11px;color:var(--muted);">' + (d.memoAt ? '마지막 저장 ' + _enNoteTime(d.memoAt) : '적는 대로 자동 저장돼요') + '</span></div>' +
+        '<textarea class="en-note" id="en-note-' + d.id + '" data-id="' + d.id + '" oninput="enrollNoteInput(this)" onblur="enrollNoteFlush(this)" maxlength="3000" ' +
+        'placeholder="상담 내용, 아이 성향·수준, 희망 요일·시간, 학부모 요청사항, 다음 연락일 등" style="width:100%;min-height:110px;resize:vertical;font-size:13px;line-height:1.7;background:#fff;">' + _eEsc(d.memo || '') + '</textarea>' +
+      '</td></tr>' : '');
   }).join('');
   box.innerHTML = '<div class="card" style="padding:0;overflow:hidden;"><div style="overflow-x:auto;"><table class="stu-table">' +
     '<thead><tr><th>제출일</th><th>학생</th><th>학교·학년</th><th>서명 보호자</th><th>연락처</th><th>상태</th><th>작업</th></tr></thead>' +
     '<tbody>' + rows + '</tbody></table></div></div>';
 }
+
+// ── 상담 메모 (원서 보기 화면의 "상담 메모"와 같은 내용)
+var _enrollNoteOpen = {}, _enNoteT = {};
+function _enNoteTime(ts) { var d = new Date(ts); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+function toggleEnrollNote(id) {
+  _enrollNoteOpen[id] = !_enrollNoteOpen[id];
+  renderEnrollList();
+  if (_enrollNoteOpen[id]) { var t = document.getElementById('en-note-' + id); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } }
+}
+function _enNoteSave(el) {
+  var id = el.getAttribute('data-id'), st = document.getElementById('en-note-st-' + id);
+  clearTimeout(_enNoteT[id]); _enNoteT[id] = null;
+  var v = el.value.slice(0, 3000);
+  var d = _enrollList.find(function(x) { return x.id === id; });
+  if (d && (d.memo || '') === v) { if (st) st.textContent = d.memoAt ? '마지막 저장 ' + _enNoteTime(d.memoAt) : '적는 대로 자동 저장돼요'; return Promise.resolve(); }
+  return fbDb.ref(ENROLL_PATH + '/' + id).update({ memo: v, memoAt: firebase.database.ServerValue.TIMESTAMP })
+    .then(function() { if (d) { d.memo = v; d.memoAt = Date.now(); } if (st) st.textContent = '✅ 저장됨 ' + _enNoteTime(Date.now()); })
+    .catch(function(e) { console.warn(e); if (st) st.textContent = '⚠️ 저장 실패 — 인터넷 연결을 확인해 주세요'; });
+}
+function enrollNoteInput(el) {
+  var id = el.getAttribute('data-id'), st = document.getElementById('en-note-st-' + id);
+  if (st) st.textContent = '입력 중…';
+  clearTimeout(_enNoteT[id]);
+  _enNoteT[id] = setTimeout(function() { _enNoteSave(el); }, 800);
+}
+function enrollNoteFlush(el) { _enNoteSave(el).then(function() { setTimeout(renderEnrollList, 50); }); }
 
 function setEnrollStatus(id, status, extra) {
   if (!fbDb) return;
@@ -6638,9 +6677,11 @@ window.addEventListener('message', function(e) {
   if (e.data && e.data.type === 'enroll-closed') { _enrollViewId = null; renderEnrollTab(); toast('🗑 원서를 삭제했어요'); }
 });
 function _renderEnrollViewer(box) {
+  var arch = _enrollViewId === '__archive__';
   var d = _enrollList.find(function(x) { return x.id === _enrollViewId; }) || {};
   var s0 = d.s || {};
-  var head = '<div class="flex" style="gap:8px;align-items:center;"><button class="btn btn-ghost btn-sm" onclick="closeEnrollDoc()">← 원서 목록</button>' +
+  var head = arch ? '<div class="flex" style="gap:8px;align-items:center;"><button class="btn btn-ghost btn-sm" onclick="closeEnrollDoc()">← 원서 목록</button><strong style="font-size:15px;">📂 입학원서 보관함</strong>' +
+      '<span style="font-size:12px;color:var(--muted);">원서를 누르면 내용 보기·수정·손글씨 메모를 할 수 있어요</span></div>' : '<div class="flex" style="gap:8px;align-items:center;"><button class="btn btn-ghost btn-sm" onclick="closeEnrollDoc()">← 원서 목록</button>' +
     '<strong style="font-size:15px;">' + _eEsc(s0.name || '') + ' 입학원서</strong>' +
     '<span style="font-size:12px;color:var(--muted);">' + _eEsc((s0.school || '') + ' ' + (s0.grade || '')) + '</span>' +
     (d.status === 'registered' ? ' <span class="tag tag-green">등록완료</span>' : d.status === 'consult' ? ' <span class="tag tag-purple">상담만</span>' : '') + '</div>' +
@@ -6651,7 +6692,7 @@ function _renderEnrollViewer(box) {
     document.getElementById('enroll-viewer-head').innerHTML = head; return;
   }
   box.innerHTML = '<div id="enroll-viewer-head" class="flex" style="justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">' + head + '</div>' +
-    '<iframe id="enroll-viewer" data-id="' + _eEsc(_enrollViewId) + '" title="입학원서" src="' + ENROLL_PAGE + '?admin&embed&id=' + encodeURIComponent(_enrollViewId) + '" ' +
+    '<iframe id="enroll-viewer" data-id="' + _eEsc(_enrollViewId) + '" title="입학원서" src="' + ENROLL_PAGE + '?admin&embed' + (arch ? '' : '&id=' + encodeURIComponent(_enrollViewId)) + '" ' +
     'style="width:100%;height:calc(100vh - 190px);min-height:600px;border:1px solid var(--border);border-radius:12px;background:#fff;display:block;"></iframe>';
 }
 
