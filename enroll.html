@@ -182,7 +182,19 @@ footer.nav button{flex:1;font-size:19px;padding:16px;border-radius:12px;border:n
 #printArea{display:none}
 html.embed body{background:#fff}
 html.embed #admin{padding:12px 4px}
-html.embed #btnBack{display:none}
+html.embed.deep #btnBack{display:none}
+/* 원서 내용 수정 창 */
+.edov{position:fixed;inset:0;background:rgba(40,35,20,.45);z-index:50;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:30px 14px}
+.edbox{background:#fff;border-radius:16px;max-width:760px;width:100%;padding:20px 22px 18px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.edbox h2{margin:0 0 4px;font-size:20px;color:var(--accent)}
+.edbox h3{margin:18px 0 8px;font-size:15px;color:#555;border-bottom:1px solid #EFE6CC;padding-bottom:5px}
+.edbox .g{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.edbox .g .full{grid-column:1/-1}
+.edbox input,.edbox textarea{font-size:15px;padding:9px 11px}
+.edbox .ch{display:flex;flex-wrap:wrap;gap:6px}
+.edbox .ch button{border:1px solid #ddd;background:#fff;border-radius:999px;padding:6px 12px;font-size:14px;cursor:pointer}
+.edbox .ch button.on{background:#FAF3DC;border-color:var(--accent);color:var(--accent);font-weight:700}
+.edbox .ft{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;position:sticky;bottom:-18px;background:#fff;padding:10px 0 4px}
 html.embed .preview{max-height:none}
 @page{size:A4;margin:0}
 @media print{
@@ -363,6 +375,7 @@ html.embed .preview{max-height:none}
 
   <div id="detail" class="hidden">
     <div class="bar"><button class="btn ghost" id="btnBack">← 목록</button><h1 id="dTitle"></h1>
+      <button class="btn ghost" id="btnEdit">✏️ 내용 수정</button>
       <button class="btn" id="btnPrint">인쇄 / PDF 저장</button></div>
     <div class="layout">
       <div class="side card">
@@ -903,15 +916,74 @@ function openDetail(id){
   $("#dTitle").textContent = `${curDoc.s?.name} 입학원서`;
   const a = curDoc.academy||{};
   $("#aStart").value=a.start||""; $("#aClass").value=a.cls||""; $("#aTime").value=a.time||""; $("#aFee").value=a.fee||""; $("#aMemo").value=curDoc.memo||"";
-  $("#dMeta").innerHTML = (curDoc.status==="registered" ? `<b style="color:#4C7A2E">학생 현황에 등록됨 (학생 #${esc(curDoc.studentId)})</b><br>` : curDoc.status==="consult" ? `<b style="color:#5B3FA8">상담만 받음</b>${curDoc.consultMemo?` · ${esc(curDoc.consultMemo)}`:""}<br>` : `<b style="color:var(--accent)">아직 학생 현황에 등록 전</b><br>`) + `제출: ${esc((curDoc.submittedAt||"").replace("T"," ").slice(0,19))}<br>양식 버전: ${esc(curDoc.formVersion)}<br>기기: ${esc((curDoc.device||"").slice(0,60))}…`;
+  renderMeta();
   renderPreview(); Ink.load(curDoc);
   if (curDoc.status==="new" || !curDoc.status){ store.update(id,{status:"seen"}).catch(()=>{}); curDoc.status="seen"; }
+}
+function renderMeta(){
+  $("#dMeta").innerHTML = (curDoc.status==="registered" ? `<b style="color:#4C7A2E">학생 현황에 등록됨 (학생 #${esc(curDoc.studentId)})</b><br>` : curDoc.status==="consult" ? `<b style="color:#5B3FA8">상담만 받음</b>${curDoc.consultMemo?` · ${esc(curDoc.consultMemo)}`:""}<br>` : `<b style="color:var(--accent)">아직 학생 현황에 등록 전</b><br>`) + `제출: ${esc((curDoc.submittedAt||"").replace("T"," ").slice(0,19))}<br>양식 버전: ${esc(curDoc.formVersion)}<br>기기: ${esc((curDoc.device||"").slice(0,60))}…` +
+    (curDoc.editedAt ? `<br><b style="color:#8A733F">✏️ 원장 수정: ${new Date(curDoc.editedAt).toLocaleString("ko-KR")}</b>` : "");
 }
 function renderPreview(){
   const pv = $("#preview"); pv.innerHTML = `<div class="doc">${docHTML(curDoc)}</div>`;
   const fit = () => { const w = pv.clientWidth - 32, pageW = 210*3.7795; const s = Math.min(1, w/pageW); const dd=$(".doc",pv); dd.style.transform=`scale(${s})`; dd.style.height = (297*3.7795*3+36)*s+"px"; dd.style.width=pageW+"px"; };
   fit(); window.onresize = fit;
 }
+/* =============================== 원서 내용 수정 =============================== */
+const ED_FIELDS = [
+  ["학생", [["s.name","학생 성명"],["s.birth","생년월일","date"],["s.school","학교"],["s.grade","학년"],["s.phone","학생 휴대폰"],["s.emergency","비상 연락처"],["s.address","주소","full"]]],
+  ["보호자", [["f.name","부 성명"],["f.phone","부 휴대폰"],["m.name","모 성명"],["m.phone","모 휴대폰"],
+             ["o.rel","비고 보호자","chips","할머니|할아버지|기타 보호자"],["o.name","보호자 성명"],["o.phone","보호자 휴대폰"],["o.note","비고 내용","full"]]],
+  ["참고사항 · 학습 현황", [["motive","등록 동기","chips","맘카페|블로그·검색|학생 소개|학부모 소개|기타"],["referrer","소개해 주신 분","full"],
+             ["score","최근 학교 수학 점수"],["mock","모의고사 수학"],["prev","이전 수학 학습","full"],["cur","현행"],["adv","선행"],["book","사용 교재","full"],
+             ["worries","학습 고민","chips","개념 이해|계산 실수|서술형 풀이|응용·심화 문제|학습 습관·숙제|시험 불안|수학에 대한 흥미"],
+             ["worryEtc","기타 고민","full"],["career","희망 진로·진학","full"],["request","학부모 요청사항","area"]]]
+];
+const edGet = (d, k) => k.split(".").reduce((o, x) => (o || {})[x], d);
+function openEdit(){
+  if (!curDoc) return;
+  const f = ([k, label, type, opts]) => {
+    const v = edGet(curDoc, k);
+    if (type === "chips") { const on = Array.isArray(v) ? v : []; const all = [...new Set([...opts.split("|"), ...on])];
+      return `<div class="full"><label class="f">${label}</label><div class="ch" data-ek="${k}">${all.map(o => `<button type="button" class="${on.includes(o)?"on":""}" data-o="${esc(o)}">${esc(o)}</button>`).join("")}</div></div>`; }
+    if (type === "area") return `<div class="full"><label class="f">${label}</label><textarea data-ek="${k}" style="min-height:90px">${esc(v||"")}</textarea></div>`;
+    return `<div class="${type==="full"?"full":""}"><label class="f">${label}</label><input type="${type==="date"?"date":"text"}" data-ek="${k}" value="${esc(v||"")}"></div>`;
+  };
+  const ov = document.createElement("div"); ov.className = "edov"; ov.id = "edov";
+  ov.innerHTML = `<div class="edbox"><h2>✏️ ${esc(curDoc.s?.name||"")} 원서 내용 수정</h2>
+    <div style="font-size:13px;color:#999">동의 내용과 서명은 바꿀 수 없어요. 수정 기록은 원서 정보 아래에 남아요.</div>
+    ${ED_FIELDS.map(([t, fs]) => `<h3>${t}</h3><div class="g">${fs.map(f).join("")}</div>`).join("")}
+    <div class="ft"><button class="btn ghost" id="edCancel">취소</button><button class="btn" id="edSave">수정 저장</button></div></div>`;
+  document.body.appendChild(ov);
+  $$(".ch button", ov).forEach(b => b.onclick = () => b.classList.toggle("on"));
+  $("#edCancel", ov).onclick = () => ov.remove();
+  ov.addEventListener("click", e => { if (e.target === ov) ov.remove(); });
+  $("#edSave", ov).onclick = saveEdit;
+}
+async function saveEdit(){
+  const ov = $("#edov"); if (!ov) return;
+  const patch = {}, changed = [];
+  const put = (k, v) => { const [a, b] = k.split(".");
+    if (b) { patch[a] = patch[a] || { ...(curDoc[a] || {}) }; patch[a][b] = v; } else patch[a] = v; };
+  $$("[data-ek]", ov).forEach(el => {
+    const k = el.dataset.ek;
+    const v = el.classList.contains("ch") ? $$("button.on", el).map(b => b.dataset.o) : el.value.trim();
+    const old = edGet(curDoc, k);
+    if (JSON.stringify(Array.isArray(v) ? v : v || "") !== JSON.stringify(Array.isArray(old) ? old : (Array.isArray(v) ? [] : old || ""))) changed.push(k);
+    put(k, v);
+  });
+  if (!patch.s?.name) { toast("학생 성명은 비워둘 수 없어요"); return; }
+  if (!changed.length) { ov.remove(); toast("바뀐 내용이 없어요"); return; }
+  patch.editedAt = Date.now();
+  patch.editLog = [...(curDoc.editLog || []), { at: patch.editedAt, keys: changed }].slice(-30);
+  try {
+    await store.update(curDoc.id, patch); Object.assign(curDoc, patch); ov.remove();
+    $("#dTitle").textContent = `${curDoc.s?.name} 입학원서`; renderPreview(); renderRows(); renderMeta();
+    toast("원서 내용을 수정했습니다");
+    if (EMBED) { try { parent.postMessage({ type: "enroll-saved" }, "*"); } catch(e) {} }
+  } catch(e){ console.error(e); toast("수정하지 못했습니다 (인터넷 확인)"); }
+}
+
 async function saveAdmin(){
   const patch = { academy:{ start:$("#aStart").value, cls:$("#aClass").value.trim(), time:$("#aTime").value.trim(), fee:$("#aFee").value.trim() }, memo:$("#aMemo").value, memoAt: Date.now() };
   try { await store.update(curDoc.id, patch); Object.assign(curDoc, patch); renderPreview(); toast("저장했습니다"); if (EMBED) { try { parent.postMessage({ type: "enroll-saved" }, "*"); } catch(e) {} } } catch(e){ console.error(e); toast("저장하지 못했습니다"); }
@@ -924,13 +996,13 @@ function printDoc(){
 async function deleteDoc(){
   if (!confirm(`${curDoc.s?.name} 학생의 입학원서를 삭제할까요?\n삭제하면 되돌릴 수 없습니다.`)) return;
   try { await store.remove(curDoc.id); docs = docs.filter(d=>d.id!==curDoc.id); toast("삭제했습니다");
-    if (EMBED) { try { parent.postMessage({ type: "enroll-closed" }, "*"); } catch(e) {} } else loadList(); } catch(e){ toast("삭제하지 못했습니다"); }
+    if (EMBED && /[?&]id=/.test(location.search)) { try { parent.postMessage({ type: "enroll-closed" }, "*"); } catch(e) {} } else { $("#detail").classList.add("hidden"); $("#list").classList.remove("hidden"); renderRows(); } } catch(e){ toast("삭제하지 못했습니다"); }
 }
 
 /* =============================== 시작 =============================== */
 const isAdmin = /[?&]admin\b/.test(location.search) || location.hash === "#admin";
 const EMBED = /[?&]embed\b/.test(location.search);   // 학생 현황 프로그램 안에 표시될 때
-if (EMBED) { document.documentElement.classList.add("embed"); }
+if (EMBED) { document.documentElement.classList.add("embed"); if (/[?&]id=/.test(location.search)) document.documentElement.classList.add("deep"); }
 if (isAdmin) {
   showAdmin();
   $("#btnLogin").onclick = doLogin; $("#lgPw").addEventListener("keydown", e=>{ if(e.key==="Enter") doLogin(); });
@@ -938,7 +1010,7 @@ if (isAdmin) {
   $("#btnReload").onclick = loadList; $("#search").oninput = renderRows;
   $("#rows").onclick = e => { const tr=e.target.closest("tr[data-id]"); if(tr) openDetail(tr.dataset.id); };
   $("#btnBack").onclick = () => { $("#detail").classList.add("hidden"); $("#list").classList.remove("hidden"); renderRows(); };
-  Ink.init(); $("#btnSaveAdmin").onclick = saveAdmin; $("#btnPrint").onclick = printDoc; $("#btnDelete").onclick = deleteDoc;
+  Ink.init(); $("#btnEdit").onclick = openEdit; $("#btnSaveAdmin").onclick = saveAdmin; $("#btnPrint").onclick = printDoc; $("#btnDelete").onclick = deleteDoc;
 } else {
   if (DEMO) $("#demoBanner").classList.remove("hidden");
   buildStatic(); bindInputs();
