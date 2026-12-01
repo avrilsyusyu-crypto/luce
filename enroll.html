@@ -207,12 +207,19 @@ footer.nav button{flex:1;font-size:19px;padding:16px;border-radius:12px;border:n
         <div><label class="f">비상연락처</label><input type="tel" data-k="s.emergency" inputmode="numeric"></div>
         <div class="full"><label class="f">주소</label><input type="text" data-k="s.address"></div>
       </div>
-      <h3>보호자 <span style="font-size:13px;color:#999;font-weight:400">(한 분 이상 필수)</span></h3>
+      <h3>보호자 <span style="font-size:13px;color:#999;font-weight:400">(부·모 중 한 분만 입력해도 됩니다)</span></h3>
       <div class="grid">
         <div><label class="f">부 성명</label><input type="text" data-k="f.name"></div>
         <div><label class="f">부 휴대폰</label><input type="tel" data-k="f.phone" inputmode="numeric"></div>
         <div><label class="f">모 성명</label><input type="text" data-k="m.name"></div>
         <div><label class="f">모 휴대폰</label><input type="tel" data-k="m.phone" inputmode="numeric"></div>
+      </div>
+      <h3>비고 <span style="font-size:13px;color:#999;font-weight:400">(할머니·할아버지 등 다른 분이 보호자인 경우)</span></h3>
+      <div class="chips" data-multi="orel" data-opts="할머니|할아버지|기타 보호자"></div>
+      <div class="grid" style="margin-top:12px">
+        <div><label class="f">보호자 성명</label><input type="text" data-k="o.name"></div>
+        <div><label class="f">보호자 휴대폰</label><input type="tel" data-k="o.phone" inputmode="numeric"></div>
+        <div class="full"><label class="f">비고 내용</label><input type="text" data-k="o.note" placeholder="예: 평일 등·하원은 할머니께서 함께하십니다"></div>
       </div>
       <div class="read" style="margin-top:18px;font-size:14px">☞ 미성년자와의 계약은 보호자의 동의가 필요하며, 본원은 보호자로부터 학생 보호 권한을 위임받아 학생을 보호할 의무가 있으므로 보호자의 인적사항을 반드시 기재해 주시기 바랍니다.</div>
     </section>
@@ -290,7 +297,7 @@ footer.nav button{flex:1;font-size:19px;padding:16px;border-radius:12px;border:n
       <div class="grid" style="margin-top:20px">
         <div><label class="f">서명하는 보호자 성명 <b>*</b></label><input type="text" data-k="g.name" required></div>
         <div><label class="f">학생과의 관계</label>
-          <select data-k="g.rel"><option value="">선택</option><option>부</option><option>모</option><option>기타 보호자</option></select></div>
+          <select data-k="g.rel"><option value="">선택</option><option>부</option><option>모</option><option>할머니</option><option>할아버지</option><option>기타 보호자</option></select></div>
       </div>
       <h3>보호자 서명 <b style="color:var(--err);font-weight:400">*</b></h3>
       <div class="sigwrap"><div class="sigpad" id="padG"><canvas></canvas><div class="ph">이곳에 서명해 주세요</div></div>
@@ -561,8 +568,9 @@ function docHTML(d){
     <tr><th>학생 성명</th><td colspan="2">${v(s.name)}</td><th>생년월일</th><td class="c">${v(birth[0])}년 ${v(+birth[1]||"")}월 ${v(+birth[2]||"")}일</td><th>수업 시작일</th><td class="c">${v(a.start||"")}</td></tr>
     <tr><th>학교</th><td colspan="2">${v(s.school)}</td><th>학년</th><td class="c">${v(s.grade)}</td><th>학생 휴대폰</th><td class="nw">${v(s.phone)}</td></tr>
     <tr><th>주소</th><td colspan="4">${v(s.address)}</td><th>비상연락처</th><td class="nw">${v(s.emergency)}</td></tr>
-    <tr><th rowspan="2">보호자</th><th class="sub">부</th><td colspan="3">${v(d.f?.name)}</td><th>휴대폰</th><td class="nw">${v(d.f?.phone)}</td></tr>
-    <tr><th class="sub">모</th><td colspan="3">${v(d.m?.name)}</td><th>휴대폰</th><td class="nw">${v(d.m?.phone)}</td></tr></table>
+    <tr><th rowspan="3">보호자</th><th class="sub">부</th><td colspan="3">${v(d.f?.name)}</td><th>휴대폰</th><td class="nw">${v(d.f?.phone)}</td></tr>
+    <tr><th class="sub">모</th><td colspan="3">${v(d.m?.name)}</td><th>휴대폰</th><td class="nw">${v(d.m?.phone)}</td></tr>
+    <tr><th class="sub">비고</th><td colspan="3" style="font-size:8pt">${["할머니","할아버지","기타 보호자"].map(x=>`${ck(has(d.o?.rel,x))} ${x}`).join(" &nbsp;")} &nbsp; ${v(d.o?.name)}${d.o?.note?` <span class="v" style="color:#666">· ${esc(d.o.note)}</span>`:""}</td><th>휴대폰</th><td class="nw">${v(d.o?.phone)}</td></tr></table>
   <p class="note">☞ 미성년자와의 계약은 보호자의 동의가 필요하며, 본원은 보호자로부터 학생 보호 권한을 위임받아 학생을 보호할 의무가 있으므로 보호자의 인적사항을 반드시 기재해 주시기 바랍니다.</p>
   <h2>2. 참고사항</h2>
   <table><colgroup><col style="width:18%"><col><col><col><col><col><col style="width:18%"></colgroup>
@@ -577,7 +585,7 @@ function docHTML(d){
     <tr><th>현재 학습 진도</th><td>현행 : ${v(d.cur)} &nbsp; &nbsp; 선행 : ${v(d.adv)} &nbsp; &nbsp; 사용 교재 : ${v(d.book)}</td></tr>
     <tr><th style="height:14mm">수학 학습 고민</th><td style="line-height:1.9">${["개념 이해","계산 실수","서술형 풀이","응용·심화 문제","학습 습관·숙제","시험 불안","수학에 대한 흥미"].map(w=>`${ck(has(d.worries,w))} ${w}`).join(" &nbsp; ")} &nbsp; ${ck(!!d.worryEtc)} 기타 ( ${v(d.worryEtc)} )</td></tr>
     <tr><th>희망 진로·진학</th><td>${v(d.career)}</td></tr>
-    <tr><th style="height:46mm">학부모 요청사항</th><td style="vertical-align:top;white-space:pre-wrap;line-height:1.6">${v(d.request)}</td></tr></table>
+    <tr><th style="height:37mm">학부모 요청사항</th><td style="vertical-align:top;white-space:pre-wrap;line-height:1.6">${v(d.request)}</td></tr></table>
   <div class="stamp">${stamp}</div>
 </section>
 <section class="page p2">
@@ -678,6 +686,7 @@ function collect(){
   const d = {
     s:{ name:get("s.name"), birth:get("s.birth"), school:get("s.school"), grade:get("s.grade"), phone:get("s.phone"), emergency:get("s.emergency"), address:get("s.address") },
     f:{ name:get("f.name"), phone:get("f.phone") }, m:{ name:get("m.name"), phone:get("m.phone") },
+    o:{ rel: $$('[data-multi="orel"] .chip.on').map(c=>c.dataset.o), name:get("o.name"), phone:get("o.phone"), note:get("o.note") },
     motive: $$('[data-multi="motive"] .chip.on').map(c=>c.dataset.o), referrer:get("referrer"),
     score:get("score"), mock:get("mock"), prev:get("prev"), cur:get("cur"), adv:get("adv"), book:get("book"),
     worries: $$('[data-multi="worries"] .chip.on').map(c=>c.dataset.o), worryEtc:get("worryEtc"), career:get("career"), request:get("request"),
@@ -692,9 +701,14 @@ function validate(i){
   const bad = el => { el.classList.add("invalid"); return el; };
   $$("[required]", sec).forEach(el => { if(!el.value.trim()) errs.push(bad(el)); });
   if (i===0){
-    const fn=$('[data-k="f.name"]'), fp=$('[data-k="f.phone"]'), mn=$('[data-k="m.name"]'), mp=$('[data-k="m.phone"]');
-    const fOk = fn.value.trim() && fp.value.replace(/\D/g,"").length>=9, mOk = mn.value.trim() && mp.value.replace(/\D/g,"").length>=9;
-    if (!fOk && !mOk){ errs.push(bad(fn.value?fp:fn)); if(!mn.value) bad(mn); }
+    // 부·모·비고 보호자 중 한 분이라도 성명+휴대폰이 있으면 통과
+    const rows = ["f","m","o"].map(k => ({ n: $(`[data-k="${k}.name"]`), p: $(`[data-k="${k}.phone"]`) }));
+    const ok = rows.some(x => x.n.value.trim() && x.p.value.replace(/\D/g,"").length >= 9);
+    if (!ok){
+      const partial = rows.find(x => x.n.value.trim() || x.p.value.trim()) || rows[1];
+      if (!partial.n.value.trim()) errs.push(bad(partial.n));
+      if (partial.p.value.replace(/\D/g,"").length < 9) errs.push(bad(partial.p));
+    }
     const b=$('[data-k="s.birth"]'); if (b.value && (new Date(b.value) > new Date() || ageOn(b.value) > 25)) errs.push(bad(b));
   }
   if (i===2){
@@ -709,7 +723,7 @@ function validate(i){
   if (errs.length){
     msg.textContent = errs.reqRefused ? "필수 개인정보 수집·이용에 동의하지 않으시면 수강 신청이 어렵습니다. 궁금하신 점은 선생님께 문의해 주세요."
       : i===2 ? "각 항목마다 ‘동의함’ 또는 ‘동의하지 않음’을 선택해 주세요."
-      : i===0 && !errs.some(e=>e.hasAttribute("required")) ? "보호자 한 분 이상의 성명과 휴대폰 번호를 입력해 주세요."
+      : i===0 && !errs.some(e=>e.hasAttribute("required")) ? "부·모 중 한 분(또는 비고란 보호자)의 성명과 휴대폰 번호를 입력해 주세요."
       : "빨간색으로 표시된 항목을 확인해 주세요.";
     msg.classList.add("show"); errs[0].scrollIntoView({behavior:"smooth", block:"center"});
     return false;
@@ -728,9 +742,9 @@ function go(i){
   if (last){
     const d = collect();
     $("#today").textContent = todayStr();
-    $("#summary").innerHTML = `<div><b>학생</b>${esc(d.s.name)} (${esc(d.s.school)} ${esc(d.s.grade)})</div><div><b>보호자</b>${esc([d.f.name&&"부 "+d.f.name+" "+d.f.phone, d.m.name&&"모 "+d.m.name+" "+d.m.phone].filter(Boolean).join(" / "))}</div><div><b>동의 내용</b>개인정보 필수 동의 · 교습비 반환기준 확인 · 서약 · 보강 규정 동의</div>`;
-    const g=$('[data-k="g.name"]'); if(!g.value) g.value = d.m.name || d.f.name || "";
-    const r=$('[data-k="g.rel"]'); if(!r.value) r.value = g.value===d.m.name&&d.m.name?"모":g.value===d.f.name&&d.f.name?"부":"";
+    $("#summary").innerHTML = `<div><b>학생</b>${esc(d.s.name)} (${esc(d.s.school)} ${esc(d.s.grade)})</div><div><b>보호자</b>${esc([d.f.name&&"부 "+d.f.name+" "+d.f.phone, d.m.name&&"모 "+d.m.name+" "+d.m.phone, d.o.name&&(d.o.rel[0]||"보호자")+" "+d.o.name+" "+d.o.phone].filter(Boolean).join(" / "))}</div><div><b>동의 내용</b>개인정보 필수 동의 · 교습비 반환기준 확인 · 서약 · 보강 규정 동의</div>`;
+    const g=$('[data-k="g.name"]'); if(!g.value) g.value = d.m.name || d.f.name || d.o.name || "";
+    const r=$('[data-k="g.rel"]'); if(!r.value) r.value = g.value===d.m.name&&d.m.name?"모":g.value===d.f.name&&d.f.name?"부":g.value===d.o.name&&d.o.name?(d.o.rel.find(x=>x!=="기타 보호자")||"기타 보호자"):"";
     requestAnimationFrame(()=>{ pads.padG.ensure(); pads.padS.ensure(); });
   }
   $("#main").scrollTop = 0; window.scrollTo(0,0);
@@ -778,7 +792,7 @@ function renderRows(){
   const q = $("#search").value.trim();
   const rows = docs.filter(d => !q || [d.s?.name, d.f?.name, d.m?.name, d.g?.name].some(x => (x||"").includes(q)));
   $("#emptyList").classList.toggle("hidden", rows.length>0);
-  $("#rows").innerHTML = rows.map(d => `<tr data-id="${esc(d.id)}"><td>${esc((d.submittedAt||"").slice(0,10))}</td><td><b>${esc(d.s?.name)}</b></td><td>${esc(d.s?.school)} ${esc(d.s?.grade)}</td><td>${esc(d.g?.name)}${d.g?.rel?` (${esc(d.g.rel)})`:""}</td><td>${esc(d.m?.phone||d.f?.phone)}</td><td>${esc(d.academy?.cls||"")}</td><td>${d.status==="new"?'<span class="tag new">신규</span>':d.status==="registered"?'<span class="tag" style="background:#E3F1DA;color:#4C7A2E">등록완료</span>':'<span class="tag">확인</span>'}</td></tr>`).join("");
+  $("#rows").innerHTML = rows.map(d => `<tr data-id="${esc(d.id)}"><td>${esc((d.submittedAt||"").slice(0,10))}</td><td><b>${esc(d.s?.name)}</b></td><td>${esc(d.s?.school)} ${esc(d.s?.grade)}</td><td>${esc(d.g?.name)}${d.g?.rel?` (${esc(d.g.rel)})`:""}</td><td>${esc(d.m?.phone||d.f?.phone)}</td><td>${esc(d.academy?.cls||"")}</td><td>${d.status==="new"?'<span class="tag new">신규</span>':d.status==="registered"?'<span class="tag" style="background:#E3F1DA;color:#4C7A2E">등록완료</span>':d.status==="consult"?'<span class="tag" style="background:#ECE6F8;color:#5B3FA8">상담만</span>':'<span class="tag">확인</span>'}</td></tr>`).join("");
 }
 function openDetail(id){
   curDoc = docs.find(d=>d.id===id); if(!curDoc) return;
@@ -786,7 +800,7 @@ function openDetail(id){
   $("#dTitle").textContent = `${curDoc.s?.name} 입학원서`;
   const a = curDoc.academy||{};
   $("#aStart").value=a.start||""; $("#aClass").value=a.cls||""; $("#aTime").value=a.time||""; $("#aFee").value=a.fee||""; $("#aMemo").value=curDoc.memo||"";
-  $("#dMeta").innerHTML = (curDoc.status==="registered" ? `<b style="color:#4C7A2E">학생 현황에 등록됨 (학생 #${esc(curDoc.studentId)})</b><br>` : `<b style="color:var(--accent)">아직 학생 현황에 등록 전</b><br>`) + `제출: ${esc((curDoc.submittedAt||"").replace("T"," ").slice(0,19))}<br>양식 버전: ${esc(curDoc.formVersion)}<br>기기: ${esc((curDoc.device||"").slice(0,60))}…`;
+  $("#dMeta").innerHTML = (curDoc.status==="registered" ? `<b style="color:#4C7A2E">학생 현황에 등록됨 (학생 #${esc(curDoc.studentId)})</b><br>` : curDoc.status==="consult" ? `<b style="color:#5B3FA8">상담만 받음</b>${curDoc.consultMemo?` · ${esc(curDoc.consultMemo)}`:""}<br>` : `<b style="color:var(--accent)">아직 학생 현황에 등록 전</b><br>`) + `제출: ${esc((curDoc.submittedAt||"").replace("T"," ").slice(0,19))}<br>양식 버전: ${esc(curDoc.formVersion)}<br>기기: ${esc((curDoc.device||"").slice(0,60))}…`;
   renderPreview();
   if (curDoc.status==="new" || !curDoc.status){ store.update(id,{status:"seen"}).catch(()=>{}); curDoc.status="seen"; }
 }
