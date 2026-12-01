@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
 <meta name="color-scheme" content="light only">
+<script>if (window.self !== window.top) document.documentElement.classList.add('embedded');</script>
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)} [hidden]{display:none!important}</style>
 <title>루체수학 가계부</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Gowun+Batang:wght@700&display=swap">
@@ -40,8 +41,8 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;paddin
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 input,select,textarea{font:inherit;color:var(--ink)}
 .num{font-variant-numeric:tabular-nums}
-.app{max-width:720px;margin:0 auto;padding-inline:16px;padding-block:0 92px;min-height:100%}
-.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-block:14px 8px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.app{max-width:720px;margin:0 auto;padding-inline:16px;padding-block:0 96px;min-height:100%}
+.top{background:var(--bg);padding-block:14px 8px;display:flex;align-items:center;justify-content:space-between;gap:12px}
 .brand{font-family:"Gowun Batang",Georgia,serif;font-weight:700;font-size:22px;letter-spacing:-.01em}
 .brand small{display:block;font-family:"Noto Sans KR",sans-serif;font-weight:400;font-size:11px;color:var(--ink-3);letter-spacing:.06em;text-transform:uppercase}
 .sync{font-size:12px;color:var(--ink-3);display:flex;align-items:center;gap:6px}
@@ -98,12 +99,14 @@ input,select,textarea{font:inherit;color:var(--ink)}
 .tiles-note{font-size:12px;color:var(--ink-3);margin:-8px 0 14px 2px}
 .view-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
 .empty{text-align:center;color:var(--ink-3);padding:48px 16px;font-size:14px}
-.fab{position:fixed;right:max(20px,calc(50% - 340px));bottom:calc(84px + env(safe-area-inset-bottom,0px));width:56px;height:56px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-size:30px;line-height:1;display:grid;place-items:center;box-shadow:var(--shadow);z-index:6}
-.tabbar{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);padding:6px 0 calc(6px + env(safe-area-inset-bottom,0px));z-index:6}
-.tabbar .in{max-width:720px;margin:0 auto;display:grid;grid-template-columns:repeat(3,1fr)}
-.tabbar button{padding:6px 0 2px;font-size:11px;color:var(--ink-3);display:flex;flex-direction:column;align-items:center;gap:3px}
-.tabbar button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.tabbar button.on{color:var(--accent);font-weight:500}
+.fab{position:fixed;right:max(20px,calc(50% - 340px));bottom:calc(24px + env(safe-area-inset-bottom,0px));width:56px;height:56px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-size:30px;line-height:1;display:grid;place-items:center;box-shadow:var(--shadow);z-index:6}
+.tabbar{position:sticky;top:0;z-index:6;background:var(--bg);border-bottom:1px solid var(--line);margin:0 -16px 14px;padding:0 16px}
+.tabbar .in{display:flex;gap:4px}
+.tabbar button{padding:11px 16px 10px;font-size:14px;font-weight:500;color:var(--ink-3);display:flex;flex-direction:row;align-items:center;gap:6px;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabbar button svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tabbar button.on{color:var(--accent);border-bottom-color:var(--accent);font-weight:700}
+html.embedded .brand{display:none}
+html.embedded .top{padding-block:8px 0;justify-content:flex-end}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:14px}
 .card h3{margin:0 0 10px;font-size:14px;font-weight:700;display:flex;justify-content:space-between;align-items:center;gap:8px}
 .card h3 span{font-weight:400;color:var(--ink-3);font-size:12px}
@@ -195,14 +198,15 @@ window.LEDGER_BASE = 'academy_ledger';   // 학생 현황 프로그램이 원비
     <div class="brand">루체수학 가계부<small>academy ledger</small></div>
     <div class="sync" id="sync"><i></i><span>연결 중</span></div>
   </header>
-  <main id="main"></main>
-</div>
-<button class="fab" id="fab" aria-label="내역 추가">+</button>
-<nav class="tabbar"><div class="in">
+  <nav class="tabbar"><div class="in">
   <button data-tab="home" class="on"><svg viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1z"/></svg>내역</button>
   <button data-tab="stats"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>통계</button>
   <button data-tab="cats"><svg viewBox="0 0 24 24"><path d="M3 12l9-9 9 9-9 9zM12 8v8M8 12h8"/></svg>항목</button>
 </div></nav>
+  <main id="main"></main>
+</div>
+<button class="fab" id="fab" aria-label="내역 추가">+</button>
+
 <div class="tip" id="tip"></div>
 <div id="sheet"></div>
 
@@ -817,7 +821,7 @@ function openSheet(title, body){
 }
 function closeSheet(){ $('#sheet').replaceChildren(); }
 document.addEventListener('keydown', e=>{ if (e.key==='Escape') closeSheet(); });
-let toastT; function toast(msg){ let t=$('#toast'); if(!t){ t=el('div',{id:'toast',style:'position:fixed;left:50%;bottom:calc(100px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:999px;font-size:13px;z-index:30;box-shadow:var(--shadow)'}); document.body.append(t); } t.textContent=msg; t.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>t.hidden=true,1800); }
+let toastT; function toast(msg){ let t=$('#toast'); if(!t){ t=el('div',{id:'toast',style:'position:fixed;left:50%;bottom:calc(30px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:999px;font-size:13px;z-index:30;box-shadow:var(--shadow)'}); document.body.append(t); } t.textContent=msg; t.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>t.hidden=true,1800); }
 
 // ---------- wiring ----------
 document.querySelectorAll('.tabbar button').forEach(b=>b.addEventListener('click',()=>{ S.tab=b.dataset.tab; render(); }));
