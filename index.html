@@ -1686,6 +1686,7 @@ var SYNC_KEYS = [
 ];
 
 var fbWriteLock = false;
+var _fbReady = false;   // Firebase 최신 데이터를 다 받은 뒤에만 이 기기 변경을 업로드
 var fbListeners = {};
 
 // Firebase → localStorage 실시간 수신
@@ -1721,7 +1722,7 @@ function fbStartListeners() {
 var _origSet = Storage.prototype.setItem;
 Storage.prototype.setItem = function(key, val) {
   _origSet.call(this, key, val);
-  if (!fbWriteLock && fbDb && SYNC_KEYS.indexOf(key) >= 0) {
+  if (!fbWriteLock && _fbReady && fbDb && SYNC_KEYS.indexOf(key) >= 0) {
     fbDb.ref('luche/' + key).set(val).catch(function(e){ console.warn('FB write:', e); });
   }
 };
@@ -1729,7 +1730,7 @@ Storage.prototype.setItem = function(key, val) {
 var _origDel = Storage.prototype.removeItem;
 Storage.prototype.removeItem = function(key) {
   _origDel.call(this, key);
-  if (!fbWriteLock && fbDb && SYNC_KEYS.indexOf(key) >= 0) {
+  if (!fbWriteLock && _fbReady && fbDb && SYNC_KEYS.indexOf(key) >= 0) {
     fbDb.ref('luche/' + key).remove().catch(function(e){ console.warn('FB del:', e); });
   }
 };
@@ -1744,7 +1745,10 @@ if (fbDb) fbDb.ref('.info/connected').on('value', function(snap) {
 });
 
 // Firebase 데이터 우선 로드 후 앱 시작
+var _fbInitStarted = false, _localInitDone = false;
 function fbInitAndLoad() {
+  if (fbDb) { if (_fbInitStarted) return; _fbInitStarted = true; }
+  else { if (_localInitDone) return; _localInitDone = true; }
   if (!fbDb) {
     // Firebase 없으면 localStorage만으로 바로 시작
     loadData(); renderAll(); setAttToday();
@@ -1774,6 +1778,7 @@ function fbInitAndLoad() {
         }
       }
       if (++loaded === total) {
+        _fbReady = true;
         fbStartListeners();
         loadData(); renderAll(); setAttToday();
         updateAttDateBadge(); initWonbi(); setMonthlyToday();
@@ -5993,6 +5998,38 @@ function drawExamChart(type, sid, records) {
   });
 }
 
+// 내신 + 모의고사 함께 그리는 그래프 (모의고사 표시 체크 시)
+function drawExamChartCombined(type, sid, examRecs, mockRecs) {
+  drawExamChart(type, sid, examRecs);                       // 요약 문구 + 내신 그래프
+  var cbx = document.getElementById(type + '-chart-show-mock');
+  if (!cbx || !cbx.checked || !mockRecs || mockRecs.length === 0) return;
+  var canvas = document.getElementById(type + '-exam-chart');
+  if (!canvas) return;
+  var chartKey = type + '-chart';
+  if (gradeCharts[chartKey]) { gradeCharts[chartKey].destroy(); delete gradeCharts[chartKey]; }
+  var key = function(y, t) { return y + '-' + t; };
+  var keys = [];
+  (examRecs || []).forEach(function(r) { if (r.math !== null && keys.indexOf(key(r.year, r.term)) < 0) keys.push(key(r.year, r.term)); });
+  mockRecs.forEach(function(r) { if (keys.indexOf(key(r.year, r.term)) < 0) keys.push(key(r.year, r.term)); });
+  keys.sort(function(a, b) { var ay = parseInt(a), by = parseInt(b); return ay !== by ? ay - by : TERM_ORDER.indexOf(a.slice(5)) - TERM_ORDER.indexOf(b.slice(5)); });
+  var labels = keys.map(function(k) { return k.slice(0, 4) + '년 ' + TERM_LABELS[k.slice(5)]; });
+  var examData = keys.map(function(k) { var r = (examRecs || []).find(function(x) { return key(x.year, x.term) === k && x.math !== null; }); return r ? r.math : null; });
+  var mockData = keys.map(function(k) {
+    var rs = mockRecs.filter(function(x) { return key(x.year, x.term) === k; });
+    return rs.length ? Math.round(rs.reduce(function(a, x) { return a + x.score; }, 0) / rs.length * 10) / 10 : null;
+  });
+  gradeCharts[chartKey] = new Chart(canvas, {
+    type: 'line',
+    data: { labels: labels, datasets: [
+      { label: '내신 수학', data: examData, borderColor: 'rgba(46,111,218,0.9)', backgroundColor: 'rgba(46,111,218,0.1)', borderWidth: 2.5, pointRadius: 6, tension: 0.3, spanGaps: true },
+      { label: '모의고사 평균', data: mockData, borderColor: 'rgba(98,64,212,0.85)', backgroundColor: 'transparent', borderWidth: 2, borderDash: [6, 4], pointRadius: 5, tension: 0.3, spanGaps: true }
+    ]},
+    options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } } },
+      scales: { y: { min: 0, max: 100, grid: { color: 'rgba(0,0,0,0.06)' }, ticks: { stepSize: 10 } }, x: { grid: { display: false }, ticks: { font: { size: 11 } } } } }
+  });
+}
+
 // 탭 전환 시 초기화
 function initGradeTab() {
   gradeTab = 'overview';
@@ -6754,32 +6791,8 @@ openDetailModal = function(id) {
 // INIT — Firebase 초기화 후 앱 시작
 fbInitAndLoad();
 
-// ── 엑셀에서 가져온 모의고사 성적 초기 데이터 (배연후·김민지·이시연)
-(function() {
-  var existing = localStorage.getItem('luche_grades_v1');
-  if (!existing || existing === '{}') {
-    localStorage.setItem('luche_grades_v1', '{"mid":{"17":[{"year":2025,"term":"2-mid","math":75.3,"gradeVal":null,"avg":null,"rank":"","memo":"모의고사 8회 평균 75.3","id":1700001}]},"high":{"3":[{"year":2025,"term":"2-mid","math":53.0,"gradeVal":null,"avg":null,"rank":"","memo":"모의고사 8회 평균 53.0","id":300001}],"19":[{"year":2025,"term":"2-mid","math":83.2,"gradeVal":null,"avg":null,"rank":"","memo":"모의고사 8회 평균 83.2","id":1900001}]}}');
-  } else {
-    try {
-      var cur = JSON.parse(existing);
-      var imported = {"mid":{"17":[{"year":2025,"term":"2-mid","math":75.3,"gradeVal":null,"avg":null,"rank":"","memo":"모의고사 8회 평균 75.3","id":1700001}]},"high":{"3":[{"year":2025,"term":"2-mid","math":53.0,"gradeVal":null,"avg":null,"rank":"","memo":"모의고사 8회 평균 53.0","id":300001}],"19":[{"year":2025,"term":"2-mid","math":83.2,"gradeVal":null,"avg":null,"rank":"","memo":"모의고사 8회 평균 83.2","id":1900001}]}};
-      var mockKey = 'mock_standalone';
-      if (!cur[mockKey]) cur[mockKey] = {};
-      ['mid','high'].forEach(function(type) {
-        if (!cur[type]) cur[type] = {};
-        Object.keys(imported[type] || {}).forEach(function(sid) {
-          if (!cur[type][sid]) cur[type][sid] = [];
-          imported[type][sid].forEach(function(rec) {
-            if (!cur[type][sid].find(function(r) { return r.id === rec.id; })) {
-              cur[type][sid].push(rec);
-            }
-          });
-        });
-      });
-      localStorage.setItem('luche_grades_v1', JSON.stringify(cur));
-    } catch(e) {}
-  }
-})();
+// (삭제됨) 페이지를 열 때마다 이 기기의 성적 데이터를 Firebase에 다시 쓰던 코드.
+//  → 다른 기기에서 입력한 성적이 지워지는 원인이었습니다.
 
 // Firebase SDK 로드 완료 후 앱 시작
 window.addEventListener('load', function() {
