@@ -168,6 +168,10 @@ footer.nav button{flex:1;font-size:19px;padding:16px;border-radius:12px;border:n
 .doc .stamp{font-size:6.5pt;color:#999;position:absolute;bottom:5mm;left:22mm;right:14mm;text-align:right}
 
 #printArea{display:none}
+html.embed body{background:#fff}
+html.embed #admin{padding:12px 4px}
+html.embed #btnBack{display:none}
+html.embed .preview{max-height:none}
 @page{size:A4;margin:0}
 @media print{
   body{background:#fff}
@@ -811,7 +815,7 @@ function renderPreview(){
 }
 async function saveAdmin(){
   const patch = { academy:{ start:$("#aStart").value, cls:$("#aClass").value.trim(), time:$("#aTime").value.trim(), fee:$("#aFee").value.trim() }, memo:$("#aMemo").value };
-  try { await store.update(curDoc.id, patch); Object.assign(curDoc, patch); renderPreview(); toast("저장했습니다"); } catch(e){ console.error(e); toast("저장하지 못했습니다"); }
+  try { await store.update(curDoc.id, patch); Object.assign(curDoc, patch); renderPreview(); toast("저장했습니다"); if (EMBED) { try { parent.postMessage({ type: "enroll-saved" }, "*"); } catch(e) {} } } catch(e){ console.error(e); toast("저장하지 못했습니다"); }
 }
 function printDoc(){
   $("#printArea").innerHTML = `<div class="doc">${docHTML(curDoc)}</div>`;
@@ -820,11 +824,14 @@ function printDoc(){
 }
 async function deleteDoc(){
   if (!confirm(`${curDoc.s?.name} 학생의 입학원서를 삭제할까요?\n삭제하면 되돌릴 수 없습니다.`)) return;
-  try { await store.remove(curDoc.id); docs = docs.filter(d=>d.id!==curDoc.id); toast("삭제했습니다"); loadList(); } catch(e){ toast("삭제하지 못했습니다"); }
+  try { await store.remove(curDoc.id); docs = docs.filter(d=>d.id!==curDoc.id); toast("삭제했습니다");
+    if (EMBED) { try { parent.postMessage({ type: "enroll-closed" }, "*"); } catch(e) {} } else loadList(); } catch(e){ toast("삭제하지 못했습니다"); }
 }
 
 /* =============================== 시작 =============================== */
 const isAdmin = /[?&]admin\b/.test(location.search) || location.hash === "#admin";
+const EMBED = /[?&]embed\b/.test(location.search);   // 학생 현황 프로그램 안에 표시될 때
+if (EMBED) { document.documentElement.classList.add("embed"); }
 if (isAdmin) {
   showAdmin();
   $("#btnLogin").onclick = doLogin; $("#lgPw").addEventListener("keydown", e=>{ if(e.key==="Enter") doLogin(); });
