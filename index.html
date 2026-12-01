@@ -1579,12 +1579,46 @@ input::placeholder { color: var(--muted); }
   <input type="hidden" id="makeup-date-input" value="">
 </div>
     </div>
+    <div class="field mt12">
+      <label>보충 시간</label>
+      <div class="flex" style="gap:6px;flex-wrap:wrap;">
+        <select id="makeup-in" style="width:96px;" onchange="mkAutoOut('makeup')"></select>
+        <span style="color:var(--muted)">~</span>
+        <select id="makeup-out" style="width:96px;"></select>
+        <label style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px;margin-left:6px;cursor:pointer;">
+          <input type="checkbox" id="makeup-notime" onchange="mkToggleNoTime('makeup')" style="width:auto;accent-color:var(--accent)"> 시간 미정 (나중에 지정)
+        </label>
+      </div>
+    </div>
     <div class="flex mt16" style="gap:8px;justify-content:flex-end;">
       <button class="btn btn-ghost" onclick="closeModal('modal-makeup')">나중에</button>
       <button class="btn btn-primary" onclick="confirmMakeupDate()">지정</button>
     </div>
   </div>
 </div>
+<!-- ══ MODAL: 보충 시간 지정 ══════════════════════════ -->
+<div class="modal-overlay hidden" id="modal-makeup-time">
+  <div class="modal" style="max-width:380px;">
+    <div class="modal-title">
+      <span id="mktime-title">⏰ 보충 시간 지정</span>
+      <button class="modal-close" onclick="closeModal('modal-makeup-time')">✕</button>
+    </div>
+    <p style="font-size:13px;color:var(--muted);margin-bottom:12px;" id="mktime-desc"></p>
+    <div class="flex" style="gap:6px;flex-wrap:wrap;">
+      <select id="mktime-in" style="width:96px;" onchange="mkAutoOut('mktime')"></select>
+      <span style="color:var(--muted)">~</span>
+      <select id="mktime-out" style="width:96px;"></select>
+      <label style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px;margin-left:6px;cursor:pointer;">
+        <input type="checkbox" id="mktime-notime" onchange="mkToggleNoTime('mktime')" style="width:auto;accent-color:var(--accent)"> 시간 미정
+      </label>
+    </div>
+    <div class="flex mt16" style="gap:8px;justify-content:flex-end;">
+      <button class="btn btn-ghost" onclick="closeModal('modal-makeup-time')">취소</button>
+      <button class="btn btn-primary" onclick="confirmMakeupTime()">저장</button>
+    </div>
+  </div>
+</div>
+
 <!-- ══ MODAL: 주말 보충 학생 추가 ══════════════════════════ -->
 <div class="modal-overlay hidden" id="modal-weekend-add">
   <div class="modal" style="max-width:420px;">
@@ -2965,10 +2999,11 @@ function loadMakeupSchedule() {
 }
 function saveMakeupSchedule(d) { localStorage.setItem('luche_makeup_v1', JSON.stringify(d)); }
 
-function setMakeup(origYmd, sid, makeupYmd) {
+function setMakeup(origYmd, sid, makeupYmd, time) {
   const ms = loadMakeupSchedule();
   if (!ms[makeupYmd]) ms[makeupYmd] = {};
   ms[makeupYmd][sid] = { origDate: origYmd };
+  if (time && time.in && time.out) { ms[makeupYmd][sid].in = time.in; ms[makeupYmd][sid].out = time.out; }
   // 기존 같은 학생의 다른 날 보충 제거 (같은 결석에 대한 재지정)
   Object.keys(ms).forEach(d => {
     if (d !== makeupYmd && ms[d][sid]?.origDate === origYmd) delete ms[d][sid];
@@ -3065,6 +3100,10 @@ function openMakeupModal(origYmd, sid) {
   }
   _calTargetId = 'makeup-date-input';
   selectCalDateG(defaultYmd);
+  // 보충 시간 기본값: 이미 잡힌 보충 시간 → 없으면 결석한 수업과 같은 시간
+  var exT = existingMakeupDate && ms[existingMakeupDate][sid];
+  var origSched = s && s.days ? s.days[getDayOfWeek(origYmd)] : null;
+  mkFillTime('makeup', exT && exT.in ? exT : origSched, existingMakeupDate && !(exT && exT.in));
   document.getElementById('modal-makeup').classList.remove('hidden');
 }
 
@@ -3096,8 +3135,10 @@ function confirmMakeupDate() {
     }
   });
   saveMakeupSchedule(ms);
-  // 새 날짜로 저장
-  setMakeup(_makeupOrigYmd, _makeupSid, d);
+  // 새 날짜로 저장 (시간 포함)
+  var t = mkReadTime('makeup');
+  if (t === false) return;
+  setMakeup(_makeupOrigYmd, _makeupSid, d, t);
   closeModal('modal-makeup');
   toast('✅ 보충 날짜가 변경됐어요!');
 }
@@ -3166,50 +3207,49 @@ function renderAttendance() {
   const todayStudents = getStudentsForDate(ymd);
   const att = loadAttendance();
   const dayAtt = att[ymd] || {};
+  const dayMs = loadMakeupSchedule()[ymd] || {};
+
+  // ── 오늘 보충 학생: 보충 일정 + (정규 수업이 아닌데 출결만 추가된 학생)
+  const makeupItems = getMakeupStudentsForDate(ymd).filter(m => !todayStudents.find(s => s.id === m.sid));
+  Object.keys(dayAtt).forEach(k => {
+    const sid = parseInt(k);
+    if (todayStudents.find(s => s.id === sid) || makeupItems.find(m => m.sid === sid)) return;
+    const st = students.find(x => x.id === sid);
+    if (st && !st.withdrawn) makeupItems.push({ student: st, origDate: null, sid: sid });
+  });
+  makeupItems.forEach(m => { const e = dayMs[m.sid]; m.time = (e && e.in && e.out) ? { in: e.in, out: e.out } : null; });
+  // 정규 수업이 있는 날에 보충도 잡힌 학생 (예: 수업 끝나고 이어서 보충)
+  const regMakeups = getMakeupStudentsForDate(ymd).filter(m => todayStudents.find(s => s.id === m.sid));
+  regMakeups.forEach(m => { const e = dayMs[m.sid]; m.time = (e && e.in && e.out) ? { in: e.in, out: e.out } : null; m.regular = true; });
+  makeupItems.sort((a, b) => (a.time ? a.time.in : '99') < (b.time ? b.time.in : '99') ? -1 : 1);
 
   var isWeekendDay = (dow === '토' || dow === '일');
-  var noClassMsg = isWeekendDay
-    ? '<tr><td colspan="20" style="text-align:center;padding:20px;color:var(--muted)">' + ymd + ' (' + dow + '요일) — 정규 수업 없음<br><span style="font-size:11px;">보충 학생을 추가하려면 위의 <strong>➕ 보충 학생 추가</strong> 버튼을 눌러주세요.</span></td></tr>'
-    : '<tr><td colspan="20" style="text-align:center;padding:40px;color:var(--muted)">' + ymd + ' (' + dow + '요일) 수업 학생이 없습니다.</td></tr>';
-
-  if (todayStudents.length === 0) {
-    document.getElementById('att-table').innerHTML = noClassMsg;
-    // 주말에 보충 학생이 있을 수 있으므로 체크리스트는 makeupItems 기준으로 별도 렌더
-    var wkMakeup = getMakeupStudentsForDate(ymd);
-    var wkAtt    = att[ymd] || {};
-    // 직접 추가된 주말 출결
-    var wkDirect = Object.keys(wkAtt).map(function(sid) {
-      var s = students.find(function(st){ return st.id === parseInt(sid); });
-      return s ? { student: s, origDate: null, sid: s.id } : null;
-    }).filter(Boolean);
-    var allWk = wkMakeup.concat(wkDirect.filter(function(d) { return !wkMakeup.find(function(m){ return m.sid === d.sid; }); }));
-    if (allWk.length > 0) {
-      var ckHtml = '<div style="font-size:10px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.06em;padding:6px 14px;background:rgba(79,142,247,0.08);">보충·추가 학생 (' + allWk.length + '명)</div>';
-      ckHtml += allWk.map(function(m) { return makeCheckRow(m.student, true, m.origDate); }).join('');
-      document.getElementById('att-checklist').innerHTML = ckHtml;
-    } else {
-      document.getElementById('att-checklist').innerHTML = '<div style="padding:20px;text-align:center;color:var(--muted);font-size:13px;">' + (isWeekendDay ? '보충 학생을 추가해주세요' : '수업 학생 없음') + '</div>';
-    }
+  if (todayStudents.length === 0 && makeupItems.length === 0 && regMakeups.length === 0) {
+    document.getElementById('att-table').innerHTML = isWeekendDay
+      ? '<tr><td colspan="20" style="text-align:center;padding:20px;color:var(--muted)">' + ymd + ' (' + dow + '요일) — 정규 수업 없음<br><span style="font-size:11px;">보충 학생을 추가하려면 위의 <strong>➕ 보충 학생 추가</strong> 버튼을 눌러주세요.</span></td></tr>'
+      : '<tr><td colspan="20" style="text-align:center;padding:40px;color:var(--muted)">' + ymd + ' (' + dow + '요일) 수업 학생이 없습니다.</td></tr>';
+    document.getElementById('att-checklist').innerHTML = '<div style="padding:20px;text-align:center;color:var(--muted);font-size:13px;">' + (isWeekendDay ? '보충 학생을 추가해주세요' : '수업 학생 없음') + '</div>';
     document.getElementById('att-summary').innerHTML = '';
     document.getElementById('att-absent-list').innerHTML = '';
     return;
   }
 
-  // 색상 맵
-  const active = students.filter(s => !s.withdrawn);
-  const colorMap = {};
-  active.forEach((s, i) => { colorMap[s.id] = COLOR_CLS[i % COLOR_CLS.length]; });
+  // ── 시간 슬롯 (보충이 15시 전·22시 후에 잡히면 자동으로 늘림)
+  const toMin = t => { const p = t.split(':').map(Number); return p[0] * 60 + p[1]; };
+  let startMin = 15 * 60, endMin = 22 * 60;
+  makeupItems.concat(regMakeups).forEach(m => { if (m.time) { startMin = Math.min(startMin, Math.floor(toMin(m.time.in) / 30) * 30); endMin = Math.max(endMin, Math.ceil(toMin(m.time.out) / 30) * 30); } });
+  const slots = [];
+  for (let t = startMin; t <= endMin; t += 30) slots.push(Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'));
+  const slotIdx = t => Math.floor((toMin(t) - startMin) / 30);
 
-  // 슬롯별 배치
-  const grid = {};
-  SLOTS.forEach((_, si) => { grid[si] = []; });
+  const grid = slots.map(() => []);
   todayStudents.forEach(s => {
-    const sched = s.days[dow];
-    const start = timeToSlot(sched.in);
-    const end   = timeToSlot(sched.out);
-    for (let si = start; si < end; si++) {
-      if (grid[si] !== undefined) grid[si].push(s);
-    }
+    const sc = s.days[dow];
+    for (let i = slotIdx(sc.in); i < slotIdx(sc.out); i++) if (grid[i]) grid[i].push({ s: s, mk: null });
+  });
+  makeupItems.concat(regMakeups).forEach(m => {
+    if (!m.time) return;
+    for (let i = slotIdx(m.time.in); i < slotIdx(m.time.out); i++) if (grid[i]) grid[i].push({ s: m.student, mk: m });
   });
 
   // ── 타임테이블
@@ -3217,32 +3257,46 @@ function renderAttendance() {
   const holName   = getKrHolidayName(ymd);
   const isRedDate = isRedDay(ymd);
   const dowLabel  = `<span style="${isRedDate ? 'color:var(--red)' : ''}">${dow}요일${holName ? ' · 🔴 '+holName : ''}</span>`;
+  const mkTotal   = makeupItems.length + regMakeups.length;
+  const headCnt   = `${todayStudents.length}명` + (mkTotal ? ` <span style="color:var(--accent);font-size:12px;">+ 보충 ${mkTotal}명</span>` : '');
   let html = `<thead><tr>
     <th class="day-col" style="min-width:68px;font-size:11px;">시간</th>
-    <th style="text-align:left;padding-left:12px;">${dateStr} ${dowLabel} · ${todayStudents.length}명</th>
+    <th style="text-align:left;padding-left:12px;">${dateStr} ${dowLabel} · ${headCnt}</th>
   </tr></thead><tbody>`;
 
-  SLOTS.forEach((slot, si) => {
+  // 시간 미정 보충 (맨 위 한 줄)
+  const untimed = makeupItems.concat(regMakeups).filter(m => !m.time);
+  if (untimed.length > 0) {
+    html += `<tr><td class="time-label" style="color:var(--accent);font-weight:700;font-size:10px;line-height:1.3;">보충<br>시간 미정</td>`;
+    html += `<td style="padding:4px 6px;background:rgba(46,111,218,0.05);"><div style="display:flex;gap:4px;flex-wrap:wrap;">`;
+    untimed.forEach(m => {
+      html += `<div class="att-block att-makeup" onclick="openMakeupTimeModal('${ymd}',${m.sid})" title="눌러서 보충 시간 지정"
+        style="position:relative;inset:auto;width:72px;height:42px;border-style:dashed;">
+        <span class="att-name">${m.student.name}</span><span class="att-badge">⏰ 시간 지정</span></div>`;
+    });
+    html += `</div></td></tr>`;
+  }
+
+  slots.forEach((slot, si) => {
     const isHour  = slot.endsWith(':00');
-    const stuList = grid[si];
-    const cnt     = stuList.length;
-    const cntBadge = cnt > 0
-      ? `<span style="font-size:9px;color:var(--accent);font-weight:700;margin-left:2px;">(${cnt})</span>`
-      : '';
+    const list    = grid[si];
+    const cnt     = list.length;
+    const cntBadge = cnt > 0 ? `<span style="font-size:9px;color:var(--accent);font-weight:700;margin-left:2px;">(${cnt})</span>` : '';
     html += `<tr style="${isHour ? 'border-top:1px solid rgba(255,255,255,0.08)' : ''}">`;
     html += `<td class="time-label" style="${isHour ? 'font-weight:700;color:var(--text)' : ''}">${slot}${cntBadge}</td>`;
     html += `<td style="padding:2px 6px;">`;
-    if (stuList.length > 0) {
+    if (cnt > 0) {
       html += `<div style="display:flex;gap:3px;flex-wrap:wrap;">`;
-      stuList.forEach(s => {
-        const status = dayAtt[s.id] || 'none';
-        const cls    = ATT_CLS[status];
-        const label  = ATT_LABELS[status];
-        html += `<div class="att-block ${cls}"
-          title="${s.name} (${label})"
-          style="position:relative;inset:auto;width:58px;height:42px;">
+      list.forEach(it => {
+        const s = it.s, mk = it.mk;
+        const raw    = dayAtt[s.id] || (mk ? 'makeup' : 'none');
+        const status = (mk && mk.regular && raw !== 'absent') ? 'makeup' : raw;
+        const label  = mk ? (status === 'makeup' ? '보충' : '보충·' + ATT_LABELS[status]) : ATT_LABELS[status];
+        const extra  = mk ? `onclick="openMakeupTimeModal('${ymd}',${s.id})" title="${s.name} 보충 ${mk.time.in}~${mk.time.out}${mk.origDate ? ' (' + mk.origDate.slice(5).replace('-','/') + ' 결석분)' : ''} · 눌러서 시간 변경"` : `title="${s.name} (${label})"`;
+        html += `<div class="att-block ${ATT_CLS[status]}" ${extra}
+          style="position:relative;inset:auto;width:58px;height:42px;${mk ? 'border-style:dashed;border-width:1.5px;' : ''}">
           <span class="att-name">${s.name}</span>
-          <span class="att-badge">${label}</span>
+          <span class="att-badge">${mk ? '📅 ' : ''}${label}</span>
         </div>`;
       });
       html += `</div>`;
@@ -3258,18 +3312,13 @@ function renderAttendance() {
     return ta < tb ? -1 : ta > tb ? 1 : 0;
   });
 
-  // 보충 학생 (정규 수업 없는 날 보충 온 경우)
-  const makeupItems = getMakeupStudentsForDate(ymd)
-    .filter(m => !todayStudents.find(s => s.id === m.sid));
-
-  function makeCheckRow(s, isMakeup, origDate) {
+  function makeCheckRow(s, isMakeup, origDate, mkTime) {
     const status = dayAtt[s.id] || (isMakeup ? 'makeup' : 'none');
     const sched  = isMakeup ? null : s.days[dow];
+    const origStr = origDate ? `${origDate.slice(5).replace('-','/')} 결석 보충` : '보충';
     const timeStr = sched
       ? `${sched.in}~${sched.out}`
-      : origDate
-        ? `보충 — ${origDate.slice(5).replace('-','/')} 결석`
-        : '보충';
+      : (mkTime ? `${mkTime.in}~${mkTime.out} · ` : '<span style="color:var(--orange)">시간 미정</span> · ') + origStr;
     // 기존 보충 날짜 확인 (결석 학생용 - 보충 지정된 경우)
     const ms0 = loadMakeupSchedule();
     let existMakeupYmd = null;
@@ -3278,13 +3327,20 @@ function renderAttendance() {
         if (ms0[mYmd][s.id] && ms0[mYmd][s.id].origDate === ymd) existMakeupYmd = mYmd;
       });
     }
-    const nameExtra = isMakeup
+    const exT = existMakeupYmd ? ms0[existMakeupYmd][s.id] : null;
+    const todayMk = !isMakeup ? regMakeups.find(m => m.sid === s.id) : null;
+    const todayMkTag = todayMk
+      ? `<div onclick="openMakeupTimeModal('${ymd}',${s.id})" title="보충 시간 지정" style="cursor:pointer;font-size:10px;color:var(--accent);font-weight:700;margin-top:2px;">📅 +보충 ${todayMk.time ? todayMk.time.in + '~' + todayMk.time.out : '<span style="color:var(--orange)">시간 미정</span>'} ⏰</div>`
+      : '';
+    const nameExtra = (isMakeup
       ? `<span style="font-size:10px;background:rgba(79,142,247,0.2);color:var(--accent);border-radius:10px;padding:1px 6px;margin-left:4px;">📅 ${origDate ? origDate.slice(5).replace('-','/') + '(' + getDayOfWeek(origDate) + ') 결석 보충' : '보충'}</span>`
       : existMakeupYmd
-        ? `<span style="font-size:10px;background:rgba(26,158,110,0.15);color:var(--green);border-radius:10px;padding:1px 6px;margin-left:4px;">→보충 ${existMakeupYmd.slice(5).replace('-','/')}</span>`
-        : '';
+        ? `<span style="font-size:10px;background:rgba(26,158,110,0.15);color:var(--green);border-radius:10px;padding:1px 6px;margin-left:4px;">→보충 ${existMakeupYmd.slice(5).replace('-','/')}${exT && exT.in ? ' ' + exT.in : ' 시간미정'}</span>`
+        : '');
     const removeMakeupBtn = isMakeup
-      ? `<button onclick="removeMakeup('${ymd}',${s.id})" title="보충 삭제"
+      ? `<button onclick="openMakeupTimeModal('${ymd}',${s.id})" title="보충 시간 지정"
+          style="padding:3px 6px;border-radius:6px;border:1px solid ${mkTime ? 'var(--border)' : 'rgba(224,122,42,0.5)'};background:${mkTime ? 'transparent' : 'rgba(224,122,42,0.1)'};color:${mkTime ? 'var(--muted)' : 'var(--orange)'};font-size:10px;cursor:pointer;">⏰</button>
+         <button onclick="removeMakeup('${ymd}',${s.id})" title="보충 삭제"
           style="padding:3px 6px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--muted);font-size:10px;cursor:pointer;">✕</button>`
       : existMakeupYmd
         ? `<button onclick="openMakeupModal('${ymd}',${s.id})" title="보충 날짜 변경"
@@ -3297,6 +3353,7 @@ function renderAttendance() {
       <div style="flex:1;min-width:0;">
         <div style="font-weight:700;font-size:13px;">${s.name}${nameExtra}</div>
         <div style="font-size:11px;color:var(--muted);">${s.grade} · ${timeStr}</div>
+        ${todayMkTag}
       </div>
       <div style="display:flex;gap:3px;flex-shrink:0;align-items:center;">
         ${['present','absent','extend','makeup','early'].map(st =>
@@ -3315,20 +3372,20 @@ function renderAttendance() {
   let checkRows = '';
   if (sorted.length > 0) {
     checkRows += `<div style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;padding:6px 14px;background:var(--surface2);">정규 수업 (${sorted.length}명)</div>`;
-    checkRows += sorted.map(s => makeCheckRow(s, false, null)).join('');
+    checkRows += sorted.map(s => makeCheckRow(s, false, null, null)).join('');
   }
   if (makeupItems.length > 0) {
     checkRows += `<div style="font-size:10px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.06em;padding:6px 14px;background:rgba(79,142,247,0.08);">보충 수업 (${makeupItems.length}명)</div>`;
-    checkRows += makeupItems.map(m => makeCheckRow(m.student, true, m.origDate)).join('');
+    checkRows += makeupItems.map(m => makeCheckRow(m.student, true, m.origDate, m.time)).join('');
   }
-
   document.getElementById('att-checklist').innerHTML = checkRows ||
     '<div style="padding:20px;text-align:center;color:var(--muted)">수업 학생 없음</div>';
 
   // ── 요약
-  const counts = {present:0, absent:0, makeup:0, early:0, none:0};
+  const counts = {present:0, absent:0, extend:0, makeup:0, early:0, none:0};
   todayStudents.forEach(s => { counts[dayAtt[s.id] || 'none']++; });
-  const summaryColors = {present:'var(--green)', absent:'var(--red)', makeup:'var(--accent)', early:'var(--orange)', none:'var(--muted)'};
+  makeupItems.forEach(m => { const st = dayAtt[m.sid] || 'makeup'; counts[st] = (counts[st] || 0) + 1; });
+  const summaryColors = {present:'var(--green)', absent:'var(--red)', extend:'var(--purple)', makeup:'var(--accent)', early:'var(--orange)', none:'var(--muted)'};
   document.getElementById('att-summary').innerHTML = ATT_STATES
     .filter(st => counts[st] > 0)
     .map(st => `<div class="att-sum-item">
@@ -3346,22 +3403,19 @@ function renderAttendance() {
           ${notPresent.map(s => {
             const st  = dayAtt[s.id];
             const col = st==='absent'?'var(--red)':st==='extend'?'var(--purple)':st==='makeup'?'var(--accent)':'var(--orange)';
-            // 보충 예정 날짜 찾기
             const ms2 = loadMakeupSchedule();
             let makeupYmd = null;
             Object.keys(ms2).forEach(function(mYmd) {
               if (ms2[mYmd][s.id] && ms2[mYmd][s.id].origDate === ymd) makeupYmd = mYmd;
             });
-            // 보충 수업인 경우 결석 원본 날짜
+            const mkE = makeupYmd ? ms2[makeupYmd][s.id] : null;
             let origAbsDate = null;
             if (st === 'makeup' || st === 'extend') {
-              Object.keys(ms2).forEach(function(mYmd) {
-                if (mYmd === ymd && ms2[mYmd][s.id]) origAbsDate = ms2[mYmd][s.id].origDate;
-              });
+              if (ms2[ymd] && ms2[ymd][s.id]) origAbsDate = ms2[ymd][s.id].origDate;
             }
             const subInfo = st === 'absent'
               ? makeupYmd
-                ? `보충예정 <strong style="color:var(--green)">${makeupYmd.slice(5).replace('-','/')}</strong>`
+                ? `보충예정 <strong style="color:var(--green)">${makeupYmd.slice(5).replace('-','/')}${mkE && mkE.in ? ' ' + mkE.in + '~' + mkE.out : ''}</strong>${mkE && mkE.in ? '' : ' <span style="color:var(--orange)">(시간 미정)</span>'}`
                 : '보충 미지정'
               : (origAbsDate
                 ? `${origAbsDate.slice(5).replace('-','/')} 결석분`
@@ -3379,6 +3433,70 @@ function renderAttendance() {
   } else {
     document.getElementById('att-absent-list').innerHTML = '';
   }
+}
+
+// ─── 보충 시간 (선택 박스·저장) ──────────────────────────
+const MK_TIMES = (function(){ const a = []; for (let t = 9 * 60; t <= 22 * 60; t += 30) a.push(String(Math.floor(t/60)).padStart(2,'0') + ':' + String(t%60).padStart(2,'0')); return a; })();
+function _mkNorm(t) { if (!t) return ''; const p = t.split(':'); return String(parseInt(p[0])).padStart(2,'0') + ':' + p[1]; }
+function _mkMin(t) { const p = t.split(':').map(Number); return p[0]*60 + p[1]; }
+var _mkDur = { makeup: 150, mktime: 150 };
+
+// prefix: 'makeup'(보충 날짜 모달) | 'mktime'(시간 지정 모달)
+function mkFillTime(prefix, time, noTime) {
+  const inSel = document.getElementById(prefix + '-in'), outSel = document.getElementById(prefix + '-out');
+  inSel.innerHTML  = MK_TIMES.slice(0, -1).map(t => `<option value="${t}">${t}</option>`).join('');
+  outSel.innerHTML = MK_TIMES.slice(1).map(t => `<option value="${t}">${t}</option>`).join('');
+  const tin = _mkNorm(time && time.in) || '16:00';
+  const tout = _mkNorm(time && time.out) || MK_TIMES[Math.min(MK_TIMES.length - 1, MK_TIMES.indexOf(tin) + 5)];
+  inSel.value = tin; outSel.value = tout;
+  _mkDur[prefix] = Math.max(30, _mkMin(tout) - _mkMin(tin));
+  document.getElementById(prefix + '-notime').checked = !!noTime;
+  mkToggleNoTime(prefix);
+}
+function mkAutoOut(prefix) {
+  const inSel = document.getElementById(prefix + '-in'), outSel = document.getElementById(prefix + '-out');
+  const target = _mkMin(inSel.value) + _mkDur[prefix];
+  const best = MK_TIMES.filter(t => _mkMin(t) <= target).pop();
+  if (best && _mkMin(best) > _mkMin(inSel.value)) outSel.value = best;
+}
+function mkToggleNoTime(prefix) {
+  const off = document.getElementById(prefix + '-notime').checked;
+  ['-in','-out'].forEach(k => { const el = document.getElementById(prefix + k); el.disabled = off; el.style.opacity = off ? .4 : 1; });
+}
+// 반환: {in,out} | null(시간 미정) | false(잘못된 시간)
+function mkReadTime(prefix) {
+  if (document.getElementById(prefix + '-notime').checked) return null;
+  const tin = document.getElementById(prefix + '-in').value, tout = document.getElementById(prefix + '-out').value;
+  if (_mkMin(tout) <= _mkMin(tin)) { toast('⚠️ 끝나는 시간이 시작 시간보다 늦어야 해요'); return false; }
+  return { in: tin, out: tout };
+}
+
+let _mkTimeYmd = null, _mkTimeSid = null;
+function openMakeupTimeModal(ymd, sid) {
+  _mkTimeYmd = ymd; _mkTimeSid = sid;
+  const s = students.find(x => x.id === sid);
+  const e = (loadMakeupSchedule()[ymd] || {})[sid];
+  const origSched = s && s.days && e && e.origDate ? s.days[getDayOfWeek(e.origDate)] : null;
+  const anySched = s && s.days ? s.days[DAYS_ALL.find(d => s.days[d])] : null;
+  document.getElementById('mktime-title').textContent = `⏰ ${s ? s.name : ''} 보충 시간`;
+  document.getElementById('mktime-desc').textContent = `${ymd.slice(5).replace('-','/')} (${getDayOfWeek(ymd)}) 보충` +
+    (e && e.origDate ? ` · ${e.origDate.slice(5).replace('-','/')} 결석분` : '');
+  mkFillTime('mktime', e && e.in ? e : (origSched || anySched), false);
+  document.getElementById('modal-makeup-time').classList.remove('hidden');
+}
+function confirmMakeupTime() {
+  const t = mkReadTime('mktime');
+  if (t === false) return;
+  const ms = loadMakeupSchedule();
+  if (!ms[_mkTimeYmd]) ms[_mkTimeYmd] = {};
+  const e = ms[_mkTimeYmd][_mkTimeSid] || { origDate: null };
+  if (t) { e.in = t.in; e.out = t.out; } else { delete e.in; delete e.out; }
+  ms[_mkTimeYmd][_mkTimeSid] = e;
+  saveMakeupSchedule(ms);
+  closeModal('modal-makeup-time');
+  renderAttendance();
+  const s = students.find(x => x.id === _mkTimeSid);
+  toast(t ? `✅ ${s ? s.name : ''} 보충 ${t.in}~${t.out}` : '⏰ 시간 미정으로 바꿨어요');
 }
 
 
