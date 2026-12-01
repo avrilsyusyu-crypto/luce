@@ -41,6 +41,8 @@ body { font-family: 'Noto Sans KR', sans-serif; background: var(--bg); color: va
 .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
 .tab-btn:hover:not(.active) { color: var(--text); }
 .tab-content { display: none; }
+.att-sub-btn { padding: 7px 14px; border: none; background: transparent; color: var(--muted); font-family: inherit; font-size: 13px; font-weight: 500; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.att-sub-btn.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 700; }
 .tab-content.active { display: block; }
 
 /* Cards */
@@ -544,7 +546,6 @@ input::placeholder { color: var(--muted); }
     <button class="tab-btn" onclick="switchTab('enroll', this)">📝 입학원서 <span id="enroll-badge" style="display:none;background:var(--red);color:#fff;border-radius:10px;padding:0 6px;font-size:11px;margin-left:2px;"></span></button>
     <button class="tab-btn" onclick="switchTab('wonbi', this)">💰 원비</button>
     <button class="tab-btn" onclick="window.open('ledger.html')" title="학원 가계부 (새 창)">📒 가계부</button>
-    <button class="tab-btn" onclick="switchTab('feedback', this)">✏️ 피드백</button>
     <button class="tab-btn" onclick="switchTab('grades', this)">🏆 성적 관리</button>
     <button class="tab-btn" onclick="switchTab('export', this)">📊 데이터 내보내기</button>
   </div>
@@ -578,6 +579,13 @@ input::placeholder { color: var(--muted); }
 
   <!-- ══ TAB: 일일 출결 ══════════════════════════════════════ -->
   <div id="tab-attendance" class="tab-content active">
+
+    <!-- 일일 출결 하위 탭 -->
+    <div style="display:flex;gap:4px;margin-bottom:16px;border-bottom:1px solid var(--border);">
+      <button class="att-sub-btn active" id="attsub-btn-check" onclick="switchAttSub('check')">✅ 출결 체크</button>
+      <button class="att-sub-btn" id="attsub-btn-fb" onclick="switchAttSub('fb')">✏️ 피드백 문자</button>
+    </div>
+    <div id="attsub-check">
 
     <!-- 날짜 + 요약 -->
     <div class="flex" style="justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:12px;">
@@ -646,6 +654,59 @@ input::placeholder { color: var(--muted); }
 
     <!-- 결석 요약 카드 -->
     <div id="att-absent-list"></div>
+    </div><!-- /attsub-check -->
+
+    <div id="attsub-fb" style="display:none;">
+    <!-- ── 서브탭: 메모 붙여넣기 ── -->
+    <div id="fbtab-memo">
+      <div class="card">
+        <div class="card-title"><span class="dot"></span> 수업 후 메모 붙여넣기</div>
+
+        <!-- 오늘 수업 학생 목록 -->
+        <div style="margin-bottom:14px;">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap;">
+            <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">수업 학생 <span style="font-weight:400;text-transform:none;">(이름을 누르면 메모 칸에 들어가요 · 결석생 제외)</span></div>
+            <div class="cal-wrap" style="display:inline-block;">
+  <button class="cal-input-btn" id="fb-today-date-btn" onclick="openCal('fb-today-date',renderFbTodayStudents,event)" style="font-size:13px;padding:7px 11px;"><span>날짜</span></button>
+  <input type="hidden" id="fb-today-date" value="">
+</div>
+            <button class="btn btn-ghost btn-sm" onclick="setFbToday()">오늘</button>
+            <button class="btn btn-ghost btn-sm" onclick="insertTodayNames()">📋 이름 목록 삽입</button>
+          </div>
+          <div id="fb-today-students" style="display:flex;flex-wrap:wrap;gap:6px;min-height:28px;"></div>
+        </div>
+
+        <div style="font-size:12px;color:var(--muted);margin-bottom:10px;line-height:1.8;">
+          아래 두 가지 형식 모두 자동 인식해요.<br>
+          <strong style="color:var(--text)">형식 A</strong> — 이름만 한 줄 → 빈 줄 → 본문 &nbsp;|&nbsp;
+          <strong style="color:var(--text)">형식 B</strong> — <code style="background:var(--surface2);padding:1px 5px;border-radius:4px;">이름/ 메모 내용 ——</code>
+        </div>
+        <textarea id="fb-memo-input" placeholder="예시 (형식 A):
+시윤
+
+시윤이는 오늘 주간테스트를 보았습니다. 틀린 문제는 오답 확인했어요.
+숙제: 디딤돌 32-35p
+
+다온
+
+다온이는 오늘 최상위쎈 문제 풀이 진행했어요. 잘 따라오고 있어요.
+숙제: 최상위쎈 52p
+
+──────────────
+예시 (형식 B):
+진구/ 직사각형 개념 잡았음. 다음 시간 정사각형.
+——
+윤서/ 최상위쎈 문제 풀이 진행. 잘 따라오고 있음."
+          style="height:220px;resize:vertical;font-size:13px;line-height:1.7;"></textarea>
+        <div class="flex mt8" style="gap:8px;">
+          <button class="btn btn-primary" onclick="parseMemo()">✨ 학생별 문자 생성</button>
+          <button class="btn btn-ghost" onclick="document.getElementById('fb-memo-input').value=''">🗑 초기화</button>
+        </div>
+      </div>
+      <div id="fb-memo-results" class="mt16"></div>
+    </div>
+
+    </div><!-- /attsub-fb -->
   </div>
 
 
@@ -843,132 +904,6 @@ input::placeholder { color: var(--muted); }
           <button class="btn btn-primary" onclick="confirmSpecialEnroll()">추가</button>
         </div>
       </div>
-    </div>
-
-  </div>
-
-
-  <!-- ══ TAB: 피드백 문자 ══════════════════════════════════ -->
-  <div id="tab-feedback" class="tab-content">
-
-    <!-- 서브탭 -->
-    <div style="display:flex;gap:4px;margin-bottom:16px;border-bottom:1px solid var(--border);">
-      <button class="tab-btn active" id="fbtab-btn-memo" onclick="switchFbTab('memo', this)" style="font-size:13px;padding:7px 14px;">📋 메모 붙여넣기</button>
-      <button class="tab-btn" id="fbtab-btn-manual" onclick="switchFbTab('manual', this)" style="font-size:13px;padding:7px 14px;">✍️ 개별 입력</button>
-      <button class="tab-btn" id="fbtab-btn-tmpl" onclick="switchFbTab('tmpl', this)" style="font-size:13px;padding:7px 14px;">💾 자주 쓰는 문구</button>
-    </div>
-
-    <!-- ── 서브탭: 메모 붙여넣기 ── -->
-    <div id="fbtab-memo" class="fb-subtab">
-      <div class="card">
-        <div class="card-title"><span class="dot"></span> 수업 후 메모 붙여넣기</div>
-
-        <!-- 오늘 수업 학생 목록 -->
-        <div style="margin-bottom:14px;">
-          <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap;">
-            <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">오늘 수업 학생</div>
-            <div class="cal-wrap" style="display:inline-block;">
-  <button class="cal-input-btn" id="fb-today-date-btn" onclick="openCal('fb-today-date','renderFbTodayStudents',event)" style="font-size:13px;padding:7px 11px;"><span>날짜</span></button>
-  <input type="hidden" id="fb-today-date" value="">
-</div>
-            <button class="btn btn-ghost btn-sm" onclick="setFbToday()">오늘</button>
-            <button class="btn btn-ghost btn-sm" onclick="insertTodayNames()">📋 이름 목록 삽입</button>
-          </div>
-          <div id="fb-today-students" style="display:flex;flex-wrap:wrap;gap:6px;min-height:28px;"></div>
-        </div>
-
-        <div style="font-size:12px;color:var(--muted);margin-bottom:10px;line-height:1.8;">
-          아래 두 가지 형식 모두 자동 인식해요.<br>
-          <strong style="color:var(--text)">형식 A</strong> — 이름만 한 줄 → 빈 줄 → 본문 &nbsp;|&nbsp;
-          <strong style="color:var(--text)">형식 B</strong> — <code style="background:var(--surface2);padding:1px 5px;border-radius:4px;">이름/ 메모 내용 ——</code>
-        </div>
-        <textarea id="fb-memo-input" placeholder="예시 (형식 A):
-시윤
-
-시윤이는 오늘 주간테스트를 보았습니다. 틀린 문제는 오답 확인했어요.
-숙제: 디딤돌 32-35p
-
-다온
-
-다온이는 오늘 최상위쎈 문제 풀이 진행했어요. 잘 따라오고 있어요.
-숙제: 최상위쎈 52p
-
-──────────────
-예시 (형식 B):
-진구/ 직사각형 개념 잡았음. 다음 시간 정사각형.
-——
-윤서/ 최상위쎈 문제 풀이 진행. 잘 따라오고 있음."
-          style="height:220px;resize:vertical;font-size:13px;line-height:1.7;"></textarea>
-        <div class="flex mt8" style="gap:8px;">
-          <button class="btn btn-primary" onclick="parseMemo()">✨ 학생별 문자 생성</button>
-          <button class="btn btn-ghost" onclick="document.getElementById('fb-memo-input').value=''">🗑 초기화</button>
-        </div>
-      </div>
-      <div id="fb-memo-results" class="mt16"></div>
-    </div>
-
-    <!-- ── 서브탭: 개별 입력 ── -->
-    <div id="fbtab-manual" class="fb-subtab" style="display:none;">
-      <div class="card">
-        <div class="card-title"><span class="dot" style="background:var(--green)"></span> 학생 선택 및 내용 입력</div>
-        <div class="grid2">
-          <div class="field">
-            <label>학생</label>
-            <select id="fb-student-sel" onchange="fillFbStudent()">
-              <option value="">-- 학생 선택 --</option>
-            </select>
-          </div>
-          <div class="field">
-            <label>수업 날짜</label>
-            <div class="cal-wrap" style="display:inline-block;">
-  <button class="cal-input-btn" id="fb-date-btn" onclick="openCal('fb-date',null,event)" style="font-size:13px;padding:7px 11px;"><span>날짜 선택</span></button>
-  <input type="hidden" id="fb-date" value="">
-</div>
-          </div>
-        </div>
-        <div class="field mt12">
-          <label>오늘 수업 내용</label>
-          <textarea id="fb-content" placeholder="예: 오늘 주간테스트를 보았습니다. 틀린 문제 오답 확인했어요." style="height:80px;resize:vertical;font-size:13px;"></textarea>
-        </div>
-        <div class="field mt12">
-          <label>다음 수업 예고</label>
-          <input type="text" id="fb-next" placeholder="예: 다음 시간에는 분수 나눗셈 시작합니다">
-        </div>
-        <div class="flex mt12" style="gap:8px;">
-          <button class="btn btn-primary" onclick="generateManualFb()">✨ 문자 생성</button>
-          <button class="btn btn-ghost btn-sm" onclick="clearManualFb()">🗑 초기화</button>
-        </div>
-      </div>
-      <div id="fb-manual-result" class="mt16"></div>
-    </div>
-
-    <!-- ── 서브탭: 자주 쓰는 문구 ── -->
-    <div id="fbtab-tmpl" class="fb-subtab" style="display:none;">
-      <div class="card">
-        <div class="card-title"><span class="dot" style="background:var(--purple)"></span> 자주 쓰는 문구 저장</div>
-        <div class="grid2">
-          <div class="field">
-            <label>문구 제목</label>
-            <input type="text" id="tmpl-title" placeholder="예: 오답 정리 완료">
-          </div>
-          <div class="field">
-            <label>카테고리</label>
-            <select id="tmpl-cat">
-              <option value="수업내용">수업 내용</option>
-              <option value="숙제">숙제</option>
-              <option value="다음예고">다음 예고</option>
-              <option value="칭찬">칭찬</option>
-              <option value="기타">기타</option>
-            </select>
-          </div>
-        </div>
-        <div class="field mt12">
-          <label>내용</label>
-          <textarea id="tmpl-content" placeholder="저장할 문구를 입력하세요" style="height:80px;resize:vertical;font-size:13px;"></textarea>
-        </div>
-        <button class="btn btn-ghost mt8" onclick="saveTmpl()">💾 저장</button>
-      </div>
-      <div id="tmpl-list" class="mt16"></div>
     </div>
 
   </div>
@@ -2065,6 +2000,21 @@ function switchTab(name, btn) {
   if (name === 'monthly') { renderMonthly(); }
   if (name === 'student') { renderStudentTable(); }
   if (name === 'grades')  { initGradeTab(); }
+}
+
+function switchAttSub(name) {
+  document.getElementById('attsub-check').style.display = name === 'check' ? '' : 'none';
+  document.getElementById('attsub-fb').style.display    = name === 'fb' ? '' : 'none';
+  document.getElementById('attsub-btn-check').classList.toggle('active', name === 'check');
+  document.getElementById('attsub-btn-fb').classList.toggle('active', name === 'fb');
+  if (name === 'fb') {
+    var ymd = getAttDate() || toLocalDateStr(new Date());   // 출결에서 보던 날짜 그대로
+    _calOnSelect = null; _calTargetId = 'fb-today-date';
+    selectCalDateG(ymd);
+    renderFbTodayStudents();
+  } else {
+    renderAttendance();
+  }
 }
 
 function closeModal(id) {
@@ -4126,49 +4076,53 @@ function setFbToday() {
   var today = toLocalDateStr(new Date());
   document.getElementById('fb-today-date').value = today;
   // 버튼 표시 갱신
-  _calTargetId = 'fb-today-date';
+  _calOnSelect = null; _calTargetId = 'fb-today-date';
   selectCalDateG(today);
   renderFbTodayStudents();
+}
+
+// 그날 피드백 대상: 정규 수업(결석 제외) + 보충 학생, 시간순
+function getFbStudentsForDate(ymd) {
+  var DOW_MAP = {0:'일',1:'월',2:'화',3:'수',4:'목',5:'금',6:'토'};
+  var dow = DOW_MAP[new Date(ymd + 'T00:00:00').getDay()];
+  var dayAtt = loadAttendance()[ymd] || {};
+  var dayMs = loadMakeupSchedule()[ymd] || {};
+  var out = [];
+  students.filter(function(s) { return !s.withdrawn && daysOn(s, ymd)[dow]; }).forEach(function(s) {
+    out.push({ s: s, time: daysOn(s, ymd)[dow].in, makeup: false, absent: dayAtt[s.id] === 'absent' });
+  });
+  var seen = {}; out.forEach(function(x) { seen[x.s.id] = true; });
+  getMakeupStudentsForDate(ymd).forEach(function(m) {
+    if (seen[m.sid]) return; seen[m.sid] = true;
+    out.push({ s: m.student, time: (dayMs[m.sid] && dayMs[m.sid].in) || '99:99', makeup: true, absent: dayAtt[m.sid] === 'absent' });
+  });
+  Object.keys(dayAtt).forEach(function(k) {
+    var sid = parseInt(k); if (seen[sid]) return;
+    var st = students.find(function(x) { return x.id === sid; });
+    if (st && !st.withdrawn) { seen[sid] = true; out.push({ s: st, time: '99:99', makeup: true, absent: dayAtt[k] === 'absent' }); }
+  });
+  return out.sort(function(a, b) { return a.time < b.time ? -1 : a.time > b.time ? 1 : 0; });
 }
 
 function renderFbTodayStudents() {
   var ymd = document.getElementById('fb-today-date').value;
   var el  = document.getElementById('fb-today-students');
   if (!el) return;
-
-  if (!ymd) {
-    el.innerHTML = '<span style="font-size:12px;color:var(--muted)">날짜를 선택해주세요</span>';
-    return;
-  }
-
-  var DOW_MAP = {0:'일',1:'월',2:'화',3:'수',4:'목',5:'금',6:'토'};
-  var dow = DOW_MAP[new Date(ymd + 'T00:00:00').getDay()];
-  var todayStus = students.filter(function(s) {
-    return !s.withdrawn && daysOn(s, ymd)[dow];
-  }).sort(function(a, b) {
-    return daysOn(a, ymd)[dow].in < daysOn(b, ymd)[dow].in ? -1 : 1;
-  });
-
-  if (todayStus.length === 0) {
-    el.innerHTML = '<span style="font-size:12px;color:var(--muted)">' + dow + '요일 수업 학생 없음</span>';
-    return;
-  }
-
-  var html = '';
-  for (var i = 0; i < todayStus.length; i++) {
-    var s = todayStus[i];
-    html += '<div class="fb-stu-tag" data-name="' + s.name + '" style="display:inline-flex;align-items:center;gap:4px;background:var(--surface2);border:1px solid var(--border);border-radius:20px;padding:3px 10px;font-size:12px;cursor:pointer;">' +
+  if (!ymd) { el.innerHTML = '<span style="font-size:12px;color:var(--muted)">날짜를 선택해주세요</span>'; return; }
+  var list = getFbStudentsForDate(ymd);
+  if (list.length === 0) { el.innerHTML = '<span style="font-size:12px;color:var(--muted)">이날 수업 학생 없음</span>'; return; }
+  el.innerHTML = list.map(function(x) {
+    var s = x.s;
+    return '<div class="fb-stu-tag" data-name="' + s.name + '" data-absent="' + (x.absent ? 1 : 0) + '" title="' + (x.absent ? '결석' : '눌러서 메모 칸에 이름 넣기') + '" style="display:inline-flex;align-items:center;gap:4px;background:' + (x.makeup ? 'rgba(46,111,218,0.08)' : 'var(--surface2)') + ';border:1px ' + (x.makeup ? 'dashed rgba(46,111,218,0.5)' : 'solid var(--border)') + ';border-radius:20px;padding:3px 10px;font-size:12px;cursor:' + (x.absent ? 'default' : 'pointer') + ';' + (x.absent ? 'opacity:.45;text-decoration:line-through;' : '') + '">' +
       '<span style="font-weight:700;">' + s.name + '</span>' +
       '<span style="color:var(--muted);">' + s.grade + '</span>' +
-      '<span style="color:var(--muted);font-size:10px;">' + daysOn(s, ymd)[dow].in + '</span>' +
+      '<span style="color:' + (x.makeup ? 'var(--accent)' : 'var(--muted)') + ';font-size:10px;">' + (x.makeup ? '보충' + (x.time !== '99:99' ? ' ' + x.time : '') : x.time) + '</span>' +
+      (x.absent ? '<span style="color:var(--red);font-size:10px;">결석</span>' : '') +
       '</div>';
-  }
-  el.innerHTML = html;
-
-  // 이벤트 위임으로 클릭 처리
+  }).join('');
   el.onclick = function(e) {
     var tag = e.target.closest('.fb-stu-tag');
-    if (tag) insertStudentName(tag.getAttribute('data-name'));
+    if (tag && tag.getAttribute('data-absent') !== '1') insertStudentName(tag.getAttribute('data-name'));
   };
 }
 
@@ -4191,27 +4145,12 @@ function insertStudentName(name) {
 function insertTodayNames() {
   var ymd = document.getElementById('fb-today-date').value;
   if (!ymd) { toast('⚠️ 날짜를 선택해주세요'); return; }
-
-  var DOW_MAP = {0:'일',1:'월',2:'화',3:'수',4:'목',5:'금',6:'토'};
-  var dow = DOW_MAP[new Date(ymd + 'T00:00:00').getDay()];
-  var todayStus = students.filter(function(s) {
-    return !s.withdrawn && daysOn(s, ymd)[dow];
-  }).sort(function(a, b) {
-    return daysOn(a, ymd)[dow].in < daysOn(b, ymd)[dow].in ? -1 : 1;
-  });
-
-  if (todayStus.length === 0) { toast('⚠️ 오늘 수업 학생이 없어요'); return; }
-
-  var NL = '\n';
-  // [이름(학년)] 형식으로 줄바꿈해서 삽입
-  var nameList = todayStus.map(function(s) {
-    return s.name + '(' + s.grade + ')';
-  }).join(NL);
-
+  var list = getFbStudentsForDate(ymd).filter(function(x) { return !x.absent; });
+  if (list.length === 0) { toast('⚠️ 이날 수업 학생이 없어요'); return; }
   var ta = document.getElementById('fb-memo-input');
-  ta.value = nameList;
+  ta.value = list.map(function(x) { return x.s.name + '(' + x.s.grade + ')'; }).join('\n');
   ta.focus();
-  toast('✅ ' + todayStus.length + '명 이름 목록 삽입됨');
+  toast('✅ ' + list.length + '명 이름 목록 삽입됨 (결석생 제외)');
 }
 
 // ── 메모 파싱
