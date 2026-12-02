@@ -56,6 +56,8 @@ nav .dot{position:absolute;top:8px;left:calc(50% + 8px);min-width:17px;height:17
 .login input{width:100%;border:1px solid var(--line);background:#fff;border-radius:14px;padding:15px 14px;outline:none}
 .login input:focus{border-color:var(--accent)}
 .pinbox{letter-spacing:12px;text-align:center;font-size:24px!important;font-weight:700}
+.namebox{text-align:center;font-size:22px!important;font-weight:700;letter-spacing:4px}
+.namebox::placeholder,.pinbox::placeholder{font-weight:400;letter-spacing:2px;color:#C9C1AC;font-size:18px}
 .err{color:var(--red);font-size:14px;min-height:20px;margin:10px 0}
 /* calendar */
 .calhd{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
@@ -216,12 +218,12 @@ function renderLogin(msg){
     <div class="brand">루체수학</div>
     <div class="muted" style="margin-top:6px;line-height:1.6">학부모 전용 · 출결 확인과 결석·보강 신청</div>
     <form id="lf" autocomplete="off">
-      <label>학생 이름</label><input id="lName" placeholder="예: 김루체" autocomplete="off">
+      <label>학생 이름</label><input id="lName" class="namebox" placeholder="예: 김루체" autocomplete="off">
       <label>학부모 휴대폰 번호 뒷 4자리</label><input id="lPin" class="pinbox" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="••••">
       <div class="err" id="lErr">${esc(msg||"")}</div>
       <button class="btn" id="lBtn">시작하기</button>
     </form>
-    <div class="muted small" style="margin-top:18px;line-height:1.7">입학원서에 적어주신 보호자 번호의 뒷자리를 입력해 주세요. 로그인이 안 되면 학원으로 연락 주세요.</div>
+    <div class="muted small" style="margin-top:18px;line-height:1.7">학원 출결번호(보호자 휴대폰 뒷 4자리)를 입력해 주세요. 로그인이 안 되면 학원으로 연락 주세요.</div>
   </div>`;
   $("#lPin").addEventListener("input", e => e.target.value = e.target.value.replace(/\D/g,"").slice(0,4));
   try { $("#lName").value = sessionStorage.getItem("lname") || ""; } catch(e) {}
@@ -460,6 +462,27 @@ function startsFor(ymd, dur){
   return out;
 }
 function mkDates(){ return mkDatesFor(mk.orig); }
+// 보강 날짜 달력 (결석한 달 한 달만)
+function mkCalendar(ds){
+  const om = mk.orig.slice(0,7), [Y, M] = om.split("-").map(Number), t = today();
+  const first = new Date(Y, M-1, 1), days = new Date(Y, M, 0).getDate(), map = {};
+  ds.forEach(x => map[x.y] = x);
+  let cells = "";
+  for (let i = 0; i < first.getDay(); i++) cells += `<div class="d out"></div>`;
+  for (let d = 1; d <= days; d++){
+    const y = `${om}-${pad(d)}`, x = map[y], hol = holidayOf(y);
+    let cls = "d", tag = "", ok = x && x.n;
+    if (hol) { cls += " hol"; tag = `<span class="t t-hol">휴무</span>`; }
+    else if (x && x.n) { cls += " cls"; tag = `<span class="t ${x.W.sun ? "t-mk" : "t-present"}">${x.W.sun ? "일요" : "가능"}</span>`; }
+    else if (x && !x.W.closed) tag = `<span class="t t-hol">마감</span>`;
+    if (y === mk.orig) tag = `<span class="t t-absent">결석일</span>`;
+    if (y === t) cls += " today"; if (y === mk.date) cls += " sel pickon";
+    cells += `<button class="${cls}" ${ok ? `onclick="mk.date='${y}';mk.start=null;render()"` : "disabled"}><span>${d}</span>${tag}</button>`;
+  }
+  return `<div class="calhd" style="justify-content:center"><b>${Y}년 ${M}월</b></div>
+    <div class="cal pickcal">${DOW.map((w,i) => `<div class="w ${i===0?"sun":i===6?"sat":""}">${w}</div>`).join("")}${cells}</div>
+    <div class="muted small" style="margin-top:8px">초록 <b>가능</b> 날짜를 누르면 시작 시간이 나와요 · 일요일은 학원에서 열어둔 날만 보여요</div>`;
+}
 function mkDatesFor(orig){
   const c = cfg(), t = today(), out = [], om = (orig || t).slice(0,7);
   for (let i = 0; i <= c.ahead; i++){
@@ -494,8 +517,7 @@ function viewMakeup(){
         <div class="chips">${[c.minDur, c.minDur+30, c.minDur+60].map(d => `<button class="chip ${mk.dur===d?"on":""}" onclick="mk.dur=${d};mk.start=null;render()">${d%60? (d/60|0)+"시간 "+d%60+"분" : d/60+"시간"}</button>`).join("")}</div>
         <div class="muted small" style="margin-top:6px">보강은 최소 ${c.minDur/60}시간 연속으로 진행돼요</div>
         <div class="step" style="margin-top:16px">3. 날짜 선택</div>
-        <div class="dates">${ds.map(x => `<button class="${mk.date===x.y?"on":""}" ${x.n?"":"disabled"} onclick="mk.date='${x.y}';mk.start=null;render()">
-          <div class="dw">${dowOf(x.y)}</div><div class="dn">${dOf(x.y).getDate()}</div><div class="dm ${x.n?"ok":"no"}">${x.W.closed ? x.W.closed : x.n ? (x.W.sun ? "일요보강" : "가능") : "마감"}</div></button>`).join("")}</div>`;
+        ${mkCalendar(ds)}`;
       if (mk.date) {
         const st = startsFor(mk.date, mk.dur);
         body += `<div class="step" style="margin-top:10px">4. 시작 시간 · ${md(mk.date)}</div>
