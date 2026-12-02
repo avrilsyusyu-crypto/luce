@@ -1427,6 +1427,14 @@ input::placeholder { color: var(--muted); }
       <div style="font-size:11px;color:var(--muted);margin-top:6px;line-height:1.6;">요일·시간을 바꾸면 <strong>이 날짜부터</strong> 출결·시간표·원비에 새 일정이 적용되고, 그 전 날짜는 기존 일정 그대로 남아요.</div>
       <div id="f-sched-hist" style="font-size:11px;color:var(--muted);margin-top:8px;line-height:1.8;"></div>
     </div>
+    <div id="f-per-wrap" class="mt12" style="display:none;background:rgba(196,154,0,0.06);border:1px solid rgba(196,154,0,0.3);border-radius:8px;padding:10px 12px;">
+      <div class="flex" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+        <label style="font-size:12px;font-weight:700;color:var(--yellow);">❄️ 기간 시간표 (방학 특강 등)</label>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="openPeriodModal()">＋ 기간 시간표 추가</button>
+      </div>
+      <div style="font-size:11px;color:var(--muted);margin-top:4px;line-height:1.6;">정해진 기간에만 요일·시간이 다를 때 써요. 기간이 끝나면 원래 시간표로 자동으로 돌아가요. (출결·시간표·학부모 앱에 반영, 원비 회차는 정규 시간표 기준)</div>
+      <div id="f-per-list" style="margin-top:6px;"></div>
+    </div>
 
     <!-- 할인 -->
     <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:14px 0 8px;">할인 설정</div>
@@ -1918,7 +1926,8 @@ const COLOR_CLS = ['c0','c1','c2','c3','c4','c5','c6','c7','c8','c9','c10','c11'
 
 // Time slots: 15:00 ~ 22:00, 30-min intervals
 const SLOTS = [];
-for (let h = 15; h < 22; h++) {
+const SLOT_START = 12;   // 방학 특강 등 이른 수업(12시~)도 넣을 수 있게
+for (let h = SLOT_START; h < 22; h++) {
   SLOTS.push(`${h}:00`);
   SLOTS.push(`${h}:30`);
 }
@@ -1926,20 +1935,39 @@ SLOTS.push('22:00');
 
 function timeToSlot(t) {
   const [h, m] = t.split(':').map(Number);
-  return (h - 15) * 2 + (m >= 30 ? 1 : 0);
+  return (h - SLOT_START) * 2 + (m >= 30 ? 1 : 0);
 }
 
 // ─── 요일·시간 변경 이력 ───────────────────────────────
 // s.daysHist = [{from:'0000-00-00', days:{...}}, {from:'2026-12-08', days:{...}}]  (from 날짜부터 적용)
 // s.days 는 항상 가장 최근(마지막) 일정
-function daysOn(s, ymd) {
+// 정규 시간표(적용일 이력만) — 원비 회차 계산에 사용
+function _daysRegular(s, ymd) {
   var h = s && s.daysHist;
   if (!h || !h.length || !ymd) return (s && s.days) || {};
   var cur = null;
   for (var i = 0; i < h.length; i++) if (h[i].from <= ymd) cur = h[i];
   return (cur ? cur.days : h[0].days) || {};
 }
-function daysOnToday(s) { return daysOn(s, toLocalDateStr(new Date())); }
+// s.periods = [{from, to, label, days}] : 방학 특강 등 기간 시간표 (기간 동안 정규 시간표 대신)
+function _periodOn(s, ymd) {
+  var ps = (s && s.periods) || [];
+  for (var i = 0; i < ps.length; i++) if (ps[i] && ps[i].from <= ymd && ymd <= ps[i].to) return ps[i];
+  return null;
+}
+// 실제 그날 시간표 = 기간 시간표 > 정규 시간표, 그 위에 그날만 바뀐 시간(s.over[날짜]) 반영
+function daysOn(s, ymd, noOver) {
+  if (!ymd) return (s && s.days) || {};
+  var p = _periodOn(s, ymd), base = p ? (p.days || {}) : _daysRegular(s, ymd);
+  var o = !noOver && s && s.over && s.over[ymd];
+  if (o) {
+    base = Object.assign({}, base);
+    var dw = ['일','월','화','수','목','금','토'][new Date(ymd + 'T00:00:00').getDay()];
+    if (o.in && o.out) base[dw] = { in: o.in, out: o.out }; else delete base[dw];
+  }
+  return base;
+}
+function daysOnToday(s) { return daysOn(s, toLocalDateStr(new Date()), true); }
 function fmtDays(days) {
   days = days || {};
   var a = DAYS_ALL.filter(function(d) { return days[d]; }).map(function(d) { return d + ' ' + days[d].in + '~' + days[d].out; });
@@ -2124,8 +2152,11 @@ function renderTimetable() {
   });
   html += '</tr></thead><tbody>';
 
-  // 행 = 30분 슬롯
+  // 행 = 30분 슬롯 (15시 이전은 그 시간에 학생이 있을 때만 보이기)
+  let firstRow = timeToSlot('15:00');
+  days.forEach(d => { SLOTS.forEach((_, si) => { if (grid[d][si].length && si < firstRow) firstRow = si; }); });
   SLOTS.forEach((slot, si) => {
+    if (si < firstRow) return;
     const isHour = slot.endsWith(':00');
     html += `<tr class="${isHour ? 'hour-row' : ''}">`;
     html += `<td class="time-label" style="${isHour ? 'font-weight:700;color:var(--text)' : ''}">${slot}</td>`;
@@ -2320,7 +2351,7 @@ function buildDayInputs(daysData) {
     const times = SLOTS.filter(s => s !== '22:00');
 
     const inOpts  = times.map(t => `<option value="${t}" ${inn===t?'selected':''}>${t}</option>`).join('');
-    const outOpts = SLOTS.filter(s => s !== '15:00').map(t => `<option value="${t}" ${out===t?'selected':''}>${t}</option>`).join('');
+    const outOpts = SLOTS.slice(1).map(t => `<option value="${t}" ${out===t?'selected':''}>${t}</option>`).join('');
 
     return `<div class="day-row" id="drow-${d}">
       <div class="day-name ${has ? 'active' : ''}">${d}요일</div>
@@ -3282,6 +3313,7 @@ function renderAttendance() {
   const toMin = t => { const p = t.split(':').map(Number); return p[0] * 60 + p[1]; };
   let startMin = 15 * 60, endMin = 22 * 60;
   makeupItems.concat(regMakeups).forEach(m => { if (m.time) { startMin = Math.min(startMin, Math.floor(toMin(m.time.in) / 30) * 30); endMin = Math.max(endMin, Math.ceil(toMin(m.time.out) / 30) * 30); } });
+  todayStudents.forEach(s => { const sc = daysOn(s, ymd)[dow]; if (sc) { startMin = Math.min(startMin, Math.floor(toMin(sc.in) / 30) * 30); endMin = Math.max(endMin, Math.ceil(toMin(sc.out) / 30) * 30); } });
   const slots = [];
   for (let t = startMin; t <= endMin; t += 30) slots.push(Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'));
   const slotIdx = t => Math.floor((toMin(t) - startMin) / 30);
@@ -3892,7 +3924,7 @@ function getStudentSessions(s) {
     const date = mo + '-' + String(d).padStart(2,'0');
     if (isSchoolClosed(date)) continue;
     const dow = DOW_MAP[new Date(date + 'T00:00:00').getDay()];
-    if (daysOn(s, date)[dow]) count++;
+    if (_daysRegular(s, date)[dow]) count++;   // 특강 기간 시간표·당일 시간변경은 원비 회차에 넣지 않음
   }
   return count;
 }
@@ -7433,16 +7465,18 @@ function _ppFee(s, mo) {
   var cnt = 0, closed = [];
   for (var d = 1; d <= n; d++) {
     var ymd = mo + '-' + String(d).padStart(2, '0'), dw = DW[new Date(ymd + 'T00:00:00').getDay()];
-    if (!daysOn(s, ymd)[dw]) continue;
+    if (!_daysRegular(s, ymd)[dw]) continue;
     if (isSchoolClosed(ymd)) { closed.push({ d: ymd, l: _ppHolName(ymd) || '휴무' }); continue; }
     cnt++;
   }
   var unit = getUnitPrice(s), disc = getDiscount(s) || 0;
   var wd = loadWonbiData(), rec = wd[mo] && wd[mo][s.id];
   var tb = rec && rec.textbook ? +rec.textbook : (+s.textbook || 0);
-  var dd = daysOn(s, mo + '-15');
+  var dd = _daysRegular(s, mo + '-15');
+  var pr = (s.periods || []).filter(function(p) { return p.from <= mo + '-31' && p.to >= mo + '-01'; })
+    .map(function(p) { return { label: p.label, from: p.from, to: p.to }; });
   return { mo: mo, sessions: cnt, baseSess: getBaseSessions(s), unit: unit, discount: disc, textbook: tb,
-    total: Math.max(0, cnt * unit - disc + tb), closed: closed,
+    total: Math.max(0, cnt * unit - disc + tb), closed: closed, periods: pr,
     days: DAYS_ALL.filter(function(k) { return dd[k]; }).map(function(k) { return k + ' ' + dd[k].in + '~' + dd[k].out; }).join(', ') };
 }
 
@@ -7465,7 +7499,9 @@ async function publishParent() {
     try { var gd = loadGradeData(), cr = (gd.comp && gd.comp[s.id]) || [], cut = _ppAdd(t, -75);
       comp = cr.filter(function(x) { return x && x.date && x.date >= cut; }).map(function(x) { return { name: x.name || '', date: x.date, award: x.award || '', score: (x.score == null ? '' : x.score) }; })
         .sort(function(x, y) { return y.date < x.date ? -1 : 1; }); } catch(e) {}
-    var pub = JSON.parse(JSON.stringify({ sid: s.id, name: s.name, school: s.school || '', grade: s.grade || '', days: s.days || {}, daysHist: s.daysHist || null, att: a, mk: mk, fee: fee, comp: comp }));
+    var ov = {}; Object.keys(s.over || {}).forEach(function(d) { if (d >= _ppAdd(t, -14)) ov[d] = { in: s.over[d].in || '', out: s.over[d].out || '' }; });
+    var per = (s.periods || []).filter(function(x) { return x.to >= _ppAdd(t, -31); });
+    var pub = JSON.parse(JSON.stringify({ sid: s.id, name: s.name, school: s.school || '', grade: s.grade || '', days: s.days || {}, daysHist: s.daysHist || null, periods: per, over: ov, att: a, mk: mk, fee: fee, comp: comp }));
     for (var j = 0; j < pins.length; j++) map[await _ppKey(s.name, pins[j])] = pub;
   }
   var hol = {};
@@ -7495,6 +7531,11 @@ function _ppApply(r) {
   if (r.type === 'absent') {
     att = loadAttendance(); if (!att[r.date]) att[r.date] = {};
     att[r.date][r.sid] = 'absent'; saveAttendance(att);
+  } else if (r.type === 'move') {
+    var st = students.find(function(x) { return x.id === r.sid; });
+    if (st) { st.over = st.over || {}; st.over[r.date] = { in: r.in, out: r.out, from: r.fromIn + '~' + r.fromOut };
+      var lim = _ppAdd(toLocalDateStr(new Date()), -60); Object.keys(st.over).forEach(function(d) { if (d < lim) delete st.over[d]; });
+      saveData(); }
   } else if (r.type === 'makeup') {
     ms = loadMakeupSchedule(); if (!ms[r.mdate]) ms[r.mdate] = {};
     ms[r.mdate][r.sid] = { origDate: r.orig, in: r.in, out: r.out };
@@ -7506,12 +7547,16 @@ function _ppRevert(r) {
   if (r.type === 'absent') {
     var att = loadAttendance();
     if (att[r.date] && att[r.date][r.sid] === 'absent') { delete att[r.date][r.sid]; saveAttendance(att); }
+  } else if (r.type === 'move') {
+    var st = students.find(function(x) { return x.id === r.sid; }), o = st && st.over && st.over[r.date];
+    if (o && o.in === r.in) { delete st.over[r.date]; saveData(); }
   } else if (r.type === 'makeup') {
     var ms = loadMakeupSchedule(), e = ms[r.mdate] && ms[r.mdate][r.sid];
     if (e && e.origDate === r.orig) { delete ms[r.mdate][r.sid]; saveMakeupSchedule(ms); }
   }
 }
 function _ppDesc(r) {
+  if (r.type === 'move') return '시간 변경 ' + _ppMd(r.date) + ' ' + r.fromIn + ' → ' + r.in + '~' + r.out;
   return r.type === 'makeup' ? '보강 ' + _ppMd(r.mdate) + ' ' + r.in + '~' + r.out + ' (' + _ppMd(r.orig) + ' 결석분)'
                              : '결석 ' + _ppMd(r.date) + (r.reason ? ' · ' + r.reason : '');
 }
@@ -7538,6 +7583,7 @@ function _ppProcess() {
       var up = {}; up[path + '/doneAt'] = firebase.database.ServerValue.TIMESTAMP; up[path + '/seen'] = false;
       if (!stu && !cancelNow) up[path + '/note'] = '학생 정보를 찾을 수 없어요. 학원으로 연락 주세요';
       if (r.type === 'makeup') up['parent_pub/hold/' + r.mdate + '/' + r.id] = null;
+      if (r.type === 'move') up['parent_pub/hold/' + r.date + '/' + r.id] = null;
       return fbDb.ref().update(up).then(function() {
         renderAttendance && renderAttendance(); schedulePublish(300);
         _ppNotify(cancelNow ? '↩️ 학부모 앱 신청 취소' : '📱 학부모 앱 새 신청', (r.name || '') + ' ' + _ppDesc(r));
@@ -7553,6 +7599,7 @@ function ppReject(h, id) {
   up[path + '/status'] = 'rejected'; up[path + '/note'] = note.trim().slice(0, 100); up[path + '/seen'] = true;
   up[path + '/doneAt'] = firebase.database.ServerValue.TIMESTAMP;
   if (r.type === 'makeup') up['parent_pub/hold/' + r.mdate + '/' + id] = null;
+  if (r.type === 'move') up['parent_pub/hold/' + r.date + '/' + id] = null;
   fbDb.ref().update(up).then(function() { if (was === 'applied') _ppRevert(r); renderAttendance(); schedulePublish(300); toast('반려했어요 — 출결에서도 되돌렸어요'); });
 }
 function ppMarkSeen(h, id) { fbDb.ref('parent_req/' + h + '/' + id + '/seen').set(true); }
@@ -7617,14 +7664,16 @@ function _ppViewReq() {
     var st = stMap[r.status] || ['처리 중', 'tag-yellow'];
     var isNew = r.seen === false;
     var when = new Date(r.at || 0);
-    var detail = r.type === 'makeup'
+    var detail = r.type === 'move'
+      ? '<b>' + _ppMd(r.date) + ' ' + _ppE(r.in) + '~' + _ppE(r.out) + '</b><div style="font-size:11px;color:var(--muted);">원래 ' + _ppE(r.fromIn) + '~' + _ppE(r.fromOut) + '</div>'
+      : r.type === 'makeup'
       ? '<b>' + _ppMd(r.mdate) + ' ' + _ppE(r.in) + '~' + _ppE(r.out) + '</b><div style="font-size:11px;color:var(--muted);">' + _ppMd(r.orig) + ' 결석분</div>'
       : '<b>' + _ppMd(r.date) + '</b><div style="font-size:11px;color:var(--muted);">' + _ppE(r.reason || '') + (r.memo ? ' · ' + _ppE(r.memo) : '') + '</div>';
     var canRej = r.status === 'applied' || r.status === 'new';
     return '<tr style="' + (isNew ? 'background:rgba(196,154,0,0.07);' : '') + '">' +
       '<td style="white-space:nowrap;font-size:12px;color:var(--muted);">' + (when.getMonth() + 1) + '/' + when.getDate() + ' ' + String(when.getHours()).padStart(2, '0') + ':' + String(when.getMinutes()).padStart(2, '0') + (isNew ? ' <span style="color:var(--red);font-weight:700;">NEW</span>' : '') + '</td>' +
       '<td><strong>' + _ppE(r.name) + '</strong></td>' +
-      '<td>' + (r.type === 'makeup' ? '<span class="tag tag-blue">🔁 보강</span>' : '<span class="tag tag-red">🙋 결석</span>') + '</td>' +
+      '<td>' + (r.type === 'move' ? '<span class="tag tag-yellow">⏰ 시간변경</span>' : r.type === 'makeup' ? '<span class="tag tag-blue">🔁 보강</span>' : '<span class="tag tag-red">🙋 결석</span>') + '</td>' +
       '<td>' + detail + (r.note ? '<div style="font-size:11px;color:var(--yellow);">💬 ' + _ppE(r.note) + '</div>' : '') + '</td>' +
       '<td><span class="tag ' + st[1] + '">' + st[0] + '</span></td>' +
       '<td style="white-space:nowrap;">' + (canRej ? '<button class="btn btn-ghost btn-sm" onclick="ppReject(\'' + r.h + '\',\'' + r.id + '\')">반려</button> ' : '') +
@@ -7855,6 +7904,78 @@ startEnrollRegister = function(id) {
   var ps = ['m', 'f', 'o'].map(function(k) { var p = String((d[k] && d[k].phone) || '').replace(/\D/g, ''); return p.length >= 8 ? p.slice(-4) : ''; }).filter(Boolean);
   var el = document.getElementById('f-pins'); if (el) el.value = ps.filter(function(x, i) { return ps.indexOf(x) === i; }).join(', ');
 };
+
+
+// ═══════════════════════════════════════════════════════════════
+// ❄️ 기간 시간표 (방학 특강 등) — s.periods = [{id, from, to, label, days}]
+// ═══════════════════════════════════════════════════════════════
+var _perSid = null, _perEditId = null;
+function _perDays(days) { return DAYS_ALL.filter(function(d) { return days && days[d]; }).map(function(d) { return d + ' ' + days[d].in + '~' + days[d].out; }).join(', ') || '수업 없음'; }
+function renderPeriodList() {
+  var el = document.getElementById('f-per-list'); if (!el) return;
+  var st = students.find(function(x) { return x.id === _perSid; });
+  var ps = (st && st.periods) || [];
+  el.innerHTML = ps.length ? ps.map(function(p) {
+    return '<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px dashed rgba(196,154,0,0.3);font-size:12px;">' +
+      '<div style="flex:1;"><strong>' + _ppE(p.label || '기간 시간표') + '</strong> <span style="color:var(--muted);">' + p.from.slice(5).replace('-', '/') + ' ~ ' + p.to.slice(5).replace('-', '/') + '</span><br>' + _ppE(_perDays(p.days)) + '</div>' +
+      '<button type="button" class="btn btn-ghost btn-sm" onclick="openPeriodModal(\'' + p.id + '\')">수정</button>' +
+      '<button type="button" class="btn btn-ghost btn-sm" onclick="deletePeriod(\'' + p.id + '\')">삭제</button></div>';
+  }).join('') : '<div style="font-size:12px;color:var(--muted);">등록된 기간 시간표가 없어요</div>';
+}
+function openPeriodModal(pid) {
+  var st = students.find(function(x) { return x.id === _perSid; }); if (!st) return;
+  var p = pid ? (st.periods || []).find(function(x) { return x.id === pid; }) : null;
+  _perEditId = p ? p.id : null;
+  var y = new Date().getFullYear(), nm = new Date().getMonth() >= 10 ? y + 1 : y;
+  var from = p ? p.from : nm + '-01-02', to = p ? p.to : nm + '-02-28';
+  var times = SLOTS, opt = function(sel, arr) { return arr.map(function(t) { return '<option' + (t === sel ? ' selected' : '') + '>' + t + '</option>'; }).join(''); };
+  var rows = DAYS_ALL.map(function(d) {
+    var has = p && p.days && p.days[d], base = (st.days || {})[d];
+    var inn = has ? p.days[d].in : (base ? base.in : '13:00'), out = has ? p.days[d].out : (base ? base.out : '17:30');
+    return '<div class="day-row"><div class="day-name">' + d + '요일</div>' +
+      '<select id="pin-' + d + '" style="border-left:1px solid var(--border);border-radius:0;">' + opt(inn, times.slice(0, -1)) + '</select>' +
+      '<select id="pout-' + d + '" style="border-left:1px solid var(--border);border-radius:0;">' + opt(out, times.slice(1)) + '</select>' +
+      '<div class="day-check"><input type="checkbox" id="pchk-' + d + '"' + (has ? ' checked' : '') + '></div></div>';
+  }).join('');
+  var box = document.createElement('div');
+  box.id = 'modal-period'; box.className = 'modal-overlay'; box.style.zIndex = '1001';
+  box.innerHTML = '<div class="modal" style="max-width:520px;"><div class="modal-title">❄️ ' + _ppE(st.name) + ' 기간 시간표</div>' +
+    '<div class="field"><label>이름</label><input id="per-label" value="' + _ppE(p ? p.label : '겨울방학 특강') + '"></div>' +
+    '<div class="grid2 mt8"><div class="field"><label>시작일</label><input type="date" id="per-from" value="' + from + '"></div><div class="field"><label>끝나는 날</label><input type="date" id="per-to" value="' + to + '"></div></div>' +
+    '<div style="font-size:11px;font-weight:700;color:var(--muted);margin:12px 0 6px;">이 기간의 요일·시간 (체크한 요일만 수업)</div>' +
+    '<div class="day-schedule">' + rows + '</div>' +
+    '<div class="flex mt12" style="justify-content:flex-end;gap:6px;"><button class="btn btn-ghost" onclick="closePeriodModal()">취소</button><button class="btn btn-primary" onclick="savePeriod()">저장</button></div></div>';
+  closePeriodModal(); document.body.appendChild(box);
+}
+function closePeriodModal() { var m = document.getElementById('modal-period'); if (m) m.remove(); }
+function savePeriod() {
+  var st = students.find(function(x) { return x.id === _perSid; }); if (!st) return;
+  var from = document.getElementById('per-from').value, to = document.getElementById('per-to').value;
+  if (!from || !to || to < from) { toast('⚠️ 기간을 확인해 주세요'); return; }
+  var days = {};
+  DAYS_ALL.forEach(function(d) {
+    if (!document.getElementById('pchk-' + d).checked) return;
+    var i = document.getElementById('pin-' + d).value, o = document.getElementById('pout-' + d).value;
+    if (timeToSlot(o) > timeToSlot(i)) days[d] = { in: i, out: o };
+  });
+  if (!Object.keys(days).length) { toast('⚠️ 수업 요일을 하나 이상 체크해 주세요 (끝 시간이 시작보다 늦어야 해요)'); return; }
+  var ps = (st.periods || []).filter(function(x) { return x.id !== _perEditId; });
+  var clash = ps.find(function(x) { return !(to < x.from || x.to < from); });
+  if (clash) { toast('⚠️ "' + (clash.label || '기간 시간표') + '"와 기간이 겹쳐요'); return; }
+  ps.push({ id: _perEditId || ('p' + Date.now()), from: from, to: to, label: document.getElementById('per-label').value.trim().slice(0, 30) || '기간 시간표', days: days });
+  ps.sort(function(a, b) { return a.from < b.from ? -1 : 1; });
+  st.periods = ps; saveData(); closePeriodModal(); renderPeriodList(); renderAll(); if (typeof renderAttendance === 'function') renderAttendance();
+  toast('❄️ ' + st.name + ' 기간 시간표 저장 — ' + from.slice(5).replace('-', '/') + '~' + to.slice(5).replace('-', '/'));
+}
+function deletePeriod(pid) {
+  var st = students.find(function(x) { return x.id === _perSid; }); if (!st) return;
+  if (!confirm('이 기간 시간표를 삭제할까요? (그 기간도 정규 시간표로 돌아가요)')) return;
+  st.periods = (st.periods || []).filter(function(x) { return x.id !== pid; }); saveData(); renderPeriodList(); renderAll();
+}
+var _perOrigEdit = openEditModal;
+openEditModal = function(id) { _perOrigEdit(id); _perSid = id; document.getElementById('f-per-wrap').style.display = ''; renderPeriodList(); };
+var _perOrigAdd = openAddModal;
+openAddModal = function() { _perOrigAdd(); _perSid = null; document.getElementById('f-per-wrap').style.display = 'none'; };
 
 initParentSync();
 
