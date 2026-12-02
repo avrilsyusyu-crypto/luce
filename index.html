@@ -8038,40 +8038,46 @@ var KIOSK = /[?&]kiosk\b/.test(location.search), _kPin = '', _kT = null;
 function _kEl(id) { return document.getElementById(id); }
 function kioskInit() {
   var css = document.createElement('style');
-  css.textContent = '#kiosk{position:fixed;inset:0;z-index:5000;background:linear-gradient(160deg,#FFF8E1,#FBEFC8 55%,#F6E2A6);display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:inherit;color:#3B2F12;-webkit-user-select:none;user-select:none;touch-action:manipulation}' +
-    '#kiosk .kt{position:absolute;top:22px;left:28px;font-size:26px;font-weight:800;color:#8A733F}' +
-    '#kiosk .kc{position:absolute;top:20px;right:28px;text-align:right}#kiosk .kc b{font-size:34px;display:block;letter-spacing:1px}#kiosk .kc span{font-size:15px;color:#8C7A4F}' +
-    '#kiosk .kh{font-size:22px;font-weight:700;margin-bottom:14px}' +
-    '#kiosk .kd{display:flex;gap:16px;margin-bottom:26px}#kiosk .kd i{width:54px;height:66px;border-radius:16px;background:#fff;border:2px solid #E9D9A8;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:36px;font-weight:800}' +
+  css.textContent = '#kiosk{position:fixed;inset:0;z-index:5000;background:linear-gradient(160deg,#FFF8E1,#FBEFC8 55%,#F6E2A6);display:flex;flex-direction:column;align-items:center;font-family:inherit;color:#3B2F12;-webkit-user-select:none;user-select:none;touch-action:manipulation;padding:calc(env(safe-area-inset-top,0px) + 12px) 16px calc(env(safe-area-inset-bottom,0px) + 10px);overflow:hidden}' +
+    '#kiosk .ktop{width:100%;max-width:900px;display:flex;justify-content:space-between;align-items:flex-start}' +
+    '#kiosk .kt{font-size:clamp(20px,4.5vw,28px);font-weight:800;color:#8A733F;padding-top:4px}' +
+    '#kiosk .kc{text-align:right}#kiosk .kc b{font-size:clamp(26px,6vw,36px);display:block;letter-spacing:1px;line-height:1.1}#kiosk .kc span{font-size:clamp(12px,3.2vw,15px);color:#8C7A4F}' +
+    '#kiosk .kmain{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%}' +
+    '#kiosk .kh{font-size:clamp(18px,4.6vw,24px);font-weight:700;margin-bottom:clamp(10px,2vh,16px);text-align:center}' +
+    '#kiosk .kd{display:flex;gap:clamp(10px,3vw,16px);margin-bottom:clamp(14px,3vh,26px)}#kiosk .kd i{width:clamp(44px,13vw,56px);height:clamp(54px,15vw,68px);border-radius:14px;background:#fff;border:2px solid #E9D9A8;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:clamp(26px,7vw,36px);font-weight:800}' +
     '#kiosk .kd i.on{border-color:#8A733F}' +
-    '#kiosk .kp{display:grid;grid-template-columns:repeat(3,108px);gap:14px}' +
-    '#kiosk .kp button{height:88px;border-radius:22px;border:none;background:#fff;font-size:36px;font-weight:700;color:#3B2F12;box-shadow:0 4px 0 #E3CF94;cursor:pointer}' +
+    '#kiosk .kp{display:grid;grid-template-columns:repeat(3,min(110px,27vw));gap:clamp(10px,3vw,14px)}' +
+    '#kiosk .kp button{height:min(88px,10.5vh,22vw);border-radius:20px;border:none;background:#fff;font-size:clamp(28px,8vw,38px);font-weight:700;color:#3B2F12;box-shadow:0 4px 0 #E3CF94;cursor:pointer}' +
     '#kiosk .kp button:active{transform:translateY(3px);box-shadow:0 1px 0 #E3CF94}' +
     '#kiosk .kp .fn{font-size:20px;background:#F4E7BE}' +
-    '#kiosk .kmsg{min-height:26px;margin-top:18px;font-size:18px;color:#B4472E;font-weight:700}' +
-    '#kiosk .kf{position:absolute;bottom:14px;font-size:12px;color:#A89A72}' +
+    '#kiosk .kp .fn{font-size:clamp(16px,4.4vw,20px)}' +
+    '#kiosk .kmsg{min-height:24px;margin-top:14px;font-size:clamp(14px,4vw,18px);color:#B4472E;font-weight:700;text-align:center}' +
+    '#kiosk .kf{font-size:12px;color:#A89A72;text-align:center;line-height:1.6;max-width:600px}#kiosk .kf a{color:#B4472E;font-weight:700;text-decoration:underline;cursor:pointer}' +
+    '#klogin{position:fixed;inset:0;z-index:5002;background:rgba(40,30,10,.45);display:flex;align-items:center;justify-content:center;padding:16px}' +
+    '#klogin .bx{background:#fff;border-radius:18px;padding:20px;width:100%;max-width:340px}#klogin input{width:100%;font-size:16px;padding:12px;border:1px solid #E9D9A8;border-radius:10px;margin-top:8px;box-sizing:border-box}' +
+    '#klogin button{width:100%;margin-top:10px;padding:13px;border:none;border-radius:12px;font-size:16px;font-weight:700;background:#8A733F;color:#fff}#klogin .cx{background:#F4E7BE;color:#3B2F12}' +
     '#kres{position:fixed;inset:0;z-index:5001;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#fff}' +
     '#kres.in{background:linear-gradient(160deg,#36B37E,#1F8F5F)}#kres.out{background:linear-gradient(160deg,#4D8DF7,#2E62C8)}#kres.warn{background:linear-gradient(160deg,#F0A04B,#D9772B)}' +
-    '#kres .em{font-size:110px;line-height:1;animation:kpop .5s cubic-bezier(.2,1.6,.4,1)}#kres .nm{font-size:58px;font-weight:900;margin-top:16px}#kres .st{font-size:34px;font-weight:800;margin-top:6px}#kres .sub{font-size:20px;margin-top:12px;opacity:.92}' +
-    '#kres .ch{display:flex;gap:16px;margin-top:26px;flex-wrap:wrap;justify-content:center}#kres .ch button{font-size:30px;font-weight:800;padding:22px 34px;border-radius:20px;border:none;background:#fff;color:#3B2F12;cursor:pointer}' +
+    '#kres{padding:20px}#kres .em{font-size:clamp(70px,18vw,110px);line-height:1;animation:kpop .5s cubic-bezier(.2,1.6,.4,1)}#kres .nm{font-size:clamp(38px,11vw,58px);font-weight:900;margin-top:16px}#kres .st{font-size:clamp(24px,7vw,34px);font-weight:800;margin-top:6px}#kres .sub{font-size:clamp(15px,4.4vw,20px);margin-top:12px;opacity:.92;line-height:1.5}' +
+    '#kres .ch{display:flex;gap:12px;margin-top:26px;flex-wrap:wrap;justify-content:center}#kres .ch button{font-size:clamp(22px,6vw,30px);font-weight:800;padding:18px 28px;border-radius:20px;border:none;background:#fff;color:#3B2F12;cursor:pointer}' +
     '@keyframes kpop{0%{transform:scale(.3);opacity:0}100%{transform:none;opacity:1}}';
   document.head.appendChild(css);
   var k = document.createElement('div'); k.id = 'kiosk';
-  k.innerHTML = '<div class="kt" id="k-logo">루체수학</div><div class="kc"><b id="k-clock"></b><span id="k-date"></span></div>' +
+  k.innerHTML = '<div class="ktop"><div class="kt" id="k-logo">루체수학</div><div class="kc"><b id="k-clock"></b><span id="k-date"></span></div></div><div class="kmain">' +
     '<div class="kh">출결번호 4자리를 눌러주세요</div><div class="kd" id="k-dots"><i></i><i></i><i></i><i></i></div>' +
     '<div class="kp">' + [1,2,3,4,5,6,7,8,9].map(function(n) { return '<button onclick="kKey(\'' + n + '\')">' + n + '</button>'; }).join('') +
     '<button class="fn" onclick="kKey(\'C\')">지우기</button><button onclick="kKey(\'0\')">0</button><button class="fn" onclick="kKey(\'B\')">⌫</button></div>' +
-    '<div class="kmsg" id="k-msg"></div><div class="kf" id="k-foot">처음 누르면 등원 · 한 번 더 누르면 하원 · 나가기: 로고 길게 누르기</div>';
+    '<div class="kmsg" id="k-msg"></div></div><div class="kf" id="k-foot"></div>';
   document.body.appendChild(k);
   var rs = document.createElement('div'); rs.id = 'kres'; document.body.appendChild(rs);
   var tick = function() { var d = new Date(); _kEl('k-clock').textContent = _ckNow(); _kEl('k-date').textContent = (d.getMonth() + 1) + '월 ' + d.getDate() + '일 (' + '일월화수목금토'[d.getDay()] + ')';
-    var au = _eAuth(); _kEl('k-foot').textContent = (_fbReady ? '' : '⏳ 데이터 불러오는 중 · ') + '처음 누르면 등원 · 한 번 더 누르면 하원' + (au && au.currentUser ? '' : ' · ⚠️ 학부모 앱 연동은 원장 로그인 필요'); };
+    var au = _eAuth(); _kEl('k-foot').innerHTML = (_fbReady ? '' : '⏳ 데이터 불러오는 중<br>') + '처음 누르면 등원 · 한 번 더 누르면 하원' + (au && au.currentUser ? '' : '<br><a onclick="kLogin()">⚠️ 학부모 앱 연동 — 원장 로그인하기</a>'); };
   tick(); setInterval(tick, 5000);
   var lp = null, logo = _kEl('k-logo');
   var start = function() { lp = setTimeout(kioskExit, 1500); }, stop = function() { clearTimeout(lp); };
   ['mousedown', 'touchstart'].forEach(function(e) { logo.addEventListener(e, start); });
   ['mouseup', 'mouseleave', 'touchend', 'touchcancel'].forEach(function(e) { logo.addEventListener(e, stop); });
-  document.addEventListener('keydown', function(e) { if (!KIOSK || !_kEl('kiosk') || _kEl('kiosk').style.display === 'none') return;
+  document.addEventListener('keydown', function(e) { if (!KIOSK || !_kEl('kiosk') || _kEl('kiosk').style.display === 'none' || document.getElementById('klogin')) return;
     if (/^\d$/.test(e.key)) kKey(e.key); else if (e.key === 'Backspace') kKey('B'); else if (e.key === 'Escape') kKey('C'); });
   try { if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(function() {}); document.addEventListener('visibilitychange', function() { if (!document.hidden && navigator.wakeLock) navigator.wakeLock.request('screen').catch(function() {}); }); } catch(e) {}
 }
@@ -8114,6 +8120,21 @@ function _kShow(cls, em, nm, st, sub, buttons, ms) {
   if (!buttons) r.onclick = kHide; else r.onclick = null;
 }
 function kHide() { clearTimeout(_kT); var r = _kEl('kres'); if (r) r.style.display = 'none'; }
+// 키오스크 기기에서 원장 계정 로그인 (한 번 하면 유지) → 등하원이 바로 학부모 앱에 반영
+function kLogin() {
+  if (document.getElementById('klogin')) return;
+  var m = document.createElement('div'); m.id = 'klogin';
+  m.innerHTML = '<div class="bx"><b style="font-size:17px">원장 계정 로그인</b><div style="font-size:13px;color:#8C7A4F;margin-top:4px;line-height:1.6">이 기기에서 한 번만 하면 돼요. 등·하원이 학부모 앱에 바로 보여요.</div>' +
+    '<input id="kl-em" type="email" placeholder="이메일" autocomplete="username"><input id="kl-pw" type="password" placeholder="비밀번호" autocomplete="current-password">' +
+    '<div id="kl-err" style="color:#B4472E;font-size:13px;min-height:18px;margin-top:6px"></div><button onclick="kLoginGo()">로그인</button><button class="cx" onclick="document.getElementById(\'klogin\').remove()">닫기</button></div>';
+  document.body.appendChild(m); setTimeout(function() { document.getElementById('kl-em').focus(); }, 50);
+}
+function kLoginGo() {
+  var au = _eAuth(); if (!au) return;
+  au.signInWithEmailAndPassword(document.getElementById('kl-em').value.trim(), document.getElementById('kl-pw').value)
+    .then(function() { document.getElementById('klogin').remove(); _kBeep(988); })
+    .catch(function() { document.getElementById('kl-err').textContent = '이메일 또는 비밀번호가 맞지 않아요'; });
+}
 function kioskExit() {
   var pw = prompt('키오스크를 끝내려면 관리 비밀번호를 입력하세요');
   if (pw === null) return;
