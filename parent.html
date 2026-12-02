@@ -120,6 +120,26 @@ textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px
 .empty{text-align:center;color:var(--muted);padding:18px 0;font-size:14px;line-height:1.7}
 .sumbox{background:var(--light);border-radius:14px;padding:12px 14px;line-height:1.75;font-size:15px}
 .hidden{display:none!important}
+/* 🏆 경시대회 */
+.award{position:relative;overflow:hidden;border-radius:22px;padding:22px 18px 18px;margin-bottom:14px;color:#3a2a00;text-align:center;box-shadow:0 8px 24px rgba(160,120,0,.18)}
+.award .lbl{font-size:13px;font-weight:700;opacity:.8;letter-spacing:.3px}
+.award .medal{font-size:64px;line-height:1;margin:10px 0 4px;filter:drop-shadow(0 4px 6px rgba(0,0,0,.15));animation:pop .9s cubic-bezier(.2,1.6,.4,1) both}
+.award .big{font-size:34px;font-weight:900;letter-spacing:-1px;margin:2px 0}
+.award .cn{font-size:15px;font-weight:700;margin-top:2px}
+.award .sub{font-size:13px;opacity:.75;margin-top:4px}
+.award .msg{margin-top:12px;font-size:14px;font-weight:600;background:rgba(255,255,255,.55);border-radius:12px;padding:9px 10px;line-height:1.55}
+.award.a-대상{background:linear-gradient(135deg,#FFE27A,#FFB8D2 35%,#B9D9FF 70%,#FFE27A);background-size:300% 300%;animation:shine 6s ease infinite}
+.award.a-금상{background:linear-gradient(135deg,#FFF1B8,#FFD54F 45%,#F6B93B)}
+.award.a-은상{background:linear-gradient(135deg,#F7F8FA,#D9DEE6 50%,#B8C0CC);color:#2E3440}
+.award.a-동상{background:linear-gradient(135deg,#FBE3CC,#E7A877 50%,#C98450);color:#3D2210}
+.award.a-장려{background:linear-gradient(135deg,#E3F0FF,#A9CCFF 60%,#86B4F5);color:#14336B}
+.award.a-참가,.award.a-none{background:linear-gradient(135deg,#FFF9E8,#FBEFC8);box-shadow:none;border:1px solid var(--line)}
+.award .cf{position:absolute;top:-12px;width:8px;height:14px;border-radius:2px;opacity:.85;animation:fall linear infinite}
+.award .others{margin-top:10px;font-size:13px;text-align:left;background:rgba(255,255,255,.45);border-radius:12px;padding:8px 12px;line-height:1.8}
+@keyframes pop{0%{transform:scale(.2) rotate(-20deg);opacity:0}100%{transform:none;opacity:1}}
+@keyframes shine{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+@keyframes fall{0%{transform:translateY(0) rotate(0)}100%{transform:translateY(340px) rotate(540deg)}}
+@media (prefers-reduced-motion:reduce){.award .medal,.award.a-대상,.award .cf{animation:none}.award .cf{display:none}}
 </style>
 </head>
 <body>
@@ -596,7 +616,7 @@ async function cancelReq(id){
 function viewSet(){
   const d = me.days || {}, dl = ["월","화","수","목","금","토","일"].filter(x => d[x]);
   const up = (me.daysHist || []).find(h => h.from > today());
-  return `<div class="card"><h3>👤 학생 정보</h3>
+  return `${awardCard()}<div class="card"><h3>👤 학생 정보</h3>
     <div style="line-height:1.9"><b style="font-size:18px">${esc(me.name)}</b> <span class="muted">${esc([me.school, me.grade].filter(Boolean).join(" "))}</span><br>
     ${dl.length ? dl.map(x => `${x} ${d[x].in} ~ ${d[x].out}`).join("<br>") : "등록된 수업 시간이 없어요"}</div>
     ${up ? `<div class="sumbox small" style="margin-top:10px">📌 ${md(up.from)}부터 시간표가 바뀌어요<br>${["월","화","수","목","금","토","일"].filter(x => up.days[x]).map(x => `${x} ${up.days[x].in} ~ ${up.days[x].out}`).join(", ")}</div>` : ""}
@@ -611,6 +631,36 @@ function viewSet(){
   </div>
   <div class="card"><h3>📋 전체 신청 내역</h3>${reqList().length ? reqList().map(reqItem).join("") : `<div class="empty">아직 신청 내역이 없어요</div>`}</div>
   <button class="btn ghost" style="margin-bottom:10px" onclick="logout()">로그아웃</button>`;
+}
+const AWARD = {
+  "대상": { m:"👑", t:"대상", msg:"최고의 자리에 올랐어요! 정말 대단해요 🎉", cf:28 },
+  "금상": { m:"🥇", t:"금상", msg:"금빛 실력, 노력이 빛났어요! 축하해요 🎉", cf:22 },
+  "은상": { m:"🥈", t:"은상", msg:"멋진 은상! 꾸준한 노력이 만든 결과예요 👏", cf:16 },
+  "동상": { m:"🥉", t:"동상", msg:"동상 수상 축하해요! 다음엔 한 단계 더 💪", cf:12 },
+  "장려": { m:"🎖️", t:"장려상", msg:"장려상 축하해요! 끝까지 도전한 멋진 결과예요 ✨", cf:8 },
+  "참가": { m:"✨", t:"참가", msg:"대회에 도전한 것만으로도 큰 경험이에요. 잘했어요!", cf:0 }
+};
+function awardCard(){
+  const list = (me.comp || []).filter(Boolean); if (!list.length) return "";
+  const t = today(), thisM = t.slice(0,7), lastM = addDays(thisM + "-01", -1).slice(0,7);
+  let pick = list.filter(x => x.date.slice(0,7) === thisM), when = "이번 달";
+  if (!pick.length) { pick = list.filter(x => x.date.slice(0,7) === lastM); when = "지난달"; }
+  if (!pick.length) return "";
+  const rank = a => ["대상","금상","은상","동상","장려","참가",""].indexOf(a || "");
+  pick = pick.slice().sort((a, b) => rank(a.award) - rank(b.award) || (b.date > a.date ? 1 : -1));
+  const top = pick[0], A = AWARD[top.award] || { m:"📝", t:"참가", msg:"끝까지 최선을 다했어요. 다음 도전도 응원해요!", cf:0 };
+  const colors = ["#FF6B6B","#FFD93D","#6BCB77","#4D96FF","#C77DFF","#FF9F1C"];
+  const cf = Array.from({ length:A.cf }, (_, i) => `<i class="cf" style="left:${(i*37)%100}%;background:${colors[i%colors.length]};animation-duration:${2.4+(i%5)*.5}s;animation-delay:${(i%7)*.35}s"></i>`).join("");
+  const sc = top.score !== "" && top.score != null ? ` · ${esc(top.score)}점` : "";
+  return `<div class="award a-${top.award && AWARD[top.award] ? top.award : "none"}">${cf}
+    <div class="lbl">🏆 ${when} 경시대회 결과</div>
+    <div class="medal">${A.m}</div>
+    <div class="big">${A.t}</div>
+    <div class="cn">${esc(top.name || "경시대회")}</div>
+    <div class="sub">${mdShort(top.date)}${sc}</div>
+    <div class="msg">${esc(me.name)} 학생, ${A.msg}</div>
+    ${pick.length > 1 ? `<div class="others">${pick.slice(1).map(x => `${(AWARD[x.award]||{m:"📝"}).m} <b>${esc(x.name)}</b> ${esc((AWARD[x.award]||{t:"참가"}).t)}${x.score!==""&&x.score!=null?` · ${esc(x.score)}점`:""}`).join("<br>")}</div>` : ""}
+  </div>`;
 }
 const won = n => (+n || 0).toLocaleString("ko-KR") + "원";
 function feeCard(){
