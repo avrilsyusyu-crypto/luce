@@ -70,6 +70,10 @@ nav .dot{position:absolute;top:8px;left:calc(50% + 8px);min-width:17px;height:17
 .cal .d.cls{background:var(--light)}
 .cal .d.hol{background:var(--gray-l);color:#AAA49A}
 .cal .d.sel{outline:2px solid var(--accent);outline-offset:-2px}
+.pickcal .d:disabled{opacity:.45}
+.pickcal .d.cls{border-color:var(--head)}
+.pickcal .d.pickon{background:var(--accent);color:#fff}.pickcal .d.pickon .t{background:rgba(255,255,255,.25);color:#fff}
+.calhd button:disabled{opacity:.3}
 .cal .d .t{font-size:10px;font-weight:700;border-radius:6px;padding:1px 4px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .t-present{background:var(--green-l);color:var(--green)} .t-absent{background:var(--red-l);color:var(--red)}
 .t-mk{background:var(--blue-l);color:var(--blue)} .t-cls{color:var(--accent)} .t-hol{color:#9A9384}
@@ -134,7 +138,7 @@ const FB_CONFIG = {
   databaseURL: "https://luce-math-1-default-rtdb.asia-southeast1.firebasedatabase.app",
   projectId: "luce-math-1"
 };
-const CFG_DEFAULT = { wkFrom:"15:00", wkTo:"22:00", cap:8, ttDays:["화","목"], ttFrom:"16:00", ttTo:"19:00", minDur:120, leadH:3, ahead:28, back:60 };
+const CFG_DEFAULT = { wkFrom:"15:00", wkTo:"22:00", cap:8, ttDays:["화","목"], ttFrom:"16:00", ttTo:"19:00", minDur:120, leadH:2, ahead:31 };
 const DOW = ["일","월","화","수","목","금","토"];
 const ATT = { present:"출석", absent:"결석", extend:"연장보충", makeup:"보충", early:"조퇴" };
 const REASONS = ["아파요(병결)","학교 행사·시험","가족 일정","여행","기타"];
@@ -387,15 +391,23 @@ function dayDetail(y){
 }
 
 /* ---------------- 보강 ---------------- */
+// 보강 규정 제3조: 보강은 결석한 달 안에서만. 달이 지나면 소멸.
+function absencesExpired(){
+  if (!me) return [];
+  const t = today(), thisM = t.slice(0,7), lastM = addDays(thisM + "-01", -1).slice(0,7);
+  const mkOrig = new Set(Object.values(me.mk || {}).map(m => m.orig).filter(Boolean));
+  return Object.entries(me.att || {}).filter(([d, v]) => v === "absent" && d.slice(0,7) === lastM && !mkOrig.has(d)).map(([d]) => d).sort();
+}
+function mkLeftDays(orig){ return mkDatesFor(orig).filter(x => x.n).length; }
 function absencesToMakeup(){
   if (!me) return [];
-  const t = today(), from = addDays(t, -cfg().back);
+  const t = today(), from = t.slice(0,7) + "-01";
   const mkOrig = new Set(Object.values(me.mk || {}).map(m => m.orig).filter(Boolean));
   reqList().filter(r => r.type === "makeup" && active(r)).forEach(r => mkOrig.add(r.orig));
   const set = new Set();
   Object.entries(me.att || {}).forEach(([d, v]) => { if (v === "absent" && d >= from) set.add(d); });
   reqList().filter(r => r.type === "absent" && active(r)).forEach(r => set.add(r.date));
-  return [...set].filter(d => !mkOrig.has(d)).sort();
+  return [...set].filter(d => !mkOrig.has(d) && d >= from).sort();
 }
 function cntAt(ymd, m){
   const slot = fromMin(m); let n = ((cal.load || {})[ymd] || {})[slot] || 0;
@@ -427,15 +439,16 @@ function startsFor(ymd, dur){
   }
   return out;
 }
-function mkDates(){
-  const c = cfg(), t = today(), out = [];
-  const lead = new Date(Date.now() + c.leadH*3600e3);
+function mkDates(){ return mkDatesFor(mk.orig); }
+function mkDatesFor(orig){
+  const c = cfg(), t = today(), out = [], om = (orig || t).slice(0,7);
   for (let i = 0; i <= c.ahead; i++){
-    const y = addDays(t, i); if (dOf(y) < dOf(ymdOf(lead)) && y !== t) continue;
+    const y = addDays(t, i);
+    if (y.slice(0,7) !== om) continue;          // 결석한 달 안에서만
     const W = dayWindow(y);
     if (W.closed && dowOf(y) === "토") continue;
     if (W.closed && dowOf(y) === "일") continue;
-    out.push({ y, W, n: W.closed ? 0 : startsFor(y, mk.dur).length });
+    out.push({ y, W, n: W.closed ? 0 : startsFor(y, mk.dur || c.minDur).length });
   }
   return out;
 }
@@ -444,12 +457,16 @@ function viewMakeup(){
   const mine = reqList().filter(r => r.type === "makeup");
   if (mk.orig && !need.includes(mk.orig)) mk.orig = null;
   if (!mk.orig && need.length === 1) mk.orig = need[0];
-  let body = `<div class="card"><h3>🔁 보강 신청</h3>`;
+  const exp = absencesExpired();
+  let body = `<div class="card"><h3>🔁 보강 신청</h3>
+    <div class="sumbox small" style="margin-bottom:12px;line-height:1.7">📌 보강은 <b>결석한 달 안에서만</b> 할 수 있어요 (지나면 소멸)<br>📌 수업 시작 <b>${c.leadH}시간 전</b>까지 신청 · 확정된 보강은 변경이 어려워요</div>`;
   if (!need.length) {
     body += `<div class="empty">보강이 필요한 결석이 없어요 😊<br>결석이 생기면 여기서 보강 날짜를 잡을 수 있어요.</div></div>`;
   } else {
     body += `<div class="step">1. 어떤 결석의 보강인가요?</div>
-      ${need.map(d => `<button class="pick ${mk.orig===d?"on":""}" onclick="mk.orig='${d}';mk.start=null;render()"><span class="r"></span><span><b>${md(d)}</b> 결석</span></button>`).join("")}`;
+      ${need.map(d => { const left = mkLeftDays(d), end = new Date(dOf(d).getFullYear(), dOf(d).getMonth()+1, 0).getDate();
+        return `<button class="pick ${mk.orig===d?"on":""}" onclick="mk.orig='${d}';mk.date=null;mk.start=null;render()"><span class="r"></span><span style="flex:1"><b>${md(d)}</b> 결석
+          <div class="small ${left?"muted":""}" style="${left?"":"color:var(--red)"}">${left ? `${dOf(d).getMonth()+1}월 ${end}일까지 보강 가능` : `이번 달 안에 남은 보강 자리가 없어요 · 학원에 문의해 주세요`}</div></span></button>`; }).join("")}`;
     if (mk.orig) {
       const ds = mkDates();
       if (mk.date && !ds.find(x => x.y === mk.date && x.n)) { mk.date = null; mk.start = null; }
@@ -469,6 +486,7 @@ function viewMakeup(){
     }
     body += `</div>`;
   }
+  if (exp.length) body += `<div class="card"><h3>⌛ 소멸된 보강</h3><div class="small muted" style="line-height:1.7">${exp.map(md).join(", ")} 결석은 보강 기간(결석한 달)이 지나 규정에 따라 소멸됐어요. 사정이 있었다면 학원으로 문의해 주세요.</div></div>`;
   body += `<div class="card"><h3>📋 보강 신청 내역</h3>${mine.length ? mine.map(reqItem).join("") : `<div class="empty">아직 신청 내역이 없어요</div>`}</div>`;
   return body;
 }
@@ -490,29 +508,49 @@ async function submitMakeup(){
 }
 
 /* ---------------- 결석 ---------------- */
-function upcomingClassDays(){
-  const t = today(), out = [];
-  for (let i = 0; i <= 35; i++){
-    const y = addDays(t, i), I = dayInfo(y); const slot = I.m && I.m.in ? I.m : I.c;
-    if (!slot || I.att === "absent" || I.pendAb) continue;
-    if (i === 0 && toMin(slot.in) < new Date().getHours()*60 + new Date().getMinutes()) continue;
-    out.push({ y, slot, mk: !!(I.m && I.m.in) });
-  }
-  return out;
+const nowMin = () => { const n = new Date(); return n.getHours()*60 + n.getMinutes(); };
+// 결석 신청 가능 여부: 수업일 + 아직 결석 처리 안 됨 + (당일이면) 수업 2시간 전까지
+function absentState(y){
+  const I = dayInfo(y), slot = I.m && I.m.in ? I.m : I.c, t = today();
+  if (!slot) return { ok:false };
+  if (I.att === "absent" || I.pendAb) return { ok:false, slot, tag:"결석" };
+  if (y < t || y > addDays(t, 62)) return { ok:false, slot };
+  if (y === t && toMin(slot.in) - cfg().leadH*60 <= nowMin()) return { ok:false, slot, tag:"마감" };
+  return { ok:true, slot, mk: !!(I.m && I.m.in) };
 }
+let abMonth = null;
+function absentCalendar(){
+  const t = today(); if (!abMonth) abMonth = (ab.date || t).slice(0,7);
+  const [Y, M] = abMonth.split("-").map(Number);
+  const first = new Date(Y, M-1, 1), days = new Date(Y, M, 0).getDate();
+  const minM = t.slice(0,7), maxM = addDays(t, 62).slice(0,7);
+  let cells = "";
+  for (let i = 0; i < first.getDay(); i++) cells += `<div class="d out"></div>`;
+  for (let d = 1; d <= days; d++){
+    const y = `${Y}-${pad(M)}-${pad(d)}`, A = absentState(y), hol = holidayOf(y);
+    let cls = "d", tag = "", dis = !A.ok;
+    if (hol) { cls += " hol"; tag = `<span class="t t-hol">휴무</span>`; }
+    else if (A.slot) { cls += A.ok ? " cls" : ""; tag = A.tag ? `<span class="t ${A.tag==="결석"?"t-absent":"t-hol"}">${A.tag}</span>` : `<span class="t ${A.mk?"t-mk":"t-cls"}">${A.mk?"보강":A.slot.in}</span>`; }
+    if (y === t) cls += " today"; if (y === ab.date) cls += " sel pickon";
+    cells += `<button class="${cls}" ${dis ? "disabled" : `onclick="ab.date='${y}';render()"`}><span>${d}</span>${tag}</button>`;
+  }
+  return `<div class="calhd"><button ${abMonth <= minM ? "disabled" : ""} onclick="abMove(-1)">‹</button><b>${Y}년 ${M}월</b><button ${abMonth >= maxM ? "disabled" : ""} onclick="abMove(1)">›</button></div>
+    <div class="cal pickcal">${DOW.map((w,i) => `<div class="w ${i===0?"sun":i===6?"sat":""}">${w}</div>`).join("")}${cells}</div>
+    <div class="muted small" style="margin-top:8px">노란 날(수업일)을 눌러 고르세요 · 당일 결석은 수업 시작 <b>${cfg().leadH}시간 전</b>까지 신청할 수 있어요</div>`;
+}
+function abMove(n){ const [Y,M] = abMonth.split("-").map(Number); const d = new Date(Y, M-1+n, 1); abMonth = `${d.getFullYear()}-${pad(d.getMonth()+1)}`; render(); }
 function viewAbsent(){
-  const days = upcomingClassDays(), mine = reqList().filter(r => r.type === "absent");
-  if (ab.date && !days.find(x => x.y === ab.date)) ab.date = null;
+  const mine = reqList().filter(r => r.type === "absent");
+  if (ab.date && !absentState(ab.date).ok) ab.date = null;
   return `<div class="card"><h3>🙋 결석 신청</h3>
     <div class="step">1. 결석하는 날</div>
-    ${days.length ? `<div class="dates">${days.map(x => `<button class="${ab.date===x.y?"on":""}" onclick="ab.date='${x.y}';render()"><div class="dw">${dowOf(x.y)}</div><div class="dn">${dOf(x.y).getDate()}</div><div class="dm">${x.mk?"보강 ":""}${x.slot.in}</div></button>`).join("")}</div>`
-      : `<div class="empty">신청할 수 있는 수업일이 없어요</div>`}
+    ${absentCalendar()}
     <div class="step" style="margin-top:12px">2. 사유</div>
     <div class="chips">${REASONS.map(r => `<button class="chip ${ab.reason===r?"on":""}" onclick="ab.reason='${r}';render()">${r}</button>`).join("")}</div>
     <textarea id="abMemo" style="margin-top:10px" placeholder="선생님께 전할 말 (선택)">${esc(ab.memo||"")}</textarea>
-    ${ab.date ? `<div class="sumbox" style="margin-top:12px">📌 <b>${md(ab.date)}</b> 결석</div>` : ""}
+    ${ab.date ? `<div class="sumbox" style="margin-top:12px">📌 <b>${md(ab.date)}</b> ${absentState(ab.date).slot?.in || ""} 수업 결석</div>` : ""}
     <button class="btn" style="margin-top:12px" id="abGo" ${ab.date && ab.reason ? "" : "disabled"} onclick="submitAbsent()">결석 신청하기</button>
-    <div class="muted small" style="margin-top:10px;line-height:1.6">결석 후에는 <b>보강</b> 탭에서 보강 날짜를 직접 잡을 수 있어요.</div>
+    <div class="muted small" style="margin-top:10px;line-height:1.6">결석한 수업의 보강은 <b>결석한 달 안에</b> <b>보강</b> 탭에서 직접 잡을 수 있어요. 달이 지나면 보강은 소멸돼요.</div>
   </div>
   <div class="card"><h3>📋 결석 신청 내역</h3>${mine.length ? mine.map(reqItem).join("") : `<div class="empty">아직 신청 내역이 없어요</div>`}</div>`;
 }
@@ -520,15 +558,16 @@ document.addEventListener("input", e => { if (e.target.id === "abMemo") { ab.mem
 document.addEventListener("visibilitychange", () => { if (document.hidden) saveDraft(); });
 window.addEventListener("pagehide", saveDraft);
 async function submitAbsent(){
+  if (!absentState(ab.date).ok) { toast(`신청 마감됐어요 (수업 ${cfg().leadH}시간 전까지). 학원으로 연락 주세요`); ab.date = null; render(); return; }
   const b = $("#abGo"); b.disabled = true; b.textContent = "신청 중…";
-  const id = db.ref("parent_req/" + S.cur).push().key;
-  const r = { type:"absent", sid:me.sid, name:me.name, date:ab.date, reason:ab.reason, memo:(ab.memo||"").trim().slice(0,300), at:Date.now(), status:"new" };
+  const id = db.ref("parent_req/" + S.cur).push().key, d = ab.date;
+  const r = { type:"absent", sid:me.sid, name:me.name, date:d, reason:ab.reason, memo:(ab.memo||"").trim().slice(0,300), at:Date.now(), status:"new" };
   try {
     await db.ref(`parent_req/${S.cur}/${id}`).set(r);
     ping("🙋 결석 신청이 1건 들어왔어요");
-    const d = ab.date; clearDraft("ab"); render();
+    clearDraft("ab"); render();
     sheet(`<div style="text-align:center;padding:10px 0 4px"><div style="font-size:44px">✅</div><div class="big" style="margin:8px 0">결석 신청 완료</div>
-      <div class="muted" style="line-height:1.7">${md(d)} 결석이 선생님께 전달됐어요.<br>보강 날짜도 지금 잡아둘까요?</div></div>
+      <div class="muted" style="line-height:1.7">${md(d)} 결석이 선생님께 전달됐어요.<br>보강은 <b>${dOf(d).getMonth()+1}월 안에</b> 잡아야 해요. 지금 잡아둘까요?</div></div>
       <button class="btn" style="margin-top:16px" onclick="closeSheet();mk.orig='${d}';go('mk')">🔁 보강 날짜 잡기</button>
       <button class="btn ghost" style="margin-top:8px" onclick="closeSheet()">나중에 할게요</button>`);
   } catch(e) { console.error(e); toast("신청하지 못했어요. 인터넷 연결을 확인해 주세요"); b.disabled = false; b.textContent = "결석 신청하기"; }
@@ -540,9 +579,11 @@ function reqItem(r){
   const what = r.type === "makeup" ? `${md(r.mdate)} ${r.in} ~ ${r.out}` : `${md(r.date)} 결석`;
   const sub = r.type === "makeup" ? `${mdShort(r.orig)} 결석분 보강` : `${esc(r.reason||"")}${r.memo ? " · " + esc(r.memo) : ""}`;
   const d = r.type === "makeup" ? r.mdate : r.date;
-  const canCancel = !r.cancel && (r.status === "new" || r.status === "applied") && d >= today();
+  const canCancel = !r.cancel && d >= today() && (r.status === "new" || (r.status === "applied" && r.type === "absent"));
+  const fixedMk = r.type === "makeup" && r.status === "applied" && !r.cancel && d >= today();
   return `<div class="item"><div class="bd"><div class="tt">${what}</div><div class="muted small" style="margin-top:2px">${sub}</div>
-    ${r.note ? `<div class="small" style="margin-top:4px;color:var(--accent)">💬 선생님: ${esc(r.note)}</div>` : ""}</div>
+    ${r.note ? `<div class="small" style="margin-top:4px;color:var(--accent)">💬 선생님: ${esc(r.note)}</div>` : ""}
+    ${fixedMk ? `<div class="small muted" style="margin-top:4px">확정된 보강은 변경·취소가 어려워요. 꼭 필요하면 학원으로 연락 주세요</div>` : ""}</div>
     <div style="text-align:right"><span class="pill ${st[1]}">${st[0]}</span>${canCancel ? `<div><button class="btn sm danger" style="margin-top:6px" onclick="cancelReq('${r.id}')">취소</button></div>` : ""}</div></div>`;
 }
 async function cancelReq(id){
@@ -560,6 +601,7 @@ function viewSet(){
     ${dl.length ? dl.map(x => `${x} ${d[x].in} ~ ${d[x].out}`).join("<br>") : "등록된 수업 시간이 없어요"}</div>
     ${up ? `<div class="sumbox small" style="margin-top:10px">📌 ${md(up.from)}부터 시간표가 바뀌어요<br>${["월","화","수","목","금","토","일"].filter(x => up.days[x]).map(x => `${x} ${up.days[x].in} ~ ${up.days[x].out}`).join(", ")}</div>` : ""}
   </div>
+  ${feeCard()}
   <div class="card"><h3>👨‍👩‍👧 자녀</h3>
     ${S.kids.map(k => `<button class="pick ${k.h===S.cur?"on":""}" onclick="switchKid('${k.h}')"><span class="r"></span><b>${esc(k.name)}</b></button>`).join("")}
     <button class="btn ghost" onclick="addKid()">＋ 다른 자녀 추가</button>
@@ -569,6 +611,23 @@ function viewSet(){
   </div>
   <div class="card"><h3>📋 전체 신청 내역</h3>${reqList().length ? reqList().map(reqItem).join("") : `<div class="empty">아직 신청 내역이 없어요</div>`}</div>
   <button class="btn ghost" style="margin-bottom:10px" onclick="logout()">로그아웃</button>`;
+}
+const won = n => (+n || 0).toLocaleString("ko-KR") + "원";
+function feeCard(){
+  const f = me.fee; if (!f || !f.mo) return "";
+  const [y, m] = f.mo.split("-").map(Number);
+  const rows = [
+    [`수업 ${f.sessions}회 × ${won(f.unit)}`, won(f.sessions * f.unit)],
+    ...(f.discount ? [["할인", "-" + won(f.discount)]] : []),
+    ...(f.textbook ? [["교재비", won(f.textbook)]] : [])
+  ];
+  return `<div class="card"><h3>💳 ${m}월 수업 안내 <span class="muted small" style="font-weight:400">(예상)</span></h3>
+    <div style="line-height:1.8">${m}월 수업 <b>${f.sessions}회</b>${f.baseSess && f.sessions !== f.baseSess ? ` <span class="muted small">(기본 ${f.baseSess}회)</span>` : ""}
+    ${f.days ? `<div class="muted small">${esc(f.days)}</div>` : ""}
+    ${f.closed && f.closed.length ? `<div class="muted small">휴무로 빠지는 수업: ${f.closed.map(x => `${mdShort(x.d)} ${esc(x.l)}`).join(", ")}</div>` : ""}</div>
+    <div style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px">${rows.map(([a,b]) => `<div class="row" style="justify-content:space-between;padding:3px 0"><span class="muted">${a}</span><span>${b}</span></div>`).join("")}
+    <div class="row" style="justify-content:space-between;padding:8px 0 0;border-top:1px dashed var(--line);margin-top:6px"><b>예상 원비</b><b style="font-size:19px;color:var(--accent)">${won(f.total)}</b></div></div>
+    <div class="muted small" style="margin-top:8px;line-height:1.6">달력 기준 예상 금액이에요. 휴무 일정 등에 따라 바뀔 수 있고, 정확한 금액은 학원 안내를 따라 주세요.</div></div>`;
 }
 function switchKid(h){ saveDraft(); S.cur = h; saveS(); tab = "home"; calMonth = null; selDay = null; ab = { date:null, reason:null, memo:"" }; mk = { orig:null, date:null, dur:cfg().minDur, start:null }; start(); }
 function addKid(){ unsub(); me = null; renderLogin(); }
