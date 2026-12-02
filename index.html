@@ -7572,6 +7572,7 @@ function _ppRevert(r) {
   }
 }
 function _ppDesc(r) {
+  if (r.type === 'comment') return '코멘트 ' + _ppMd(r.date) + ' · ' + String(r.text || '').slice(0, 40);
   if (r.type === 'move') return '시간 변경 ' + _ppMd(r.date) + ' ' + r.fromIn + ' → ' + r.in + '~' + r.out;
   return r.type === 'makeup' ? '보강 ' + _ppMd(r.mdate) + ' ' + r.in + '~' + r.out + ' (' + _ppMd(r.orig) + ' 결석분)'
                              : '결석 ' + _ppMd(r.date) + (r.reason ? ' · ' + r.reason : '');
@@ -7602,7 +7603,7 @@ function _ppProcess() {
       if (r.type === 'move') up['parent_pub/hold/' + r.date + '/' + r.id] = null;
       return fbDb.ref().update(up).then(function() {
         renderAttendance && renderAttendance(); schedulePublish(300);
-        _ppNotify(cancelNow ? '↩️ 학부모 앱 신청 취소' : '📱 학부모 앱 새 신청', (r.name || '') + ' ' + _ppDesc(r));
+        _ppNotify(cancelNow ? '↩️ 학부모 앱 신청 취소' : r.type === 'comment' ? '💬 학부모 코멘트' : '📱 학부모 앱 새 신청', (r.name || '') + ' ' + _ppDesc(r));
       });
     }).catch(function(e) { console.warn('신청 처리 실패', e); }).then(function() { delete _ppBusy[path]; });
   });
@@ -7617,6 +7618,13 @@ function ppReject(h, id) {
   if (r.type === 'makeup') up['parent_pub/hold/' + r.mdate + '/' + id] = null;
   if (r.type === 'move') up['parent_pub/hold/' + r.date + '/' + id] = null;
   fbDb.ref().update(up).then(function() { if (was === 'applied') _ppRevert(r); renderAttendance(); schedulePublish(300); toast('반려했어요 — 출결에서도 되돌렸어요'); });
+}
+function ppReply(h, id) {
+  var r = _ppReqs.find(function(x) { return x.h === h && x.id === id; }); if (!r) return;
+  var t = prompt((r.name || '') + ' 학부모 코멘트 (' + _ppMd(r.date) + ')\n\n"' + (r.text || '') + '"\n\n답장 (학부모 앱에 보여요)', r.note || '');
+  if (t === null) return;
+  var up = {}; up['parent_req/' + h + '/' + id + '/note'] = t.trim().slice(0, 300); up['parent_req/' + h + '/' + id + '/seen'] = true;
+  fbDb.ref().update(up).then(function() { toast('↩︎ 답장을 보냈어요'); });
 }
 function ppMarkSeen(h, id) { fbDb.ref('parent_req/' + h + '/' + id + '/seen').set(true); }
 function ppSeenAll() {
@@ -7666,7 +7674,7 @@ function renderParentTab() {
   var act = document.activeElement;
   if (act && box.contains(act) && /INPUT|TEXTAREA|SELECT/.test(act.tagName)) return;   // 입력 중에는 다시 그리지 않음
   var newN = _ppReqs.filter(function(r) { return r.seen === false || r.status === 'new'; }).length;
-  var subs = [['req', '📬 신청함' + (newN ? ' (' + newN + ')' : '')], ['notice', '📢 공지'], ['sun', '☀️ 일요일 보강'], ['pins', '🔑 로그인 번호'], ['cfg', '⚙️ 보강 설정·알림']];
+  var subs = [['req', '📬 신청·코멘트' + (newN ? ' (' + newN + ')' : '')], ['notice', '📢 공지'], ['sun', '☀️ 일요일 보강'], ['pins', '🔑 로그인 번호'], ['cfg', '⚙️ 보강 설정·알림']];
   var h = '<div class="flex" style="gap:4px;border-bottom:1px solid var(--border);margin-bottom:14px;flex-wrap:wrap;align-items:flex-end;">' +
     subs.map(function(x) { return '<button class="att-sub-btn' + (_ppSub === x[0] ? ' active' : '') + '" onclick="ppSub(\'' + x[0] + '\')">' + x[1] + '</button>'; }).join('') +
     '<span id="pp-pubat" style="margin-left:auto;font-size:11px;color:var(--muted);padding-bottom:8px;"></span></div>';
@@ -7680,19 +7688,21 @@ function _ppViewReq() {
     var st = stMap[r.status] || ['처리 중', 'tag-yellow'];
     var isNew = r.seen === false;
     var when = new Date(r.at || 0);
-    var detail = r.type === 'move'
+    var detail = r.type === 'comment'
+      ? '<div style="font-size:11px;color:var(--muted);">' + _ppMd(r.date) + ' 수업에 대해</div><div style="white-space:pre-wrap;line-height:1.6;">' + _ppE(r.text) + '</div>'
+      : r.type === 'move'
       ? '<b>' + _ppMd(r.date) + ' ' + _ppE(r.in) + '~' + _ppE(r.out) + '</b><div style="font-size:11px;color:var(--muted);">원래 ' + _ppE(r.fromIn) + '~' + _ppE(r.fromOut) + '</div>'
       : r.type === 'makeup'
       ? '<b>' + _ppMd(r.mdate) + ' ' + _ppE(r.in) + '~' + _ppE(r.out) + '</b><div style="font-size:11px;color:var(--muted);">' + _ppMd(r.orig) + ' 결석분</div>'
       : '<b>' + _ppMd(r.date) + '</b><div style="font-size:11px;color:var(--muted);">' + _ppE(r.reason || '') + (r.memo ? ' · ' + _ppE(r.memo) : '') + '</div>';
-    var canRej = r.status === 'applied' || r.status === 'new';
+    var canRej = r.type !== 'comment' && (r.status === 'applied' || r.status === 'new');
     return '<tr style="' + (isNew ? 'background:rgba(196,154,0,0.07);' : '') + '">' +
       '<td style="white-space:nowrap;font-size:12px;color:var(--muted);">' + (when.getMonth() + 1) + '/' + when.getDate() + ' ' + String(when.getHours()).padStart(2, '0') + ':' + String(when.getMinutes()).padStart(2, '0') + (isNew ? ' <span style="color:var(--red);font-weight:700;">NEW</span>' : '') + '</td>' +
       '<td><strong>' + _ppE(r.name) + '</strong></td>' +
-      '<td>' + (r.type === 'move' ? '<span class="tag tag-yellow">⏰ 시간변경</span>' : r.type === 'makeup' ? '<span class="tag tag-blue">🔁 보강</span>' : '<span class="tag tag-red">🙋 결석</span>') + '</td>' +
+      '<td>' + (r.type === 'comment' ? '<span class="tag tag-purple">💬 코멘트</span>' : r.type === 'move' ? '<span class="tag tag-yellow">⏰ 시간변경</span>' : r.type === 'makeup' ? '<span class="tag tag-blue">🔁 보강</span>' : '<span class="tag tag-red">🙋 결석</span>') + '</td>' +
       '<td>' + detail + (r.note ? '<div style="font-size:11px;color:var(--yellow);">💬 ' + _ppE(r.note) + '</div>' : '') + '</td>' +
-      '<td><span class="tag ' + st[1] + '">' + st[0] + '</span></td>' +
-      '<td style="white-space:nowrap;">' + (canRej ? '<button class="btn btn-ghost btn-sm" onclick="ppReject(\'' + r.h + '\',\'' + r.id + '\')">반려</button> ' : '') +
+      '<td>' + (r.type === 'comment' ? (r.note ? '<span class="tag tag-green">답장함</span>' : '<span class="tag tag-gray">받음</span>') : '<span class="tag ' + st[1] + '">' + st[0] + '</span>') + '</td>' +
+      '<td style="white-space:nowrap;">' + (r.type === 'comment' ? '<button class="btn btn-ghost btn-sm" onclick="ppReply(\'' + r.h + '\',\'' + r.id + '\')">' + (r.note ? '답장 수정' : '↩︎ 답장') + '</button> ' : '') + (canRej ? '<button class="btn btn-ghost btn-sm" onclick="ppReject(\'' + r.h + '\',\'' + r.id + '\')">반려</button> ' : '') +
         (isNew ? '<button class="btn btn-ghost btn-sm" onclick="ppMarkSeen(\'' + r.h + '\',\'' + r.id + '\')">확인</button>' : '') + '</td></tr>';
   }).join('');
   return '<div class="flex" style="justify-content:flex-end;margin-bottom:8px;"><button class="btn btn-ghost btn-sm" onclick="ppSeenAll()">✔︎ 모두 확인</button></div>' +
