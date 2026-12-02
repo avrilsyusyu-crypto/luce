@@ -1,845 +1,1125 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="robots" content="noindex">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="루체수학">
-<meta name="theme-color" content="#FAF3DC">
-<meta name="color-scheme" content="light">
-<title>루체수학</title>
-<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+<meta name="robots" content="noindex">
+<title>루체수학 입학원서</title>
 <style>
+/* ===================== 공통 ===================== */
 :root{
-  --bg:#FBF8EF; --card:#fff; --line:#EFE6CC; --text:#2B2620; --muted:#8C8574;
-  --accent:#8A733F; --accent-d:#6E5B30; --light:#FAF3DC; --head:#EFDA9A;
-  --green:#2E8B57; --green-l:#E5F4EA; --red:#D0453B; --red-l:#FBE7E5; --blue:#2F62C8; --blue-l:#E6EEFC; --gray-l:#F1EFEA;
-  --nav:64px; --safe:env(safe-area-inset-bottom,0px);
+  --head:#EFDA9A; --headText:#4A3A0A; --accent:#8A733F; --note:#857150;
+  --light:#FAF3DC; --side:#F0E2B4; --line:#A7A9AC; --text:#4C4D4F; --logoIn:#FDF9EC; --logoText:#7A6534;
+  --ok:#5B8C3A; --err:#C0392B;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Noto Sans KR",sans-serif;font-size:16px;-webkit-text-size-adjust:100%}
-button{font:inherit;color:inherit;cursor:pointer}
-input,select,textarea{font:inherit;font-size:16px}
-.app{max-width:520px;margin:0 auto;min-height:100vh;min-height:100dvh;position:relative}
-.top{position:sticky;top:0;z-index:5;background:rgba(251,248,239,.94);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);padding:calc(env(safe-area-inset-top,0px) + 12px) 18px 10px;display:flex;align-items:center;gap:10px;border-bottom:1px solid transparent}
-.top .logo{font-weight:800;color:var(--accent);font-size:19px;letter-spacing:-.3px}
-.top .who{margin-left:auto;font-size:14px;color:var(--muted);background:#fff;border:1px solid var(--line);border-radius:999px;padding:6px 12px}
-main{padding:6px 16px calc(var(--nav) + var(--safe) + 24px)}
-.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:14px;box-shadow:0 1px 2px rgba(80,60,10,.04)}
-.card h3{margin:0 0 10px;font-size:16px;letter-spacing:-.2px}
-.muted{color:var(--muted)}
-.small{font-size:13px}
-.row{display:flex;align-items:center;gap:8px}
-.btn{border:none;background:var(--accent);color:#fff;border-radius:14px;padding:14px 16px;font-weight:700;font-size:16px;width:100%}
-.btn:disabled{background:#CFC6AE}
-.btn.ghost{background:#fff;color:var(--accent);border:1px solid var(--line)}
-.btn.sm{width:auto;padding:8px 12px;font-size:14px;border-radius:10px}
-.btn.danger{background:#fff;color:var(--red);border:1px solid #F1C9C4}
-.pill{display:inline-block;border-radius:999px;padding:3px 9px;font-size:12px;font-weight:700}
-.p-new{background:var(--light);color:var(--accent)} .p-ok{background:var(--green-l);color:var(--green)}
-.p-no{background:var(--red-l);color:var(--red)} .p-cancel{background:var(--gray-l);color:var(--muted)}
-/* nav */
-nav{position:fixed;left:0;right:0;bottom:0;z-index:10;background:#fff;border-top:1px solid var(--line);padding-bottom:var(--safe)}
-nav .in{max-width:520px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr);height:var(--nav)}
-nav button{border:none;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;color:#A49C88;font-weight:600;position:relative}
-nav button .ic{font-size:22px;line-height:1;filter:grayscale(1);opacity:.65}
-nav button.on{color:var(--accent)} nav button.on .ic{filter:none;opacity:1}
-nav .dot{position:absolute;top:8px;left:calc(50% + 8px);min-width:17px;height:17px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;line-height:17px;padding:0 4px;display:none}
-/* login */
-.login{padding:calc(env(safe-area-inset-top,0px) + 70px) 26px 40px;max-width:420px;margin:0 auto}
-.login .brand{font-size:30px;font-weight:800;color:var(--accent);letter-spacing:-.5px}
-.login label{display:block;font-size:14px;color:var(--muted);margin:18px 0 6px}
-.login input{width:100%;border:1px solid var(--line);background:#fff;border-radius:14px;padding:15px 14px;outline:none}
-.login input:focus{border-color:var(--accent)}
-.pinbox{letter-spacing:12px;text-align:center;font-size:24px!important;font-weight:700}
-.namebox{text-align:center;font-size:22px!important;font-weight:700;letter-spacing:4px}
-.namebox::placeholder,.pinbox::placeholder{font-weight:400;letter-spacing:2px;color:#C9C1AC;font-size:18px}
-.err{color:var(--red);font-size:14px;min-height:20px;margin:10px 0}
-/* calendar */
-.calhd{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
-.calhd b{font-size:18px}
-.calhd button{border:1px solid var(--line);background:#fff;border-radius:10px;width:38px;height:34px;font-size:16px}
-.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
-.cal .w{text-align:center;font-size:12px;color:var(--muted);padding:4px 0}
-.cal .w.sun{color:var(--red)} .cal .w.sat{color:var(--blue)}
-.cal .d{min-height:54px;border-radius:12px;padding:5px 2px 4px;text-align:center;font-size:14px;border:1px solid transparent;background:none;display:flex;flex-direction:column;align-items:center;gap:2px}
-.cal .d.out{visibility:hidden}
-.cal .d.today{border-color:var(--accent)}
-.cal .d.cls{background:var(--light)}
-.cal .d.hol{background:var(--gray-l);color:#AAA49A}
-.cal .d.sel{outline:2px solid var(--accent);outline-offset:-2px}
-.pickcal .d:disabled{opacity:.45}
-.pickcal .d.cls{border-color:var(--head)}
-.pickcal .d.pickon{background:var(--accent);color:#fff}.pickcal .d.pickon .t{background:rgba(255,255,255,.25);color:#fff}
-.calhd button:disabled{opacity:.3}
-.cal .d .t{font-size:10px;font-weight:700;border-radius:6px;padding:1px 4px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
-.t-present{background:var(--green-l);color:var(--green)} .t-absent{background:var(--red-l);color:var(--red)}
-.t-mk{background:var(--blue-l);color:var(--blue)} .t-cls{color:var(--accent)} .t-hol{color:#9A9384}
-.legend{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;font-size:12px;color:var(--muted)}
-.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
-/* lists */
-.item{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line)}
-.item:first-child{border-top:none;padding-top:2px}
-.item .bd{flex:1;min-width:0}
-.item .tt{font-weight:700}
-.notice{background:var(--light);border-radius:14px;padding:12px 14px;margin-bottom:8px}
-.notice .tt{font-weight:700;margin-bottom:3px}
-.notice .bd{font-size:14px;line-height:1.6;white-space:pre-wrap;color:#5A5346}
-.big{font-size:22px;font-weight:800;letter-spacing:-.4px}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
-.stats div{background:var(--bg);border-radius:12px;padding:10px;text-align:center}
-.stats b{display:block;font-size:20px}
-.stats span{font-size:12px;color:var(--muted)}
-/* choosers */
-.chips{display:flex;flex-wrap:wrap;gap:8px}
-.chip{border:1px solid var(--line);background:#fff;border-radius:12px;padding:10px 13px;font-size:15px;font-weight:600}
-.chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
-.chip:disabled{opacity:.38}
-.dates{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;margin:0 -2px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
-.dates button{flex:0 0 64px;border:1px solid var(--line);background:#fff;border-radius:14px;padding:9px 0 8px;text-align:center;scroll-snap-align:start}
-.dates button .dw{font-size:12px;color:var(--muted)}
-.dates button .dn{font-size:19px;font-weight:800;margin:1px 0}
-.dates button .dm{font-size:11px;font-weight:700}
-.dates button.on{background:var(--accent);border-color:var(--accent);color:#fff}
-.dates button.on .dw,.dates button.on .dm{color:#fff}
-.dates button:disabled{opacity:.35}
-.ok{color:var(--green)} .no{color:var(--muted)}
-.step{font-size:13px;font-weight:800;color:var(--accent);margin:0 0 8px}
-.pick{border:1.5px solid var(--line);background:#fff;border-radius:14px;padding:12px 14px;text-align:left;width:100%;margin-bottom:8px;display:flex;align-items:center;gap:10px}
-.pick.on{border-color:var(--accent);background:var(--light)}
-.pick .r{width:20px;height:20px;border-radius:50%;border:2px solid #CFC6AE;flex:0 0 20px}
-.pick.on .r{border:6px solid var(--accent)}
-textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;min-height:80px;resize:vertical;outline:none}
-.sheet-bg{position:fixed;inset:0;background:rgba(40,30,10,.35);z-index:20;display:flex;align-items:flex-end;justify-content:center}
-.sheet{background:#fff;border-radius:22px 22px 0 0;width:100%;max-width:520px;padding:18px 18px calc(18px + var(--safe));max-height:85vh;overflow:auto;animation:up .2s ease}
-@keyframes up{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
-.toast{position:fixed;left:50%;bottom:calc(var(--nav) + var(--safe) + 16px);transform:translateX(-50%);background:#2B2620;color:#fff;padding:11px 16px;border-radius:12px;font-size:14px;z-index:30;max-width:88vw;text-align:center;opacity:0;transition:opacity .2s;pointer-events:none}
-.toast.show{opacity:1}
-.empty{text-align:center;color:var(--muted);padding:18px 0;font-size:14px;line-height:1.7}
-.sumbox{background:var(--light);border-radius:14px;padding:12px 14px;line-height:1.75;font-size:15px}
+html,body{margin:0;background:#F6F3EA;color:var(--text);font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif}
+button{font-family:inherit}
 .hidden{display:none!important}
-.holban{background:linear-gradient(135deg,#FFE9D6,#FFD3B0);border:1px solid #F6BE93;border-radius:18px;padding:10px 14px;margin-bottom:14px;color:#6A3510}
-.holban .hb{display:flex;gap:12px;align-items:center;padding:6px 0}
-.holban .hb+.hb{border-top:1px dashed rgba(160,80,20,.25)}
-.holban .dd{flex:0 0 auto;background:#E2702F;color:#fff;font-weight:800;border-radius:10px;padding:6px 9px;font-size:14px;min-width:54px;text-align:center}
-.linkbtn{display:block;margin-top:6px;border:none;background:none;padding:0;color:var(--accent);font-weight:700;font-size:13px;text-decoration:underline}
-details.rule{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;font-size:14px;line-height:1.65}
-details.rule summary{font-weight:700;cursor:pointer}
-details.rule p{margin:6px 0;color:#4A4438}
-details.rule .rh{font-weight:700;margin-top:10px;color:var(--accent)}
-.rtable{width:100%;border-collapse:collapse;font-size:13px;margin:6px 0}
-.rtable th,.rtable td{border:1px solid var(--line);padding:6px;text-align:center}
-.rtable th{background:var(--light)}
-/* 🏆 경시대회 */
-.award{position:relative;overflow:hidden;border-radius:22px;padding:22px 18px 18px;margin-bottom:14px;color:#3a2a00;text-align:center;box-shadow:0 8px 24px rgba(160,120,0,.18)}
-.award .lbl{font-size:13px;font-weight:700;opacity:.8;letter-spacing:.3px}
-.award .medal{font-size:64px;line-height:1;margin:10px 0 4px;filter:drop-shadow(0 4px 6px rgba(0,0,0,.15));animation:pop .9s cubic-bezier(.2,1.6,.4,1) both}
-.award .big{font-size:34px;font-weight:900;letter-spacing:-1px;margin:2px 0}
-.award .cn{font-size:15px;font-weight:700;margin-top:2px}
-.award .sub{font-size:13px;opacity:.75;margin-top:4px}
-.award .msg{margin-top:12px;font-size:14px;font-weight:600;background:rgba(255,255,255,.55);border-radius:12px;padding:9px 10px;line-height:1.55}
-.award.a-대상{background:linear-gradient(135deg,#FFE27A,#FFB8D2 35%,#B9D9FF 70%,#FFE27A);background-size:300% 300%;animation:shine 6s ease infinite}
-.award.a-금상{background:linear-gradient(135deg,#FFF1B8,#FFD54F 45%,#F6B93B)}
-.award.a-은상{background:linear-gradient(135deg,#F7F8FA,#D9DEE6 50%,#B8C0CC);color:#2E3440}
-.award.a-동상{background:linear-gradient(135deg,#FBE3CC,#E7A877 50%,#C98450);color:#3D2210}
-.award.a-장려{background:linear-gradient(135deg,#E3F0FF,#A9CCFF 60%,#86B4F5);color:#14336B}
-.award.a-참가,.award.a-none{background:linear-gradient(135deg,#FFF9E8,#FBEFC8);box-shadow:none;border:1px solid var(--line)}
-.award .cf{position:absolute;top:-12px;width:8px;height:14px;border-radius:2px;opacity:.85;animation:fall linear infinite}
-.award .others{margin-top:10px;font-size:13px;text-align:left;background:rgba(255,255,255,.45);border-radius:12px;padding:8px 12px;line-height:1.8}
-@keyframes pop{0%{transform:scale(.2) rotate(-20deg);opacity:0}100%{transform:none;opacity:1}}
-@keyframes shine{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
-@keyframes fall{0%{transform:translateY(0) rotate(0)}100%{transform:translateY(340px) rotate(540deg)}}
-@media (prefers-reduced-motion:reduce){.award .medal,.award.a-대상,.award .cf{animation:none}.award .cf{display:none}}
+
+/* ===================== 작성 화면 (아이패드) ===================== */
+#app{max-width:900px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column;background:#fff;box-shadow:0 0 30px rgba(0,0,0,.05)}
+header.top{display:flex;align-items:center;gap:16px;padding:22px 32px 14px;border-bottom:1px solid #eee}
+.mark{width:58px;height:58px;border-radius:50%;background:var(--head);display:flex;align-items:center;justify-content:center;flex:none}
+.mark div{width:46px;height:46px;border-radius:50%;background:var(--logoIn);color:var(--logoText);font-weight:800;font-size:13px;line-height:1.1;text-align:center;display:flex;align-items:center;justify-content:center}
+header.top h1{margin:0;font-size:26px;color:var(--accent);font-weight:600}
+header.top small{display:block;font-size:13px;color:#888;font-weight:400;margin-top:2px}
+.steps{display:flex;gap:6px;padding:14px 32px;border-bottom:1px solid #f0f0f0;overflow-x:auto}
+.steps span{flex:1;min-width:92px;text-align:center;font-size:13px;padding:8px 4px;border-radius:20px;background:#f3f3f3;color:#999;white-space:nowrap}
+.steps span.on{background:var(--head);color:var(--headText);font-weight:700}
+.steps span.done{background:var(--light);color:var(--accent)}
+main{flex:1;padding:24px 32px 40px}
+.step h2{font-size:21px;color:var(--accent);margin:0 0 18px}
+.step h3{font-size:17px;color:var(--headText);margin:26px 0 10px;padding-left:10px;border-left:4px solid var(--head)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px 18px}
+.grid .full{grid-column:1/-1}
+label.f{display:block;font-size:14px;color:#666;margin-bottom:6px}
+label.f b{color:var(--err);font-weight:400}
+input[type=text],input[type=tel],input[type=date],input[type=email],input[type=password],textarea,select{width:100%;font-size:18px;padding:12px 14px;border:1.5px solid #ddd;border-radius:10px;background:#fff;color:#222;font-family:inherit;-webkit-appearance:none;appearance:none}
+input:focus,textarea:focus,select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(239,218,154,.5)}
+textarea{min-height:120px;resize:vertical}
+.invalid{border-color:var(--err)!important;background:#FFF6F5!important}
+.chips{display:flex;flex-wrap:wrap;gap:10px}
+.chip{border:1.5px solid #ddd;background:#fff;border-radius:24px;padding:11px 18px;font-size:16px;color:#555;cursor:pointer}
+.chip.on{background:var(--head);border-color:#D9BF6A;color:var(--headText);font-weight:700}
+.read{background:var(--light);border-radius:12px;padding:18px 20px;font-size:15.5px;line-height:1.75}
+.read p{margin:0 0 8px}
+.read ul{margin:4px 0 8px;padding-left:20px}
+.read .k{color:var(--accent);font-weight:700}
+.read h4{margin:14px 0 4px;color:var(--headText);font-size:15.5px}
+.read h4:first-child{margin-top:0}
+.consent{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 0;border-bottom:1px solid #eee}
+.consent .q{font-size:15.5px;line-height:1.6;flex:1}
+.consent .q em{font-style:normal;color:var(--err);font-size:13px;margin-left:4px}
+.yn{display:flex;gap:8px;flex:none}
+.yn button{font-size:15px;padding:10px 14px;border-radius:10px;border:1.5px solid #ddd;background:#fff;color:#666;cursor:pointer}
+.yn button.on-y{background:var(--head);border-color:#D9BF6A;color:var(--headText);font-weight:700}
+.yn button.on-n{background:#eee;border-color:#bbb;color:#333;font-weight:700}
+.yn.invalid{border-radius:12px;outline:2px solid var(--err);outline-offset:3px;background:transparent!important}
+table.refund{width:100%;border-collapse:collapse;margin:8px 0 14px;font-size:15px;background:#fff}
+table.refund th,table.refund td{border:1px solid #ddd;padding:10px;text-align:center}
+table.refund th{background:var(--head);color:var(--headText);font-weight:600}
+.agreebox{display:flex;gap:14px;align-items:center;margin-top:16px;padding:16px 18px;border:2px solid #ddd;border-radius:12px;cursor:pointer;font-size:16.5px;line-height:1.5;background:#fff}
+.agreebox .box{width:30px;height:30px;border-radius:8px;border:2px solid #ccc;flex:none;display:flex;align-items:center;justify-content:center;font-size:20px;color:#fff}
+.agreebox.on{border-color:#D9BF6A;background:#FFFCF2}
+.agreebox.on .box{background:var(--accent);border-color:var(--accent)}
+.agreebox.invalid{border-color:var(--err)}
+.rule h4{margin:16px 0 4px}
+.rule p{padding-left:1.3em;text-indent:-1.3em;margin:3px 0}
+.sigwrap{margin-top:8px}
+.sigpad{position:relative;border:2px dashed #ccc;border-radius:12px;background:#FFFEFA;height:200px}
+.sigpad canvas{width:100%;height:100%;display:block;touch-action:none;border-radius:12px}
+.sigpad .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#ccc;font-size:20px;pointer-events:none}
+.sigpad.invalid{border-color:var(--err)}
+.sigtools{display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:14px;color:#888}
+.sigtools button{border:none;background:none;color:var(--accent);font-size:15px;padding:6px 4px;cursor:pointer}
+.msg{display:none;margin-top:18px;padding:12px 16px;border-radius:10px;background:#FFF1EF;color:var(--err);font-size:15px}
+.msg.show{display:block}
+footer.nav{position:sticky;bottom:0;display:flex;gap:12px;padding:16px 32px calc(16px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #eee}
+footer.nav button{flex:1;font-size:19px;padding:16px;border-radius:12px;border:none;cursor:pointer;font-weight:600}
+#btnPrev{background:#f0f0f0;color:#666;flex:0 0 30%}
+#btnNext{background:var(--accent);color:#fff}
+#btnNext.submit{background:#6E5A2C}
+#btnNext:disabled{opacity:.6}
+.summary{font-size:15px;line-height:1.8;background:#fafafa;border-radius:12px;padding:14px 18px}
+.summary b{display:inline-block;min-width:110px;color:#888;font-weight:400}
+
+#done{position:fixed;inset:0;background:#fff;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px}
+#done .big{width:96px;height:96px;border-radius:50%;background:var(--head);color:var(--headText);font-size:52px;display:flex;align-items:center;justify-content:center;margin-bottom:24px}
+#done h2{font-size:28px;color:var(--accent);margin:0 0 10px}
+#done p{font-size:18px;color:#666;line-height:1.7;margin:0}
+#done button{margin-top:34px;font-size:18px;padding:14px 40px;border-radius:12px;border:none;background:var(--accent);color:#fff}
+#cornerAdmin{position:fixed;right:0;top:0;width:44px;height:44px;opacity:0}
+
+/* ===================== 관리자 화면 ===================== */
+#admin{max-width:1200px;margin:0 auto;padding:24px}
+#admin .bar{display:flex;align-items:center;gap:14px;margin-bottom:18px}
+#admin .bar h1{font-size:22px;margin:0;color:var(--accent);flex:1}
+.btn{font-size:15px;padding:10px 16px;border-radius:9px;border:1.5px solid #D9BF6A;background:var(--head);color:var(--headText);cursor:pointer;font-weight:600}
+.btn.ghost{background:#fff;border-color:#ddd;color:#555;font-weight:400}
+.btn.danger{background:#fff;border-color:#e3b3ad;color:var(--err);font-weight:400}
+.card{background:#fff;border-radius:14px;padding:22px;box-shadow:0 1px 6px rgba(0,0,0,.05)}
+#login{max-width:420px;margin:80px auto}
+#login h2{margin:0 0 18px;color:var(--accent)}
+#login .grid{grid-template-columns:1fr}
+#list table{width:100%;border-collapse:collapse;font-size:15px}
+#list th{background:var(--light);color:var(--headText);text-align:left;padding:10px;font-weight:600}
+#list td{padding:12px 10px;border-bottom:1px solid #eee;cursor:pointer}
+#list tr:hover td{background:#FFFCF2}
+.tag{font-size:12px;padding:3px 8px;border-radius:10px;background:#eee;color:#777}
+.tag.new{background:var(--head);color:var(--headText)}
+#detail .layout{display:grid;grid-template-columns:300px 1fr;gap:20px;align-items:start}
+#detail .side .grid{grid-template-columns:1fr;gap:10px}
+#detail .side .grid>div{min-width:0}#detail .side input,#detail .side textarea{width:100%;max-width:100%;box-sizing:border-box;min-width:0}
+#detail .side input{font-size:15px;padding:9px 11px}
+#detail .side .btn{width:100%;margin-top:8px}
+.preview{background:#e9e6dc;border-radius:14px;padding:16px;overflow:auto;max-height:calc(100vh - 120px)}
+.preview .doc{transform-origin:top left}
+/* 손글씨 상담 메모 */
+.lvchips{display:flex;gap:6px;flex-wrap:wrap}.lvchips button{border:1px solid #E5DCC0;background:#fff;border-radius:999px;padding:7px 13px;font-size:14px;cursor:pointer}
+.lvchips button.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.ink{background:#fff;border:1px solid #E8DFC4;border-radius:14px;padding:12px 14px 14px;margin-bottom:16px}
+.ink .hd{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.ink .hd b{color:var(--accent);font-size:15px;margin-right:auto}
+.ink .tb{border:1px solid #ddd;background:#fff;border-radius:9px;padding:7px 11px;font-size:14px;cursor:pointer;line-height:1}
+.ink .tb.on{border-color:var(--accent);background:#FAF3DC;font-weight:700}
+.ink .dot{width:16px;height:16px;border-radius:50%;display:inline-block;vertical-align:middle}
+.ink .st{font-size:12px;color:#999;min-width:90px;text-align:right}
+.inkpad{position:relative;border-radius:10px;overflow:hidden;border:1px solid #EFE6CC;
+  background:#FFFEF8 repeating-linear-gradient(#FFFEF8 0, #FFFEF8 39px, #EFE7CF 39px, #EFE7CF 40px)}
+.inkpad,.inkpad canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.inkpad canvas{display:block;width:100%;touch-action:pan-y;cursor:crosshair}
+.ink .ft{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:12px;color:#999}
+.empty{text-align:center;color:#999;padding:40px}
+.toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:#333;color:#fff;padding:12px 22px;border-radius:24px;font-size:15px;z-index:99;opacity:0;transition:opacity .25s;pointer-events:none}
+.toast.show{opacity:.92}
+.demo{background:#FFF1EF;color:var(--err);font-size:13px;padding:8px 14px;text-align:center}
+
+/* ===================== A4 원서 문서 (관리자 미리보기·인쇄) ===================== */
+.doc{color:#4C4D4F;font-family:"Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif;font-size:9pt}
+.doc .page{width:210mm;height:297mm;position:relative;padding:14mm 14mm 12mm 22mm;background:#fff;overflow:hidden;margin:0 auto 12px;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.doc .barl{position:absolute;left:0;top:0;width:8mm;height:100%;background:linear-gradient(var(--light) 0 68%,var(--side) 68% 100%)}
+.doc .logo{position:absolute;right:14mm;top:0;width:30mm;height:30mm;background:var(--head);border-radius:0 0 15mm 15mm;display:flex;align-items:flex-end;justify-content:center;padding-bottom:5mm}
+.doc .logo div{width:21mm;height:21mm;border-radius:50%;background:var(--logoIn);color:var(--logoText);display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:700;font-size:10.5pt;line-height:1.15}
+.doc .logo small{font-size:6pt;font-weight:500}
+.doc .slogan{margin-top:8mm;font-size:9.5pt;font-weight:500}
+.doc h1{margin:1mm 0 6mm;font-weight:400;color:var(--accent);font-size:26pt}
+.doc h1 span{font-size:15pt;margin-left:3mm}
+.doc h2{color:var(--accent);font-size:10.5pt;font-weight:500;margin:5mm 0 2mm}
+.doc table{width:100%;border-collapse:collapse;table-layout:fixed}
+.doc td,.doc th{border:.6pt solid #A7A9AC;height:8.5mm;padding:1mm 2mm;vertical-align:middle;font-size:8.5pt}
+.doc th{background:var(--head);color:var(--headText);font-weight:500;text-align:center}
+.doc th.sub{background:var(--light);color:var(--accent)}
+.doc td.c{text-align:center}
+.doc td.nw{white-space:nowrap;font-size:8pt;padding:1mm 1mm}
+.doc .v{color:#1d1d1f}
+.doc .note{font-size:7.5pt;color:var(--note);margin:1.5mm 0 0;line-height:1.5}
+.doc .box{border:.8pt solid #A7A9AC;border-radius:3mm;padding:2.6mm 4mm;position:relative;margin-top:5.5mm}
+.doc .box>.tt{position:absolute;top:-3.2mm;left:4mm;background:#fff;padding:0 2mm;color:var(--accent);font-weight:500;font-size:10pt}
+.doc .box p,.doc li{line-height:1.42;margin:.8mm 0;font-size:7.9pt}
+.doc .box td,.doc .box th{height:6.2mm}
+.doc .row{display:flex;justify-content:space-between;align-items:flex-start;gap:4mm}
+.doc .row>:first-child{flex:1}
+.doc .chk{white-space:nowrap;font-size:8pt;color:var(--accent)}
+.doc b.k{color:var(--accent)}
+.doc ul{margin:1mm 0;padding-left:5mm}
+.doc .sign{text-align:right;margin-top:2mm;font-size:8.5pt}
+.doc .sl{display:inline-block;min-width:32mm;border-bottom:.6pt solid #4C4D4F;text-align:center;position:relative;color:#1d1d1f;height:5mm;vertical-align:bottom}
+.doc .sl img{position:absolute;left:50%;bottom:-1.5mm;transform:translateX(-50%);height:9mm;max-width:40mm}
+.doc .seal{position:relative;display:inline-block}
+.doc .p2{padding-top:10mm}
+.doc .foot{text-align:center;margin-top:5mm}
+.doc .foot .date{font-size:10pt;margin-bottom:1.5mm}
+.doc .foot .name{font-size:16pt;color:var(--accent);font-weight:500}
+.doc .rules{padding-top:11mm}
+.doc .rules h3{font-size:9.5pt;color:var(--accent);margin:2.4mm 0 .6mm}
+.doc .rules p{margin:.4mm 0 .4mm 4mm;text-indent:-4mm;font-size:8.4pt;line-height:1.45}
+.doc .agree{margin-top:4mm;border:1pt solid var(--accent);border-radius:3mm;padding:3mm 6mm}
+.doc .agree .t{text-align:center;font-weight:700;color:var(--accent);font-size:10.5pt;margin-bottom:2mm}
+.doc .agree p{text-indent:0;margin:0 0 3mm!important;font-size:8.8pt;line-height:1.6}
+.doc .agree td{border:none;height:8mm;font-size:9pt;padding:0 1mm}
+.doc .agree td.line{border-bottom:.6pt solid #4C4D4F;position:relative;color:#1d1d1f}
+.doc .agree td.line img{position:absolute;right:10mm;bottom:-1mm;height:10mm}
+.doc .stamp{font-size:6.5pt;color:#999;position:absolute;bottom:5mm;left:22mm;right:14mm;text-align:right}
+
+#printArea{display:none}
+html.embed body{background:#fff}
+html.embed #admin{padding:12px 4px}
+html.embed.deep #btnBack{display:none}
+/* 원서 내용 수정 창 */
+.edov{position:fixed;inset:0;background:rgba(40,35,20,.45);z-index:50;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:30px 14px}
+.edbox{background:#fff;border-radius:16px;max-width:760px;width:100%;padding:20px 22px 18px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.edbox h2{margin:0 0 4px;font-size:20px;color:var(--accent)}
+.edbox h3{margin:18px 0 8px;font-size:15px;color:#555;border-bottom:1px solid #EFE6CC;padding-bottom:5px}
+.edbox .g{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.edbox .g .full{grid-column:1/-1}
+.edbox input,.edbox textarea{font-size:15px;padding:9px 11px}
+.edbox .ch{display:flex;flex-wrap:wrap;gap:6px}
+.edbox .ch button{border:1px solid #ddd;background:#fff;border-radius:999px;padding:6px 12px;font-size:14px;cursor:pointer}
+.edbox .ch button.on{background:#FAF3DC;border-color:var(--accent);color:var(--accent);font-weight:700}
+.edbox .ft{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;position:sticky;bottom:-18px;background:#fff;padding:10px 0 4px}
+html.embed .preview{max-height:none}
+@page{size:A4;margin:0}
+@media print{
+  body{background:#fff}
+  body>*:not(#printArea){display:none!important}
+  #printArea{display:block!important}
+  #printArea .page{margin:0;box-shadow:none;page-break-after:always}
+  #printArea .page:last-child{page-break-after:auto}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
 </style>
 </head>
 <body>
-<div class="app" id="app"></div>
+
+<!-- =============================== 작성 화면 =============================== -->
+<div id="app">
+  <div id="demoBanner" class="demo hidden">⚠ 테스트 모드: Firebase 설정이 비어 있어 이 기기에만 저장됩니다.</div>
+  <header class="top">
+    <div class="mark"><div>루체<br>수학</div></div>
+    <h1>루체수학 입학원서<small>학교별 내신 대비 · 소수정예 맞춤 코칭</small></h1>
+  </header>
+  <div class="steps" id="steps"></div>
+  <main id="main">
+
+    <!-- STEP 1 -->
+    <section class="step" data-title="학생·보호자">
+      <h2>1. 기본 인적사항</h2>
+      <h3>학생</h3>
+      <div class="grid">
+        <div><label class="f">학생 성명 <b>*</b></label><input type="text" data-k="s.name" required autocomplete="off"></div>
+        <div><label class="f">생년월일 <b>*</b></label><input type="date" data-k="s.birth" required></div>
+        <div><label class="f">학교 <b>*</b></label><input type="text" data-k="s.school" required placeholder="예: 성신초등학교"></div>
+        <div><label class="f">학년 <b>*</b></label>
+          <select data-k="s.grade" required><option value="">선택</option>
+            <option>초1</option><option>초2</option><option>초3</option><option>초4</option><option>초5</option><option>초6</option>
+            <option>중1</option><option>중2</option><option>중3</option><option>고1</option><option>고2</option><option>고3</option></select></div>
+        <div><label class="f">학생 휴대폰</label><input type="tel" data-k="s.phone" inputmode="numeric" placeholder="010-0000-0000"></div>
+        <div><label class="f">비상연락처</label><input type="tel" data-k="s.emergency" inputmode="numeric"></div>
+        <div class="full"><label class="f">주소</label><input type="text" data-k="s.address"></div>
+      </div>
+      <h3>보호자 <span style="font-size:13px;color:#999;font-weight:400">(부·모 중 한 분만 입력해도 됩니다)</span></h3>
+      <div class="grid">
+        <div><label class="f">부 성명</label><input type="text" data-k="f.name"></div>
+        <div><label class="f">부 휴대폰</label><input type="tel" data-k="f.phone" inputmode="numeric"></div>
+        <div><label class="f">모 성명</label><input type="text" data-k="m.name"></div>
+        <div><label class="f">모 휴대폰</label><input type="tel" data-k="m.phone" inputmode="numeric"></div>
+      </div>
+      <h3>비고 <span style="font-size:13px;color:#999;font-weight:400">(할머니·할아버지 등 다른 분이 보호자인 경우)</span></h3>
+      <div class="chips" data-multi="orel" data-opts="할머니|할아버지|기타 보호자"></div>
+      <div class="grid" style="margin-top:12px">
+        <div><label class="f">보호자 성명</label><input type="text" data-k="o.name"></div>
+        <div><label class="f">보호자 휴대폰</label><input type="tel" data-k="o.phone" inputmode="numeric"></div>
+        <div class="full"><label class="f">비고 내용</label><input type="text" data-k="o.note" placeholder="예: 평일 등·하원은 할머니께서 함께하십니다"></div>
+      </div>
+      <div class="read" style="margin-top:18px;font-size:14px">☞ 미성년자와의 계약은 보호자의 동의가 필요하며, 본원은 보호자로부터 학생 보호 권한을 위임받아 학생을 보호할 의무가 있으므로 보호자의 인적사항을 반드시 기재해 주시기 바랍니다.</div>
+    </section>
+
+    <!-- STEP 2 -->
+    <section class="step hidden" data-title="학습 현황">
+      <h2>2. 참고사항 · 3. 학습 현황</h2>
+      <h3>학원 등록 동기 <span style="font-size:13px;color:#999;font-weight:400">(여러 개 선택 가능)</span></h3>
+      <div class="chips" data-multi="motive" data-opts="맘카페|블로그·검색|학생 소개|학부모 소개|기타"></div>
+      <div class="grid" style="margin-top:12px"><div class="full"><label class="f">소개해 주신 분</label><input type="text" data-k="referrer"></div></div>
+      <h3>수학 성적 및 학습 이력</h3>
+      <div class="grid">
+        <div><label class="f">최근 학교 수학 점수</label><input type="text" data-k="score" placeholder="예: 2학년 1학기 기말 85점"></div>
+        <div><label class="f">모의고사 수학 (고등)</label><input type="text" data-k="mock" placeholder="예: 3등급"></div>
+        <div class="full"><label class="f">이전 수학 학습 (학원·과외·자기주도 등)</label><input type="text" data-k="prev"></div>
+      </div>
+      <h3>현재 학습 진도</h3>
+      <div class="grid">
+        <div><label class="f">현행</label><input type="text" data-k="cur" placeholder="예: 중2-1 일차함수"></div>
+        <div><label class="f">선행</label><input type="text" data-k="adv"></div>
+        <div class="full"><label class="f">사용 교재</label><input type="text" data-k="book"></div>
+      </div>
+      <h3>수학 학습 고민 <span style="font-size:13px;color:#999;font-weight:400">(여러 개 선택 가능)</span></h3>
+      <div class="chips" data-multi="worries" data-opts="개념 이해|계산 실수|서술형 풀이|응용·심화 문제|학습 습관·숙제|시험 불안|수학에 대한 흥미"></div>
+      <div class="grid" style="margin-top:12px">
+        <div class="full"><label class="f">기타 고민</label><input type="text" data-k="worryEtc"></div>
+        <div class="full"><label class="f">희망 진로·진학</label><input type="text" data-k="career"></div>
+        <div class="full"><label class="f">학부모 요청사항</label><textarea data-k="request"></textarea></div>
+      </div>
+    </section>
+
+    <!-- STEP 3 -->
+    <section class="step hidden" data-title="개인정보 동의">
+      <h2>4. 개인정보 수집 및 이용 동의</h2>
+      <div class="read" id="privacyText"></div>
+      <h3>필수동의</h3>
+      <div id="reqConsents"></div>
+      <h3>선택동의</h3>
+      <div class="read" style="font-size:14px;margin-bottom:4px">아래 항목은 동의하지 않으셔도 수강 신청에 제한이 없으며, 동의 후에도 언제든지 철회할 수 있습니다.</div>
+      <div id="optConsents"></div>
+      <div class="read" style="margin-top:16px;font-size:14px" id="privacyNotice"></div>
+    </section>
+
+    <!-- STEP 4 -->
+    <section class="step hidden" data-title="반환기준·서약">
+      <h2>5. 교습비 반환기준</h2>
+      <div class="read">
+        <p style="font-size:13.5px;color:#888">「학원의 설립·운영 및 과외교습에 관한 법률 시행령」 제18조 제3항 관련</p>
+        <table class="refund">
+          <tr><th>수업 시작 전</th><td colspan="2">이미 납부한 교습비 전액 반환</td></tr>
+          <tr><th rowspan="3">수업 시작 후</th><td>총 교습시간의 1/3 경과 전</td><td>교습비의 2/3 반환</td></tr>
+          <tr><td>총 교습시간의 1/2 경과 전</td><td>교습비의 1/2 반환</td></tr>
+          <tr><td>총 교습시간의 1/2 경과 후</td><td>반환하지 않음</td></tr>
+        </table>
+        <div id="refundText"></div>
+      </div>
+      <div class="agreebox" data-agree="refund"><div class="box">✓</div><div>위 교습비 반환기준에 대하여 확인하였습니다. <b style="color:var(--err);font-weight:400">*</b></div></div>
+
+      <h2 style="margin-top:36px">6. 학원 내 폭력 및 수업 방해 금지 서약</h2>
+      <div class="read" id="pledgeText"></div>
+      <div class="agreebox" data-agree="pledge"><div class="box">✓</div><div>학생과 보호자는 위 내용을 확인하고 서약합니다. <b style="color:var(--err);font-weight:400">*</b></div></div>
+    </section>
+
+    <!-- STEP 5 -->
+    <section class="step hidden" data-title="보강 규정">
+      <h2>7. 루체수학 결석 및 보강수업 운영 규정</h2>
+      <div class="read rule" id="rulesText"></div>
+      <div class="agreebox" data-agree="makeup"><div class="box">✓</div><div>본인은 루체수학의 결석 및 보강수업 운영 규정을 충분히 확인하고 이해하였으며, 원활한 수업 운영을 위하여 상기 규정을 준수할 것에 동의합니다. <b style="color:var(--err);font-weight:400">*</b></div></div>
+    </section>
+
+    <!-- STEP 6 -->
+    <section class="step hidden" data-title="확인·서명">
+      <h2>확인 및 서명</h2>
+      <div class="summary" id="summary"></div>
+      <div class="grid" style="margin-top:20px">
+        <div><label class="f">서명하는 보호자 성명 <b>*</b></label><input type="text" data-k="g.name" required></div>
+        <div><label class="f">학생과의 관계</label>
+          <select data-k="g.rel"><option value="">선택</option><option>부</option><option>모</option><option>할머니</option><option>할아버지</option><option>기타 보호자</option></select></div>
+      </div>
+      <h3>보호자 서명 <b style="color:var(--err);font-weight:400">*</b></h3>
+      <div class="sigwrap"><div class="sigpad" id="padG"><canvas></canvas><div class="ph">이곳에 서명해 주세요</div></div>
+        <div class="sigtools"><span>교습비 반환기준·서약·보강 규정·입학 신청서에 같은 서명이 들어갑니다.</span><button type="button" data-clear="padG">다시 쓰기</button></div></div>
+      <h3>학생 서명 <span style="font-size:13px;color:#999;font-weight:400">(폭력 및 수업 방해 금지 서약)</span> <b style="color:var(--err);font-weight:400">*</b></h3>
+      <div class="sigwrap"><div class="sigpad" id="padS" style="height:160px"><canvas></canvas><div class="ph">학생이 직접 서명해 주세요</div></div>
+        <div class="sigtools"><span></span><button type="button" data-clear="padS">다시 쓰기</button></div></div>
+      <p style="font-size:15px;color:#666;margin-top:18px">위와 같이 루체수학 입학을 신청합니다. 작성일: <b id="today"></b></p>
+    </section>
+
+    <div class="msg" id="msg"></div>
+  </main>
+  <footer class="nav">
+    <button id="btnPrev" type="button">이전</button>
+    <button id="btnNext" type="button">다음</button>
+  </footer>
+</div>
+
+<div id="done" class="hidden">
+  <div class="big">✓</div>
+  <h2>입학원서 제출이 완료되었습니다</h2>
+  <p id="doneText">작성해 주셔서 감사합니다.<br>아이패드를 선생님께 전달해 주세요.</p>
+  <button type="button" id="btnNew">처음 화면으로</button>
+</div>
+<div id="cornerAdmin" title=""></div>
+
+<!-- =============================== 관리자 화면 =============================== -->
+<div id="admin" class="hidden">
+  <div id="login" class="card hidden">
+    <h2>원장 로그인</h2>
+    <div class="grid">
+      <div><label class="f">이메일</label><input type="email" id="lgEmail" autocomplete="username"></div>
+      <div><label class="f">비밀번호</label><input type="password" id="lgPw" autocomplete="current-password"></div>
+    </div>
+    <button class="btn" style="width:100%;margin-top:16px;padding:14px" id="btnLogin">로그인</button>
+    <div class="msg" id="lgMsg"></div>
+  </div>
+
+  <div id="list" class="hidden">
+    <div class="bar"><h1>입학원서 보관함 <span style="font-size:13px;color:#999;font-weight:400">· 학생 등록은 학생 현황 프로그램의 ‘입학원서’ 탭에서</span></h1>
+      <input type="text" id="search" placeholder="학생·보호자 이름 검색" style="max-width:260px;font-size:15px;padding:9px 12px">
+      <button class="btn ghost" id="btnReload">새로고침</button>
+      <button class="btn ghost" id="btnLogout">로그아웃</button></div>
+    <div class="card" style="padding:0;overflow:hidden"><table><thead><tr><th>제출일</th><th>학생</th><th>학교·학년</th><th>보호자</th><th>연락처</th><th>반</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+      <div class="empty hidden" id="emptyList">아직 제출된 입학원서가 없습니다.</div></div>
+  </div>
+
+  <div id="detail" class="hidden">
+    <div class="bar"><button class="btn ghost" id="btnBack">← 목록</button><h1 id="dTitle"></h1>
+      <button class="btn ghost" id="btnAI">🤖 상담 가이드</button>
+      <button class="btn ghost" id="btnEdit">✏️ 내용 수정</button>
+      <button class="btn" id="btnPrint">인쇄 / PDF 저장</button></div>
+    <div class="layout">
+      <div class="side card">
+        <div style="font-weight:700;color:var(--accent);margin-bottom:10px">📝 레벨테스트</div>
+        <div class="grid" style="margin-bottom:18px">
+          <div><label class="f">테스트 날짜</label><input type="date" id="lvDate"></div>
+          <div><label class="f">시험 범위·시험지</label><input type="text" id="lvScope" placeholder="예: 중1-1 정수와 유리수 ~ 일차방정식"></div>
+          <div style="display:flex;gap:8px;align-items:flex-end"><div style="flex:1"><label class="f">점수</label><input type="number" id="lvScore" inputmode="decimal" placeholder="예: 72"></div>
+            <div style="padding-bottom:12px;color:#999">/</div><div style="flex:1"><label class="f">만점</label><input type="number" id="lvTotal" inputmode="decimal" value="100"></div></div>
+          <div><label class="f">수준 판정</label><div class="lvchips" id="lvGrade"><button type="button" data-g="상">상</button><button type="button" data-g="중상">중상</button><button type="button" data-g="중">중</button><button type="button" data-g="중하">중하</button><button type="button" data-g="하">하</button></div></div>
+          <div><label class="f">추천 반·시작 진도</label><input type="text" id="lvRec" placeholder="예: 중등 3회 · 중1-1 개념부터"></div>
+          <div><label class="f">테스트 코멘트</label><textarea id="lvNote" style="min-height:70px;font-size:14px;line-height:1.6" placeholder="강점, 약점 단원, 풀이 습관 등"></textarea></div>
+        </div>
+        <div style="font-weight:700;color:var(--accent);margin-bottom:10px">학원 기재란</div>
+        <div class="grid">
+          <div><label class="f">수업 시작일</label><input type="date" id="aStart"></div>
+          <div><label class="f">반명</label><input type="text" id="aClass"></div>
+          <div><label class="f">수업 요일·시간</label><input type="text" id="aTime" placeholder="예: 월수금 17:00"></div>
+          <div><label class="f">수강료</label><input type="text" id="aFee" placeholder="예: 280,000원"></div>
+          <div><label class="f">📝 상담 메모 (원서에 인쇄되지 않음)</label><textarea id="aMemo" style="min-height:140px;font-size:14px;line-height:1.6" placeholder="상담 내용, 희망 요일·시간, 다음 연락일 등"></textarea></div>
+        </div>
+        <button class="btn" id="btnSaveAdmin">저장</button>
+        <button class="btn danger" id="btnDelete" style="margin-top:22px">이 원서 삭제</button>
+        <div style="font-size:12px;color:#999;margin-top:14px;line-height:1.6" id="dMeta"></div>
+      </div>
+      <div>
+        <div class="ink" id="ink">
+          <div class="hd"><b>✍️ 손글씨 상담 메모</b>
+            <button class="tb on" data-tool="pen">✏️ 펜</button>
+            <button class="tb" data-tool="eraser">🧽 지우개</button>
+            <button class="tb on" data-color="#1d1d1f"><span class="dot" style="background:#1d1d1f"></span></button>
+            <button class="tb" data-color="#D23B3B"><span class="dot" style="background:#D23B3B"></span></button>
+            <button class="tb" data-color="#2F5FD0"><span class="dot" style="background:#2F5FD0"></span></button>
+            <button class="tb" id="inkUndo">↩︎ 되돌리기</button>
+            <button class="tb" id="inkClear">전체 지우기</button>
+            <span class="st" id="inkSt"></span></div>
+          <div class="inkpad"><canvas id="inkCv"></canvas></div>
+          <div class="ft"><span id="inkHint">애플펜슬로 쓰는 동안 손바닥은 무시돼요 · 손가락으로 쓸면 화면이 스크롤돼요 · 원서에 인쇄되지 않아요</span>
+            <button class="tb" id="inkMore">⬇︎ 종이 늘리기</button></div>
+        </div>
+        <div class="preview" id="preview"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="printArea"></div>
 <div class="toast" id="toast"></div>
-<script>
-/* ============================================================
-   루체수학 학부모 앱
-   - 로그인: 학생 이름 + 학부모 휴대폰 뒷 4자리 → 해시 키로 parent_pub/students/{키} 를 읽음
-     (원장님 홈페이지가 학생별로 필요한 정보만 올려둠. 전체 명단은 볼 수 없음)
-   - 신청: parent_req/{키}/{신청ID} 에 저장 → 원장님 홈페이지가 자동 반영하고 알림
-   ============================================================ */
-const FB_CONFIG = {
-  apiKey: "AIzaSyDLwMMEeLnu2efeJTj989qIKidMkrEHaIs",
-  authDomain: "luce-math-1.firebaseapp.com",
-  databaseURL: "https://luce-math-1-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId: "luce-math-1"
+
+<script type="module">
+/* ==========================================================================
+   ① Firebase 설정 — 학생 현황 프로그램과 같은 프로젝트(luce-math-1)를 씁니다.
+      apiKey를 비우면 '테스트 모드'로 동작하며 이 기기(localStorage)에만 저장됩니다.
+   ========================================================================== */
+const FIREBASE_CONFIG = {
+  apiKey:            "AIzaSyDLwMMEeLnu2efeJTj989qIKidMkrEHaIs",
+  authDomain:        "luce-math-1.firebaseapp.com",
+  databaseURL:       "https://luce-math-1-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId:         "luce-math-1",
+  storageBucket:     "luce-math-1.firebasestorage.app",
+  messagingSenderId: "434046906271",
+  appId:             "1:434046906271:web:00c923586ff609068f17aa"
 };
-const CFG_DEFAULT = { moveLeadMin:60, wkFrom:"15:00", wkTo:"22:00", cap:8, ttDays:["화","목"], ttFrom:"16:00", ttTo:"19:00", minDur:120, leadH:2, ahead:31 };
-const DOW = ["일","월","화","수","목","금","토"];
-const ATT = { present:"출석", absent:"결석", extend:"연장보충", makeup:"보충", early:"조퇴" };
-const REASONS = ["아파요(병결)","학교 행사·시험","가족 일정","여행","기타"];
+const ENROLL_PATH = "enroll_inbox";     // Realtime Database 저장 위치 (학생 현황 프로그램과 같아야 함)
+const PAYMENT_DAY = "";                 // 교습비 납부일 (예: "10"). 비우면 빈칸으로 인쇄됩니다.
+const AUTO_RESET_SEC = 20;              // 제출 완료 화면에서 처음으로 돌아가는 시간(초)
 
-let db = null;
-try { firebase.initializeApp(FB_CONFIG); db = firebase.database(); } catch(e) { console.error(e); }
+/* ======================= 원서 문구 (여기서만 고치면 화면·인쇄 모두 바뀝니다) ======================= */
+const TXT = {
+  privacyIntro: "루체수학(이하 ‘학원’)은 수강 신청, 상담, 학습 서비스 제공을 위해 최초 입학원서 작성 시 아래와 같은 개인정보를 수집합니다. 학원은 이용 목적에 필요한 최소한의 정보만을 수집하며, 개인정보 수집에 대한 동의를 거부하실 수 있으나 이 경우 수강 신청이 제한됩니다.",
+  privacyReq: "학원 서비스 이용을 위해 아래 개인정보의 수집 및 이용 내용을 확인하여 주시기 바랍니다. 이용 동의는 언제든지 철회할 수 있으며, 철회 시 개인정보는 복구·열람할 수 없는 방법으로 삭제됩니다. (일부 정보는 보유기간 동안 보관)",
+  privacyItems: [
+    "수집 목적 : 수강 등록, 학습 관리, 출결 및 학부모 상담 안내",
+    "필수 항목 : 학생·보호자 성명, 생년월일, 연락처, 학교·학년",
+    "보유 기간 : 퇴원 및 이용 동의 철회 시까지 (결제 정보 → 퇴원일로부터 5년 / 학습 이력 및 상담 내역 → 퇴원일로부터 1년)"
+  ],
+  req: [
+    {k:"pReq",   q:"① 개인정보 수집 및 이용에 동의합니다."},
+    {k:"pUnder14", q:"② (만 14세 미만 아동의 경우) 법정대리인의 개인정보 제공 및 이용에 동의합니다.", under14:true}
+  ],
+  opt: [
+    {k:"o1", q:"① 주소, 성적 및 학습 이력, 학습 고민 등 상담·맞춤 지도를 위한 정보의 수집 및 이용에 동의합니다. (보유기간은 필수 항목과 같음)"},
+    {k:"o2", q:"② 재원 중 상급학교 진학, 수학 경시대회 입상, 학교 성적 향상 등의 성과를 학원 홍보(블로그 등)에 활용하는 것에 동의합니다. (성명 일부 비공개)"},
+    {k:"o3", q:"③ 학원 소식, 특강·이벤트 등 광고성 정보의 문자·카카오톡 수신에 동의합니다."},
+    {k:"o4", q:"④ 위 ③의 광고성 정보를 야간(오후 9시 ~ 다음 날 오전 8시)에도 수신하는 것에 동의합니다."}
+  ],
+  privacyNotice: [
+    "학원 일정, 출결, 수업 피드백 등 수업 운영에 필요한 안내는 광고성 정보에 해당하지 않으며, 수강 서비스 제공을 위해 보호자 연락처로 발송됩니다.",
+    "학원은 수집한 개인정보를 제3자에게 제공하지 않으며, 제공이 필요한 경우 제공받는 자·목적·항목을 미리 알리고 별도의 동의를 받습니다."
+  ],
+  refund: [
+    "① 위 반환기준은 교습기간이 1개월 이내인 경우로서 학습자가 본인의 의사로 수강을 중단하는 경우에 적용하며, 기타 반환 사유에 대해서는 관련 법령에 따른 교습비 반환기준을 적용합니다.",
+    "② 위 표의 총 교습시간은 교습기간(1개월) 중의 총 교습시간을 말하며, 반환 금액은 반환 사유가 발생한 날까지 경과된 교습시간을 기준으로 산정합니다.",
+    "③ 월 중간에 등록한 경우 총 교습시간은 등록 후 첫 수업일부터 해당 교습기간 종료일까지의 교습시간을 말합니다.",
+    "④ 교습비는 선불이며, 매월 말~월초에 해당 월 수업 회차를 기준으로 납부합니다."
+  ],
+  pledgeIntro: "학교와 학원 내에서 발생하는 폭력 사건을 예방하기 위하여 학원은 입학생에게 다음과 같은 서약을 요청드리며, 폭력 사고의 사전 예방을 위해 최선의 노력을 다할 것을 약속합니다.",
+  pledge: "“나는 학원 내에서 타인에게 어떠한 종류의 폭력(언어폭력, 사이버폭력 및 성폭력을 포함)도 가하지 않고, 다른 학생의 학습을 방해하지 않을 것이며, 이를 위반할 경우 아래 학원의 조치에 따를 것을 서약합니다.”",
+  pledgeAction: "학원 내 폭력 및 다른 학생의 학습권을 침해하는 행위가 발생할 경우, 학원은 사안의 경중에 따라 보호자 상담, 경고, 수업 참여 제한 및 퇴원 조치 등을 실시할 수 있으며, 필요한 경우 관계 기관에 신고할 수 있습니다.",
+  rules: [
+    ["제1조. 보강수업의 기본 원칙",[
+      "① 본원은 학생의 학습 공백을 최소화하고 학습의 연속성을 유지하기 위하여 본 운영 규정 및 학원의 수업 일정이 허용하는 범위 내에서 결석에 따른 보강수업을 제공하는 것을 원칙으로 합니다.",
+      "② 보강수업은 결석으로 인한 학습 결손을 보완하기 위한 제도로, 정규수업 시간표를 자유롭게 변경하기 위한 제도가 아닙니다.",
+      "③ 학생 개인 사정으로 인한 지각 및 조퇴에 대해서는 별도의 보강수업을 제공하지 않는 것을 원칙으로 합니다."]],
+    ["제2조. 결석 및 사전 통보",[
+      "① 개인 일정, 가족행사, 여행 등 사전에 예정된 결석은 반드시 학원에 미리 알려주시기 바랍니다.",
+      "② 질병 및 기타 불가피한 사유로 인한 결석은 가능한 한 수업 시작 전까지 학원에 알려주시기 바랍니다.",
+      "③ 결석이 예정된 경우 결석 예정일과 사유를 명확하게 전달하여야 하며, 보강 희망 일정의 전달만으로는 결석 통보 및 보강 일정 확정으로 간주하지 않습니다.",
+      "④ 사전 연락 없이 무단으로 결석한 경우 보강수업이 제공되지 않을 수 있습니다."]],
+    ["제3조. 보강수업의 유효기간",[
+      "① 보강수업은 결석일로부터 가급적 빠른 시일 내에 진행하는 것을 원칙으로 합니다.",
+      "② 미실시 보강이 누적될 경우 학생별 출결 및 보강 이력 관리에 어려움이 발생하므로, 모든 보강수업은 결석이 발생한 해당 월 내에 진행하는 것을 원칙으로 합니다.",
+      "③ 학원에서 보강 가능 일정을 안내하였으나 학생 개인 사정으로 해당 월 내에 진행하지 못한 보강은 월 종료와 함께 소멸됩니다.",
+      "④ 학생 개인 사정으로 진행하지 못한 보강은 다음 달로 이월하거나 누적하여 사용할 수 없습니다. 다만 학원 측 사정으로 보강 기회를 제공하지 못한 경우에는 별도로 협의합니다."]],
+    ["제4조. 보강수업 일정 및 시간",[
+      "① 보강 일정은 학생 및 학부모의 희망 일정을 최대한 고려하되, 최종적으로 학원의 수업 운영 상황에 따라 결정합니다.",
+      "② 다만 본원의 정규수업 일정, 시간대별 수강 인원 및 학생별 학습 관리 등을 고려하여 학원에서 안내하는 보강 가능 요일 및 시간에 한하여 진행합니다.",
+      "③ 학원에서 안내한 보강 가능 시간에 학생 개인 사정으로 등원이 어려운 경우, 별도의 추가 보강 일정은 보장되지 않습니다.",
+      "④ 보강수업은 학원과 사전에 협의하여 확정된 일정에만 진행할 수 있으며, 협의되지 않은 임의 등원 및 수업 일정 변경은 불가합니다."]],
+    ["제5조. 정규수업 우선의 원칙",[
+      "① 보강수업은 기존 정규수업 학생들의 학습권과 수업의 질을 침해하지 않는 범위에서 진행합니다.",
+      "② 해당 시간대의 수강 인원이 많거나 기존 학생들의 학습 지도에 지장이 발생할 우려가 있는 경우 보강수업 배정이 불가합니다.",
+      "③ 여러 차례의 결석에 따른 보강수업을 특정 요일 또는 주차에 집중하여 진행하는 것은 원칙적으로 불가합니다.",
+      "④ 반복적인 정규수업 일정 변경이 필요한 경우 보강수업이 아닌 정규수업 시간표 변경을 별도로 협의하여야 합니다."]],
+    ["제6조. 보강수업의 변경 및 재결석",[
+      "① 사전에 협의하여 확정된 보강수업 일정은 준수하여야 하며, 일정 변경은 원칙적으로 불가합니다. 다만 불가피한 사유가 있는 경우에 한하여 학원의 수업 일정에 따라 재협의할 수 있습니다.",
+      "② 확정된 보강수업에 학생 개인 사정으로 불참하는 경우 해당 보강은 소멸되며, 추가 보강은 제공되지 않습니다."]],
+    ["제7조. 기타 사항",[
+      "① 입원, 장기 질병 등 불가피한 사유로 인한 장기 결석은 학원과 별도로 협의합니다.",
+      "② 학원 측 사정으로 인한 휴강 또는 보강 미실시는 학생 개인 사정으로 인한 결석과 구분하여 처리합니다.",
+      "③ 교습비 반환에 관한 사항은 관련 법령에서 정한 기준(본 원서 5항)을 따릅니다."]]
+  ]
+};
+const FORM_VERSION = "2026-12-01";
 
-const $ = (s, el=document) => el.querySelector(s);
-const $$ = (s, el=document) => [...el.querySelectorAll(s)];
-const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const pad = n => String(n).padStart(2,"0");
-const ymdOf = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
-const dOf = ymd => new Date(ymd + "T00:00:00");
-const addDays = (ymd, n) => { const d = dOf(ymd); d.setDate(d.getDate()+n); return ymdOf(d); };
-const today = () => ymdOf(new Date());
-const dowOf = ymd => DOW[dOf(ymd).getDay()];
-const toMin = t => { const [h,m] = String(t).split(":").map(Number); return h*60 + (m||0); };
-const fromMin = m => `${Math.floor(m/60)}:${pad(m%60)}`;
-const md = ymd => { const d = dOf(ymd); return `${d.getMonth()+1}월 ${d.getDate()}일 (${DOW[d.getDay()]})`; };
-const mdShort = ymd => { const d = dOf(ymd); return `${d.getMonth()+1}/${d.getDate()}(${DOW[d.getDay()]})`; };
-function toast(t){ const e = $("#toast"); e.textContent = t; e.classList.add("show"); clearTimeout(toast._t); toast._t = setTimeout(() => e.classList.remove("show"), 2600); }
+/* =============================== 유틸 =============================== */
+const $ = (s, r=document) => r.querySelector(s);
+const $$ = (s, r=document) => [...r.querySelectorAll(s)];
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const toast = t => { const el=$("#toast"); el.textContent=t; el.classList.add("show"); clearTimeout(toast._t); toast._t=setTimeout(()=>el.classList.remove("show"),2200); };
+const fmtPhone = v => { const d=v.replace(/\D/g,"").slice(0,11);
+  if(d.startsWith("02")) return d.length<=2?d:d.length<=5?d.slice(0,2)+"-"+d.slice(2):d.length<=9?d.slice(0,2)+"-"+d.slice(2,5)+"-"+d.slice(5):d.slice(0,2)+"-"+d.slice(2,6)+"-"+d.slice(6,10);
+  return d.length<=3?d:d.length<=7?d.slice(0,3)+"-"+d.slice(3):d.length<=10?d.slice(0,3)+"-"+d.slice(3,6)+"-"+d.slice(6):d.slice(0,3)+"-"+d.slice(3,7)+"-"+d.slice(7); };
+const todayStr = () => { const d=new Date(); return `${d.getFullYear()}년 ${d.getMonth()+1}월 ${d.getDate()}일`; };
+const ageOn = (birth, at=new Date()) => { if(!birth) return null; const b=new Date(birth+"T00:00:00"); let a=at.getFullYear()-b.getFullYear(); const m=at.getMonth()-b.getMonth(); if(m<0||(m===0&&at.getDate()<b.getDate())) a--; return a; };
+const DEMO = !FIREBASE_CONFIG.apiKey || !FIREBASE_CONFIG.databaseURL;
+const LS_QUEUE = "luce_enroll_queue", LS_DEMO = "luce_enroll_demo";
 
-async function keyOf(name, pin){
-  const raw = `luce|${String(name).replace(/\s+/g,"")}|${pin}`;
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw));
-  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2,"0")).join("").slice(0, 24);
+/* =============================== Firebase =============================== */
+let fb = null;
+async function initFirebase(){
+  if (DEMO || fb) return fb;
+  const V = "10.12.0";
+  const appM = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`);
+  const dbM  = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-database.js`);
+  const auM  = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`);
+  const app = appM.initializeApp(FIREBASE_CONFIG);
+  fb = { rt: dbM, au: auM, db: dbM.getDatabase(app), auth: auM.getAuth(app) };
+  return fb;
 }
 
-/* ---------------- 상태 ---------------- */
-const LS = "luce_parent_v1";
-let S = (() => { try { return JSON.parse(localStorage.getItem(LS)) || { kids:[], cur:null }; } catch(e) { return { kids:[], cur:null }; } })();
-const saveS = () => { try { localStorage.setItem(LS, JSON.stringify(S)); } catch(e) {} };
-let me = null, cal = {}, holds = {}, reqs = {}, tab = "home", calMonth = null, selDay = null;
-let mk = { orig:null, date:null, dur:120, start:null };     // 보강 신청 진행 상태
-let ab = { date:null, reason:null };                         // 결석 신청 진행 상태
-let offs = [];
+/* 저장소 추상화: Firebase 또는 테스트 모드(localStorage) */
+const store = {
+  async add(doc){
+    if (DEMO){ const all=JSON.parse(localStorage.getItem(LS_DEMO)||"[]"); doc.id="demo_"+Date.now(); doc.submittedAt=new Date().toISOString(); all.push(doc); localStorage.setItem(LS_DEMO,JSON.stringify(all)); return; }
+    const f = await initFirebase();
+    await f.rt.set(f.rt.push(f.rt.ref(f.db, ENROLL_PATH)), JSON.parse(JSON.stringify({...doc, submittedAt: f.rt.serverTimestamp()})));
+  },
+  async list(){
+    if (DEMO) return JSON.parse(localStorage.getItem(LS_DEMO)||"[]").sort((a,b)=>b.submittedAt.localeCompare(a.submittedAt));
+    const f = await initFirebase();
+    const v = (await f.rt.get(f.rt.ref(f.db, ENROLL_PATH))).val() || {};
+    return Object.keys(v).map(id => { const x=v[id]; return {...x, id, submittedAt: typeof x.submittedAt==="number" ? new Date(x.submittedAt).toISOString() : (x.clientAt||"")}; })
+      .sort((a,b)=>b.submittedAt.localeCompare(a.submittedAt));
+  },
+  async update(id, patch){
+    if (DEMO){ const all=JSON.parse(localStorage.getItem(LS_DEMO)||"[]"); const i=all.findIndex(x=>x.id===id); if(i>=0){ all[i]={...all[i],...patch}; localStorage.setItem(LS_DEMO,JSON.stringify(all)); } return; }
+    const f = await initFirebase(); await f.rt.update(f.rt.ref(f.db, `${ENROLL_PATH}/${id}`), JSON.parse(JSON.stringify(patch)));
+  },
+  async remove(id){
+    if (DEMO){ localStorage.setItem(LS_DEMO, JSON.stringify(JSON.parse(localStorage.getItem(LS_DEMO)||"[]").filter(x=>x.id!==id))); return; }
+    const f = await initFirebase(); await f.rt.remove(f.rt.ref(f.db, `${ENROLL_PATH}/${id}`));
+  }
+};
 
-const cfg = () => Object.assign({}, CFG_DEFAULT, cal.cfg || {});
-
-function daysRegular(s, ymd){
-  const h = s && s.daysHist;
-  if (!h || !h.length) return (s && s.days) || {};
-  let cur = null; for (const x of h) if (x.from <= ymd) cur = x;
-  return (cur ? cur.days : h[0].days) || {};
+/* 인터넷이 끊겼을 때 이 기기에 임시 보관 후 자동 재전송 */
+async function flushQueue(){
+  const q = JSON.parse(localStorage.getItem(LS_QUEUE)||"[]"); if(!q.length) return;
+  const left = [];
+  for (const d of q){ try { await store.add(d); } catch(e){ left.push(d); } }
+  if (left.length) localStorage.setItem(LS_QUEUE, JSON.stringify(left)); else localStorage.removeItem(LS_QUEUE);
 }
-const periodOn = (s, ymd) => ((s && s.periods) || []).find(p => p && p.from <= ymd && ymd <= p.to) || null;
-// 그날 시간표 = 기간 시간표(방학 특강 등) > 정규 시간표, 그 위에 그날만 바뀐 시간
-function daysOn(s, ymd, noOver){
-  const p = periodOn(s, ymd); let base = p ? (p.days || {}) : daysRegular(s, ymd);
-  const o = !noOver && s && s.over && s.over[ymd];
-  if (o) { base = Object.assign({}, base); const dw = dowOf(ymd); if (o.in && o.out) base[dw] = { in:o.in, out:o.out }; else delete base[dw]; }
-  return base;
-}
-function holidayOf(ymd){ return (cal.holidays || {})[ymd] || null; }
-function classOn(ymd){ const d = daysOn(me, ymd)[dowOf(ymd)]; return d && !holidayOf(ymd) ? d : null; }
-function makeupOn(ymd){ return (me.mk || {})[ymd] || null; }
-const reqList = () => Object.entries(reqs || {}).map(([id, r]) => ({ id, ...r })).sort((a, b) => (b.at||0) - (a.at||0));
-const active = r => !r.cancel && (r.status === "new" || r.status === "applied");
+window.addEventListener("online", flushQueue);
 
-/* ---------------- 로그인 ---------------- */
-function renderLogin(msg){
-  $("#app").innerHTML = `<div class="login">
-    <div class="brand">루체수학</div>
-    <div class="muted" style="margin-top:6px;line-height:1.6">학부모 전용 · 출결 확인과 결석·보강 신청</div>
-    <form id="lf" autocomplete="off">
-      <label>학생 이름</label><input id="lName" class="namebox" placeholder="예: 김루체" autocomplete="off">
-      <label>학부모 휴대폰 번호 뒷 4자리</label><input id="lPin" class="pinbox" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="••••">
-      <div class="err" id="lErr">${esc(msg||"")}</div>
-      <button class="btn" id="lBtn">시작하기</button>
-    </form>
-    <div class="muted small" style="margin-top:18px;line-height:1.7">학원 출결번호(보호자 휴대폰 뒷 4자리)를 입력해 주세요. 로그인이 안 되면 학원으로 연락 주세요.</div>
-  </div>`;
-  $("#lPin").addEventListener("input", e => e.target.value = e.target.value.replace(/\D/g,"").slice(0,4));
-  try { $("#lName").value = sessionStorage.getItem("lname") || ""; } catch(e) {}
-  $("#lName").addEventListener("input", e => { try { sessionStorage.setItem("lname", e.target.value); } catch(_) {} });
-  $("#lf").onsubmit = async e => {
-    e.preventDefault();
-    const name = $("#lName").value.trim(), pin = $("#lPin").value.trim();
-    if (!name || pin.length !== 4) { $("#lErr").textContent = "이름과 번호 4자리를 입력해 주세요"; return; }
-    const fails = JSON.parse(sessionStorage.getItem("lf") || "[]").filter(t => Date.now() - t < 60000);
-    if (fails.length >= 5) { $("#lErr").textContent = "여러 번 틀렸어요. 1분 뒤에 다시 시도해 주세요"; return; }
-    $("#lBtn").disabled = true; $("#lBtn").textContent = "확인 중…";
-    try {
-      const k = await keyOf(name, pin);
-      const snap = await db.ref("parent_pub/students/" + k).get();
-      if (!snap.exists()) {
-        fails.push(Date.now()); sessionStorage.setItem("lf", JSON.stringify(fails));
-        $("#lErr").textContent = "이름 또는 번호가 맞지 않아요. 다시 확인해 주세요";
-      } else {
-        const v = snap.val();
-        S.kids = S.kids.filter(x => x.h !== k).concat([{ h:k, name:v.name }]); S.cur = k; saveS(); start();
-        return;
-      }
-    } catch(err) { console.error(err);
-      $("#lErr").textContent = /permission/i.test(String(err && (err.code || err.message)))
-        ? "학원 앱 준비가 아직 끝나지 않았어요. 학원으로 문의해 주세요 (설정: 접근 권한)"
-        : "연결이 원활하지 않아요. 잠시 후 다시 시도해 주세요"; }
-    $("#lBtn").disabled = false; $("#lBtn").textContent = "시작하기";
+/* =============================== 서명 패드 =============================== */
+function SignaturePad(wrap){
+  const cv = $("canvas", wrap), ph = $(".ph", wrap), ctx = cv.getContext("2d");
+  let drawing=false, last=null, dirty=false, sized=false;
+  function size(){ dirty=false; ph.style.display=""; ctx.clearRect(0,0,cv.width,cv.height); const r=cv.getBoundingClientRect(); if(!r.width) return; const dpr=window.devicePixelRatio||1;
+    cv.width=Math.round(r.width*dpr); cv.height=Math.round(r.height*dpr); ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.lineCap="round"; ctx.lineJoin="round"; ctx.strokeStyle="#1d1d1f"; ctx.fillStyle="#1d1d1f"; dirty=false; sized=true; ph.style.display=""; }
+  const pos = e => { const r=cv.getBoundingClientRect(); return {x:e.clientX-r.left, y:e.clientY-r.top, p:e.pressure||0.5}; };
+  cv.addEventListener("pointerdown", e => { e.preventDefault(); if(!sized) size(); drawing=true; last=pos(e); cv.setPointerCapture(e.pointerId);
+    ctx.beginPath(); ctx.arc(last.x,last.y,1.4,0,Math.PI*2); ctx.fill(); dirty=true; ph.style.display="none"; wrap.classList.remove("invalid"); });
+  cv.addEventListener("pointermove", e => { if(!drawing) return; e.preventDefault();
+    const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+    for (const ev of evs){ const p=pos(ev); ctx.lineWidth = e.pointerType==="pen" ? 1.2+p.p*2.6 : 2.6;
+      ctx.beginPath(); ctx.moveTo(last.x,last.y); ctx.lineTo(p.x,p.y); ctx.stroke(); last=p; } });
+  ["pointerup","pointercancel","pointerleave"].forEach(t => cv.addEventListener(t, () => drawing=false));
+  return {
+    ensure(){ if(!sized || !dirty) size(); },
+    clear(){ size(); },
+    isEmpty(){ return !dirty; },
+    toPNG(){ // 여백을 잘라내고 작게 줄여 저장 (용량 절약)
+      const w=cv.width,h=cv.height,d=ctx.getImageData(0,0,w,h).data; let x0=w,y0=h,x1=0,y1=0;
+      for(let y=0;y<h;y+=2) for(let x=0;x<w;x+=2){ if(d[(y*w+x)*4+3]>0){ if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y; } }
+      if(x1<=x0) return ""; const pad=8; x0=Math.max(0,x0-pad); y0=Math.max(0,y0-pad); x1=Math.min(w,x1+pad); y1=Math.min(h,y1+pad);
+      const bw=x1-x0, bh=y1-y0, s=Math.min(1, 420/bw, 150/bh); const o=document.createElement("canvas");
+      o.width=Math.max(1,Math.round(bw*s)); o.height=Math.max(1,Math.round(bh*s)); o.getContext("2d").drawImage(cv,x0,y0,bw,bh,0,0,o.width,o.height);
+      return o.toDataURL("image/png"); }
   };
 }
 
-/* ---------------- 데이터 구독 ---------------- */
-let subs = [];
-function unsub(){ subs.forEach(r => r.off()); subs = []; }
-function start(){
-  if (!db) { $("#app").innerHTML = `<div class="login"><div class="brand">루체수학</div><div class="err">인터넷 연결을 확인해 주세요.</div></div>`; return; }
-  if (!S.cur) return renderLogin();
-  unsub(); me = null; reqs = {};
-  const k = S.cur;
-  const r1 = db.ref("parent_pub/students/" + k), r2 = db.ref("parent_pub/cal"), r3 = db.ref("parent_pub/hold"), r4 = db.ref("parent_req/" + k);
-  subs = [r1, r2, r3, r4];
-  r1.on("value", s => {
-    if (!s.exists()) { S.kids = S.kids.filter(x => x.h !== k); S.cur = S.kids[0]?.h || null; saveS(); unsub(); return renderLogin("로그인 정보가 바뀌었어요. 다시 로그인해 주세요"); }
-    me = s.val(); restoreDraft(); softRender();
-  }, () => renderLogin("연결이 원활하지 않아요. 다시 시도해 주세요"));
-  r2.on("value", s => { cal = s.val() || {}; softRender(); });
-  r3.on("value", s => { holds = s.val() || {}; if (tab === "mk") softRender(); });
-  r4.on("value", s => { reqs = s.val() || {}; softRender(); });
-}
-
-/* ---------------- 공통 레이아웃 ---------------- */
-function shell(body){
-  const kid = esc(me.name);
-  const needMk = absencesToMakeup().length;
-  return `<div class="top"><div class="logo">루체수학</div><button class="who" onclick="go('set')">👤 ${kid}</button></div>
-  <main>${body}</main>
-  <nav><div class="in">
-    ${[["home","📅","출석"],["mk","🔁","보강"],["ab","🙋","결석"],["set","⚙️","관리"]].map(([t,ic,l]) =>
-      `<button class="${tab===t?"on":""}" onclick="go('${t}')"><span class="ic">${ic}</span>${l}${t==="mk"&&needMk?`<span class="dot" style="display:block">${needMk}</span>`:""}</button>`).join("")}
-  </div></nav>`;
-}
-function go(t){ tab = t; window.scrollTo(0,0); render(); }
-/* ---- 작성 중인 내용 지키기 ----
-   ① 입력하는 동안에는 새 데이터가 와도 화면을 다시 그리지 않음(입력 끝나면 반영)
-   ② 버튼을 눌러 화면이 바뀌어도 쓰던 칸·커서 위치를 그대로 돌려놓음
-   ③ 쓰던 내용·고른 날짜를 휴대폰에 임시 저장 → 앱을 닫았다 열어도(카톡 다녀와도) 그대로 */
-let pendingRender = false, draftLoadedFor = null;
-const typing = () => { const a = document.activeElement; return !!(a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && $("#app").contains(a)); };
-function softRender(){ if (typing()) { pendingRender = true; return; } render(); }
-document.addEventListener("focusout", () => setTimeout(() => { if (pendingRender && !typing()) { pendingRender = false; render(); } }, 120));
-const DKEY = () => "luce_parent_draft_" + S.cur;
-function saveDraft(){
-  if (!S.cur) return;
-  try { localStorage.setItem(DKEY(), JSON.stringify({ t:Date.now(), tab, ab, mk, calMonth })); } catch(e) {}
-}
-function clearDraft(part){
-  if (part === "ab") ab = { date:null, reason:null, memo:"" };
-  if (part === "mk") mk = { orig:null, date:null, dur:cfg().minDur, start:null };
-  saveDraft();
-}
-function restoreDraft(){
-  if (draftLoadedFor === S.cur) return; draftLoadedFor = S.cur;
-  try {
-    const d = JSON.parse(localStorage.getItem(DKEY()) || "null");
-    if (!d || Date.now() - d.t > 3 * 864e5) return;          // 3일 지난 임시 내용은 버림
-    if (d.ab) ab = Object.assign({ date:null, reason:null, memo:"" }, d.ab);
-    if (d.mk) mk = Object.assign(mk, d.mk);
-    if (d.tab && (d.ab?.memo || d.ab?.date || d.mk?.orig)) tab = d.tab;
-    if (d.calMonth) calMonth = d.calMonth;
-  } catch(e) {}
-}
-function render(){
-  if (!me) { $("#app").innerHTML = `<div class="login"><div class="brand">루체수학</div><div class="muted" style="margin-top:20px">불러오는 중…</div></div>`; return; }
-  const v = { home:viewHome, mk:viewMakeup, ab:viewAbsent, set:viewSet }[tab]();
-  const y = window.scrollY, a = document.activeElement;
-  const keep = a && a.id && /^(INPUT|TEXTAREA)$/.test(a.tagName) ? { id:a.id, s:a.selectionStart, e:a.selectionEnd } : null;
-  pendingRender = false;
-  $("#app").innerHTML = shell(v);
-  window.scrollTo(0, y);
-  if (keep) { const el = document.getElementById(keep.id); if (el) { try { el.focus({ preventScroll:true }); el.setSelectionRange(keep.s, keep.e); } catch(e) {} } }
-  saveDraft();
-}
-
-/* ---------------- 출석(홈) ---------------- */
-function nextClass(){
-  const t = today(), nowM = new Date().getHours()*60 + new Date().getMinutes();
-  for (let i = 0; i < 40; i++){
-    const y = addDays(t, i); const att = (me.att||{})[y];
-    if (att === "absent") continue;
-    const c = classOn(y), m = makeupOn(y);
-    const slot = m && m.in ? { in:m.in, out:m.out, mk:true } : c ? { in:c.in, out:c.out } : null;
-    if (!slot) continue;
-    if (i === 0 && toMin(slot.out) <= nowM) continue;
-    return { ymd:y, ...slot };
+/* =============================== 손글씨 상담 메모 ===============================
+   캔버스 내부 좌표는 가로 1600 고정(화면 폭과 무관) → PNG로 enroll_inbox/{id}/memoInk 에 저장 */
+const Ink = (() => {
+  /* 빠른 필기를 위해: 획을 벡터(점 목록)로 기억 → 되돌리기는 다시 그리기,
+     저장(PNG 변환)은 펜을 놓고 4초 쉬었을 때·화면을 떠날 때만 비동기로 */
+  const W = 1600, H0 = 900, STEP = 600, HMAX = 4200, IDLE = 4000;
+  let cv, ctx, tool = "pen", color = "#1d1d1f", penSeen = false, lastPen = 0;
+  let H = H0, base = null, strokes = [], cur = null, dirty = false, saving = false, saveT = null, docId = null, rect = null, k = 1;
+  const st = t => { const e = $("#inkSt"); if (e) e.textContent = t; };
+  function setSize(h){ H = h; cv.width = W; cv.height = H; cv.style.aspectRatio = W + " / " + H; ctx.lineCap = "round"; ctx.lineJoin = "round"; }
+  const P = e => ({ x:(e.clientX - rect.left) * k, y:(e.clientY - rect.top) * k, w: e.pointerType === "pen" ? 1.6 + (e.pressure || 0.5) * 3.4 : 3.2 });
+  const mid = (a, b) => ({ x:(a.x + b.x) / 2, y:(a.y + b.y) / 2 });
+  function pen(s, w){ ctx.globalCompositeOperation = s.er ? "destination-out" : "source-over"; ctx.strokeStyle = s.c; ctx.lineWidth = s.er ? 34 : w; }
+  // i번째 점이 들어왔을 때 그릴 부드러운 곡선 조각 (중점 → 중점, 제어점 = 앞 점)
+  function piece(s, i){
+    const p = s.p, b = p[i], a = p[i-1]; pen(s, (a.w + b.w) / 2); ctx.beginPath();
+    if (i === 1){ const m = mid(a, b); ctx.moveTo(a.x, a.y); ctx.lineTo(m.x, m.y); }
+    else { const m0 = mid(p[i-2], a), m1 = mid(a, b); ctx.moveTo(m0.x, m0.y); ctx.quadraticCurveTo(a.x, a.y, m1.x, m1.y); }
+    ctx.stroke();
   }
-  return null;
-}
-function viewHome(){
-  const t = today();
-  if (!calMonth) calMonth = t.slice(0,7);
-  const nc = nextClass();
-  const ms = Object.entries(me.att || {}).filter(([d]) => d.startsWith(t.slice(0,7)));
-  const cnt = s => ms.filter(([,v]) => v === s).length;
-  const need = absencesToMakeup();
-  const notices = Object.entries(cal.notices || {}).map(([id, n]) => ({ id, ...n }))
-    .filter(n => !n.until || n.until >= t).sort((a,b) => (b.pin?1:0)-(a.pin?1:0) || (b.at||0)-(a.at||0));
-  const upHol = Object.entries(cal.holidays || {}).filter(([d]) => d >= t && d <= addDays(t, 30)).sort();
-  const soon = upHol.filter(([d]) => d <= addDays(t, 21));
-  const todayMv = moveState(t);
+  function tail(s){ const p = s.p, n = p.length; if (n < 2) return; const a = p[n-2], b = p[n-1], m = mid(a, b); pen(s, b.w); ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+  function dot(s){ const a = s.p[0]; pen(s, a.w); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(a.x + 0.1, a.y); ctx.stroke(); }
+  function drawStroke(s){ if (s.p.length === 1) return dot(s); for (let i = 1; i < s.p.length; i++) piece(s, i); tail(s); }
+  function redraw(){ ctx.globalCompositeOperation = "source-over"; ctx.clearRect(0, 0, W, H); if (base) ctx.drawImage(base, 0, 0); strokes.forEach(drawStroke); }
+  function schedule(ms){ clearTimeout(saveT); saveT = setTimeout(save, ms == null ? IDLE : ms); }
+  function down(e){
+    if (!docId) return;
+    if (e.pointerType === "pen") penSeen = true;
+    if (e.pointerType === "touch" && penSeen) return;   // 펜을 쓴 뒤로는 손가락·손바닥으로 그리지 않음
+    e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch(_) {}
+    clearTimeout(saveT); rect = cv.getBoundingClientRect(); k = W / rect.width;
+    cur = { c: color, er: tool === "eraser", p: [P(e)] }; dot(cur);
+  }
+  function move(e){
+    if (!cur || (e.pointerType === "touch" && penSeen)) return;
+    e.preventDefault();
+    const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+    for (const ev of (evs.length ? evs : [e])){ const q = P(ev), l = cur.p[cur.p.length - 1];
+      if (Math.abs(q.x - l.x) + Math.abs(q.y - l.y) < 1.2) continue; cur.p.push(q); piece(cur, cur.p.length - 1); }
+  }
+  function up(e){ if (e && e.pointerType === "pen") lastPen = Date.now(); if (!cur) return; tail(cur); strokes.push(cur); cur = null; dirty = true; st("✏️ 쓰는 중 — 잠시 멈추면 저장돼요"); schedule(); }
+  async function save(){
+    clearTimeout(saveT); if (!dirty || !docId || cur) return;
+    if (saving) { schedule(1000); return; }
+    saving = true; dirty = false; const id = docId; st("저장 중…");
+    try {
+      const empty = !base && !strokes.some(s => !s.er);
+      const url = empty ? "" : await new Promise((res, rej) => cv.toBlob(b => { if (!b) return rej(new Error("blob")); const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(b); }, "image/png"));
+      const patch = { memoInk: url, memoInkH: H, memoInkAt: Date.now() };
+      await store.update(id, patch); if (curDoc && curDoc.id === id) Object.assign(curDoc, patch);
+      const t = new Date(); st("✅ 저장됨 " + String(t.getHours()).padStart(2,"0") + ":" + String(t.getMinutes()).padStart(2,"0"));
+      if (EMBED) { try { parent.postMessage({ type: "enroll-saved" }, "*"); } catch(e) {} }
+    } catch(e){ console.error(e); dirty = true; st("⚠️ 저장 실패"); toast("손글씨 메모를 저장하지 못했습니다 (인터넷 확인)"); }
+    saving = false;
+  }
+  function init(){
+    cv = $("#inkCv"); ctx = cv.getContext("2d", { desynchronized: true }) || cv.getContext("2d"); setSize(H0);
+    cv.addEventListener("pointerdown", down); cv.addEventListener("pointermove", move);
+    ["pointerup","pointercancel"].forEach(t => cv.addEventListener(t, up));
+    // iPad: 펜(stylus)이 닿으면 스크롤·돋보기·선택이 끼어들지 않게 막고, 펜 사용 중/직후(1.5초)엔 손바닥 터치로 화면이 움직이지 않게 함.
+    // 펜을 한 번도 안 썼으면 손가락으로 그리기.
+    const stylus = e => [...e.touches].some(t => t.touchType === "stylus");
+    const block = e => { if (stylus(e)) { penSeen = true; return true; } return !penSeen || cur || Date.now() - lastPen < 1500; };
+    cv.addEventListener("touchstart", e => { if (block(e)) e.preventDefault(); }, { passive:false });
+    cv.addEventListener("touchmove",  e => { if (block(e)) e.preventDefault(); }, { passive:false });
+    $$("#ink [data-tool]").forEach(b => b.onclick = () => { tool = b.dataset.tool; $$("#ink [data-tool]").forEach(x => x.classList.toggle("on", x === b)); });
+    $$("#ink [data-color]").forEach(b => b.onclick = () => { color = b.dataset.color; tool = "pen";
+      $$("#ink [data-color]").forEach(x => x.classList.toggle("on", x === b)); $$("#ink [data-tool]").forEach(x => x.classList.toggle("on", x.dataset.tool === "pen")); });
+    $("#inkUndo").onclick = () => { if (!strokes.length) return toast("되돌릴 획이 없어요"); strokes.pop(); redraw(); dirty = true; schedule(); };
+    $("#inkClear").onclick = () => { if (!base && !strokes.length) return; if (!confirm("손글씨 메모를 모두 지울까요?")) return; base = null; strokes = []; redraw(); dirty = true; save(); };
+    $("#inkMore").onclick = () => { if (H >= HMAX) return toast("더 이상 늘릴 수 없어요"); setSize(Math.min(HMAX, H + STEP)); redraw(); dirty = true; schedule(); };
+    window.addEventListener("pagehide", save); document.addEventListener("visibilitychange", () => { if (document.hidden) save(); });
+    $("#btnBack").addEventListener("click", save, true);
+  }
+  function load(d){
+    if (dirty) save();
+    docId = d.id; strokes = []; cur = null; base = null; dirty = false; clearTimeout(saveT);
+    setSize(Math.max(H0, Math.min(HMAX, +d.memoInkH || H0))); redraw();
+    st(d.memoInkAt ? "마지막 저장 " + new Date(d.memoInkAt).toLocaleString("ko-KR", { month:"numeric", day:"numeric", hour:"2-digit", minute:"2-digit" }) : "");
+    if (d.memoInk){ const im = new Image(); im.onload = () => { if (docId === d.id){ base = im; redraw(); } }; im.src = d.memoInk; }
+  }
+  return { init, load, save };
+})();
+
+/* =============================== A4 원서 렌더링 (인쇄용) =============================== */
+function docHTML(d){
+  const v = x => `<span class="v">${esc(x)}</span>`;
+  const ck = c => c ? "■" : "□";
+  const yn = val => `${ck(val==="Y")} 동의함 &nbsp; ${ck(val==="N")} 동의하지 않음`;
+  const has = (arr, x) => (arr||[]).includes(x);
+  const c = d.consent||{}, a = d.academy||{}, s=d.s||{};
+  const sigG = d.sig?.g ? `<img src="${d.sig.g}">` : "", sigS = d.sig?.s ? `<img src="${d.sig.s}">` : "";
+  const date = d.signedDate || "";
+  const birth = s.birth ? s.birth.split("-") : ["","",""];
+  const ag = ageOn(s.birth, d.clientAt? new Date(d.clientAt): new Date()); const under14 = ag!==null && ag<14;
+  const day = PAYMENT_DAY ? PAYMENT_DAY : "______";
+  const stamp = `전자서명 · 제출 ${esc((d.submittedAt||"").replace("T"," ").slice(0,16))} · 양식 ${esc(d.formVersion||"")}`;
+  const motives = ["맘카페","블로그·검색","학생 소개","학부모 소개","기타"];
   return `
-  ${soon.length ? `<div class="holban">${soon.map(([d, l]) => { const n = Math.round((dOf(d) - dOf(t)) / 864e5), mine = daysOn(me, d, true)[dowOf(d)];
-      return `<div class="hb"><span class="dd">${n === 0 ? "오늘" : "D-" + n}</span><div><b>${mdShort(d)} ${esc(l)}${/휴무|휴원/.test(l) ? "" : " · 학원 휴무"}</b>${mine ? `<div class="small">이 날 ${esc(me.name)} 수업(${mine.in})은 쉬어요</div>` : ""}</div></div>`; }).join("")}</div>` : ""}
-  <div class="card">
-    <div class="muted small">다음 수업</div>
-    ${nc ? `<div class="big" style="margin-top:4px">${md(nc.ymd)}</div><div style="margin-top:2px">${nc.in} ~ ${nc.out} ${nc.mk?'<span class="pill p-ok" style="background:var(--blue-l);color:var(--blue)">보강</span>':""}</div>`
-         : `<div class="big" style="margin-top:4px">예정된 수업이 없어요</div>`}
-    <div class="stats">
-      <div><b class="ok">${cnt("present")+cnt("makeup")+cnt("extend")+cnt("early")}</b><span>이번 달 출석</span></div>
-      <div><b style="color:var(--red)">${cnt("absent")}</b><span>이번 달 결석</span></div>
-      <div><b style="color:var(--blue)">${need.length}</b><span>보강 필요</span></div>
-    </div>
-    ${nc && nc.ymd === t && !nc.mk ? (todayMv.ok ? `<button class="btn ghost" style="margin-top:12px" onclick="openMove('${t}')">⏰ 오늘 수업 시간 변경하기</button>` : todayMv.late ? `<div class="sumbox small" style="margin-top:12px">⏰ 오늘 시간 변경은 마감됐어요 (수업 ${cfg().moveLeadMin}분 전까지) · 늦게 오면 <b>지각</b>으로 처리돼요</div>` : todayMv.pend ? `<div class="sumbox small" style="margin-top:12px">⏰ 오늘 시간 변경 신청 접수 중 → <b>${todayMv.pend.in} ~ ${todayMv.pend.out}</b></div>` : "") : ""}
-    ${need.length ? `<button class="btn" style="margin-top:12px" onclick="go('mk')">🔁 보강 신청하기</button>` : ""}
-  </div>
-  ${notices.length || upHol.length ? `<div class="card"><h3>📢 학원 공지</h3>
-    ${notices.map(n => `<div class="notice">${n.pin?"📌 ":""}<span class="tt">${esc(n.title)}</span>${n.body?`<div class="bd">${esc(n.body)}</div>`:""}</div>`).join("")}
-    ${upHol.length ? `<div class="notice" style="background:var(--gray-l)"><div class="tt">🏖 다가오는 휴무</div><div class="bd">${upHol.map(([d,l]) => `${mdShort(d)} ${esc(l)}`).join("\n")}</div></div>` : ""}
-  </div>` : ""}
-  <div class="card">${calendarHTML()}</div>
-  ${selDay ? dayDetail(selDay) : ""}
-  <div class="muted small" style="text-align:center">출결은 수업 후 선생님이 입력하면 반영돼요${cal.pubAt ? ` · ${new Date(cal.pubAt).toLocaleString("ko-KR",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})} 기준` : ""}</div>`;
-}
-function dayInfo(y){
-  const att = (me.att||{})[y], hol = holidayOf(y), c = classOn(y), m = makeupOn(y);
-  const pendAb = reqList().find(r => r.type === "absent" && r.date === y && active(r));
-  const pendMk = reqList().find(r => r.type === "makeup" && r.mdate === y && r.status === "new" && !r.cancel);
-  const pendMv = reqList().find(r => r.type === "move" && r.date === y && r.status === "new" && !r.cancel);
-  const moved = me.over && me.over[y] && me.over[y].in ? me.over[y] : null;
-  const reg = moved ? daysOn(me, y, true)[dowOf(y)] : null;
-  return { att, hol, c, m, pendAb, pendMk, pendMv, moved, reg };
-}
-function calendarHTML(){
-  const [Y, M] = calMonth.split("-").map(Number);
-  const first = new Date(Y, M-1, 1), days = new Date(Y, M, 0).getDate(), t = today();
-  let cells = "";
-  for (let i = 0; i < first.getDay(); i++) cells += `<div class="d out"></div>`;
-  for (let d = 1; d <= days; d++){
-    const y = `${Y}-${pad(M)}-${pad(d)}`; const I = dayInfo(y);
-    let cls = "d", tag = "";
-    if (I.hol) { cls += " hol"; tag = `<span class="t t-hol">${esc(String(I.hol).slice(0,4))}</span>`; }
-    else if (I.att && ATT[I.att]) { cls += " cls"; tag = `<span class="t ${I.att==="absent"?"t-absent":I.att==="makeup"||I.att==="extend"?"t-mk":"t-present"}">${ATT[I.att]}</span>`; }
-    else if (I.pendAb) { cls += " cls"; tag = `<span class="t t-absent">결석신청</span>`; }
-    else if (I.m || I.pendMk) { cls += " cls"; tag = `<span class="t t-mk">보강${I.pendMk&&!I.m?"신청":""}</span>`; }
-    else if (I.pendMv) { cls += " cls"; tag = `<span class="t t-mk">${I.pendMv.in}?</span>`; }
-    else if (I.c) { cls += " cls"; tag = `<span class="t ${I.moved ? "t-mk" : "t-cls"}">${I.c.in}</span>`; }
-    if (y === t) cls += " today"; if (y === selDay) cls += " sel";
-    cells += `<button class="${cls}" onclick="pickDay('${y}')"><span>${d}</span>${tag}</button>`;
-  }
-  return `<div class="calhd"><button onclick="moveMonth(-1)">‹</button><b>${Y}년 ${M}월</b><button onclick="moveMonth(1)">›</button></div>
-  <div class="cal">${DOW.map((w,i) => `<div class="w ${i===0?"sun":i===6?"sat":""}">${w}</div>`).join("")}${cells}</div>
-  <div class="legend"><span><i style="background:var(--light);border:1px solid var(--head)"></i>수업일</span><span><i style="background:var(--green-l)"></i>출석</span><span><i style="background:var(--red-l)"></i>결석</span><span><i style="background:var(--blue-l)"></i>보강</span><span><i style="background:var(--gray-l)"></i>휴무</span></div>`;
-}
-function moveMonth(n){ const [Y,M] = calMonth.split("-").map(Number); const d = new Date(Y, M-1+n, 1); calMonth = `${d.getFullYear()}-${pad(d.getMonth()+1)}`; selDay = null; render(); }
-function pickDay(y){ selDay = selDay === y ? null : y; render(); }
-function dayDetail(y){
-  const I = dayInfo(y), t = today(); const lines = [];
-  if (I.hol) lines.push(`🏖 학원 휴무 · ${esc(I.hol)}`);
-  if (I.c) lines.push(I.moved ? `⏰ 시간 변경 <b>${I.c.in} ~ ${I.c.out}</b> <span class="muted small">(원래 ${I.reg ? I.reg.in + " ~ " + I.reg.out : ""})</span>` : `📘 ${periodOn(me, y) ? esc(periodOn(me, y).label) : "정규 수업"} ${I.c.in} ~ ${I.c.out}`);
-  if (I.pendMv) lines.push(`⏰ 시간 변경 신청 접수 중 → ${I.pendMv.in} ~ ${I.pendMv.out}`);
-  if (I.m) lines.push(`🔁 보강 ${I.m.in ? I.m.in + " ~ " + I.m.out : "(시간 조율 중)"}${I.m.orig ? ` · ${mdShort(I.m.orig)} 결석분` : ""}`);
-  if (I.att && ATT[I.att]) lines.push(`✅ 출결: <b>${ATT[I.att]}</b>`);
-  if (I.pendAb) lines.push(`🙋 결석 신청 ${I.pendAb.status==="applied"?"접수 완료":"접수 중"}`);
-  if (I.pendMk) lines.push(`🔁 보강 신청 접수 중 ${I.pendMk.in} ~ ${I.pendMk.out}`);
-  if (!lines.length) lines.push(`<span class="muted">수업이 없는 날이에요</span>`);
-  const canAb = y >= t && (I.c || I.m) && !I.pendAb && I.att !== "absent";
-  const mv = moveState(y);
-  return `<div class="card"><h3>${md(y)}</h3><div style="line-height:1.9">${lines.join("<br>")}</div>
-    ${mv.ok ? `<button class="btn ghost" style="margin-top:12px" onclick="openMove('${y}')">⏰ 이 날 수업 시간 변경</button>` : mv.late ? `<div class="sumbox small" style="margin-top:12px">⏰ 시간 변경은 수업 ${cfg().moveLeadMin}분 전까지예요. 지금 오시면 <b>지각</b>으로 처리돼요.</div>` : ""}
-    ${canAb ? `<button class="btn ghost" style="margin-top:8px" onclick="ab.date='${y}';go('ab')">이 날 결석 신청</button>` : ""}</div>`;
-}
-
-/* ---------------- 수업 시간 변경 (당일 포함, 수업 1시간 전 마감) ---------------- */
-let mv = { date:null, start:null };
-function moveState(y){
-  const I = dayInfo(y), t = today();
-  if (!I.c || y < t || I.att === "absent" || I.pendAb || (I.att && I.att !== "absent")) return { ok:false };
-  if (I.pendMv) return { ok:false, pend:I.pendMv };
-  if (y === t && toMin(I.c.in) - cfg().moveLeadMin <= nowMin()) return { ok:false, late:true };
-  return { ok:true, c:I.c };
-}
-function moveStarts(y){
-  const c = cfg(), cur = classOn(y); if (!cur) return [];
-  const dur = toMin(cur.out) - toMin(cur.in), W = dayWindow(y);
-  if (W.closed) return [];
-  const from = Math.min(W.from, toMin(cur.in)), to = Math.max(W.to, toMin(cur.out)), dw = dowOf(y);
-  const assist = mm => (c.ttDays || []).includes(dw) && mm >= toMin(c.ttFrom) && mm + 30 <= toMin(c.ttTo);
-  const mine = mm => mm >= toMin(cur.in) && mm < toMin(cur.out);          // 지금 내 자리는 빼고 계산
-  const busy = []; const m = makeupOn(y); if (m && m.in) busy.push([toMin(m.in), toMin(m.out)]);
-  const out = [];
-  for (let s = from; s + dur <= to; s += 30){
-    if (s === toMin(cur.in)) continue;
-    if (y === today() && s < nowMin() + c.moveLeadMin) continue;
-    if (busy.some(([a, b]) => s < b && a < s + dur)) continue;
-    let ok = true;
-    for (let x = s; x < s + dur; x += 30) if (!assist(x) && cntAt(y, x) - (mine(x) ? 1 : 0) + 1 > W.cap) { ok = false; break; }
-    if (ok) out.push(s);
-  }
-  return out;
-}
-function openMove(y){ mv = { date:y, start:null }; moveSheet(); }
-function moveSheet(){
-  const y = mv.date, cur = classOn(y); if (!cur) return;
-  const dur = toMin(cur.out) - toMin(cur.in), st = moveStarts(y);
-  const early = st.filter(s => s < toMin(cur.in)), late = st.filter(s => s > toMin(cur.in));
-  const chip = s => `<button class="chip ${mv.start===s?"on":""}" onclick="mv.start=${s};moveSheet()">${fromMin(s)} ~ ${fromMin(s+dur)}</button>`;
-  sheet(`<h3 style="margin:0 0 4px">⏰ 수업 시간 변경</h3>
-    <div class="muted small" style="margin-bottom:12px">${md(y)} · 지금 <b>${cur.in} ~ ${cur.out}</b> (수업 시간 길이는 그대로예요)</div>
-    ${st.length ? `${early.length ? `<div class="step">더 일찍</div><div class="chips" style="margin-bottom:10px">${early.map(chip).join("")}</div>` : ""}
-      ${late.length ? `<div class="step">더 늦게</div><div class="chips">${late.map(chip).join("")}</div>` : ""}`
-      : `<div class="empty">바꿀 수 있는 시간이 없어요 (자리가 꽉 찼어요)<br>학원으로 연락 주세요.</div>`}
-    <div class="muted small" style="margin-top:12px;line-height:1.6">수업 <b>${cfg().moveLeadMin}분 전</b>까지 신청할 수 있어요. 그 뒤에 늦게 오면 <b>지각</b>으로 처리돼요.</div>
-    ${mv.start != null ? `<div class="sumbox" style="margin-top:12px">${md(y)}<br>${cur.in} ~ ${cur.out} 👉 <b>${fromMin(mv.start)} ~ ${fromMin(mv.start+dur)}</b></div>` : ""}
-    <button class="btn" style="margin-top:12px" id="mvGo" ${mv.start != null ? "" : "disabled"} onclick="submitMove()">시간 변경 신청</button>
-    <button class="btn ghost" style="margin-top:8px" onclick="closeSheet()">닫기</button>`);
-}
-async function submitMove(){
-  const y = mv.date, cur = classOn(y), s0 = mv.start;
-  if (!moveState(y).ok || !moveStarts(y).includes(s0)) { toast("마감됐거나 자리가 찼어요. 다시 골라주세요"); mv.start = null; moveSheet(); return; }
-  const b = $("#mvGo"); b.disabled = true; b.textContent = "신청 중…";
-  const dur = toMin(cur.out) - toMin(cur.in);
-  const id = db.ref("parent_req/" + S.cur).push().key;
-  const r = { type:"move", sid:me.sid, name:me.name, date:y, fromIn:cur.in, fromOut:cur.out, in:fromMin(s0), out:fromMin(s0+dur), at:Date.now(), status:"new" };
-  const up = {}; up[`parent_req/${S.cur}/${id}`] = r; up[`parent_pub/hold/${y}/${id}`] = { in:r.in, out:r.out };
-  try {
-    await db.ref().update(up); ping("⏰ 수업 시간 변경 신청이 1건 들어왔어요");
-    sheet(`<div style="text-align:center;padding:10px 0 4px"><div style="font-size:44px">✅</div><div class="big" style="margin:8px 0">시간 변경 신청 완료</div>
-      <div class="muted" style="line-height:1.7">${md(y)}<br>${r.fromIn} ~ ${r.fromOut} → <b>${r.in} ~ ${r.out}</b><br>선생님께 바로 전달됐어요.</div></div>
-      <button class="btn" style="margin-top:16px" onclick="closeSheet()">확인</button>`);
-    mv = { date:null, start:null }; render();
-  } catch(e) { console.error(e); toast("신청하지 못했어요. 인터넷 연결을 확인해 주세요"); b.disabled = false; b.textContent = "시간 변경 신청"; }
+<section class="page">
+  <div class="barl"></div><div class="logo"><div>루체<br>수학<small>LUCE MATH</small></div></div>
+  <div class="slogan">학교별 내신 대비 · 소수정예 맞춤 코칭</div>
+  <h1>루체수학<span>입학원서</span></h1>
+  <h2>1. 기본 인적사항 (학생 및 보호자)</h2>
+  <table><colgroup><col style="width:13%"><col style="width:9%"><col style="width:22%"><col style="width:13%"><col style="width:17%"><col style="width:13%"><col style="width:13%"></colgroup>
+    <tr><th>학생 성명</th><td colspan="2">${v(s.name)}</td><th>생년월일</th><td class="c">${v(birth[0])}년 ${v(+birth[1]||"")}월 ${v(+birth[2]||"")}일</td><th>수업 시작일</th><td class="c">${v(a.start||"")}</td></tr>
+    <tr><th>학교</th><td colspan="2">${v(s.school)}</td><th>학년</th><td class="c">${v(s.grade)}</td><th>학생 휴대폰</th><td class="nw">${v(s.phone)}</td></tr>
+    <tr><th>주소</th><td colspan="4">${v(s.address)}</td><th>비상연락처</th><td class="nw">${v(s.emergency)}</td></tr>
+    <tr><th rowspan="3">보호자</th><th class="sub">부</th><td colspan="3">${v(d.f?.name)}</td><th>휴대폰</th><td class="nw">${v(d.f?.phone)}</td></tr>
+    <tr><th class="sub">모</th><td colspan="3">${v(d.m?.name)}</td><th>휴대폰</th><td class="nw">${v(d.m?.phone)}</td></tr>
+    <tr><th class="sub">비고</th><td colspan="3" style="font-size:8pt">${["할머니","할아버지","기타 보호자"].map(x=>`${ck(has(d.o?.rel,x))} ${x}`).join(" &nbsp;")} &nbsp; ${v(d.o?.name)}${d.o?.note?` <span class="v" style="color:#666">· ${esc(d.o.note)}</span>`:""}</td><th>휴대폰</th><td class="nw">${v(d.o?.phone)}</td></tr></table>
+  <p class="note">☞ 미성년자와의 계약은 보호자의 동의가 필요하며, 본원은 보호자로부터 학생 보호 권한을 위임받아 학생을 보호할 의무가 있으므로 보호자의 인적사항을 반드시 기재해 주시기 바랍니다.</p>
+  <h2>2. 참고사항</h2>
+  <table><colgroup><col style="width:18%"><col><col><col><col><col><col style="width:18%"></colgroup>
+    <tr><th rowspan="2">학원등록 동기</th>${motives.map(m=>`<th class="sub">${m}</th>`).join("")}<th class="sub">소개해 주신 분</th></tr>
+    <tr>${motives.map(m=>`<td class="c">${has(d.motive,m)?'<span class="v">○</span>':""}</td>`).join("")}<td class="c">${v(d.referrer)}</td></tr>
+    <tr><th rowspan="2">수학 성적 및<br>학습 이력</th><th class="sub" colspan="2">최근 학교 수학 점수</th><th class="sub" colspan="2">모의고사 수학 (고등)</th><th class="sub" colspan="2">이전 수학 학습</th></tr>
+    <tr><td colspan="2" class="c">${v(d.score)}</td><td colspan="2" class="c">${v(d.mock)}</td><td colspan="2">${v(d.prev)}</td></tr>
+    <tr><th>반명 *</th><td colspan="2">${v(a.cls)}</td><th class="sub">수업 요일·시간 *</th><td colspan="2">${v(a.time)}</td><td class="c" style="font-size:8pt">수강료 * ${v(a.fee)}</td></tr></table>
+  <p class="note">☞ * 표시된 란은 학원에서 기재하는 내용입니다.</p>
+  <h2>3. 학습 현황 및 요청사항</h2>
+  <table><colgroup><col style="width:18%"><col></colgroup>
+    <tr><th>현재 학습 진도</th><td>현행 : ${v(d.cur)} &nbsp; &nbsp; 선행 : ${v(d.adv)} &nbsp; &nbsp; 사용 교재 : ${v(d.book)}</td></tr>
+    <tr><th style="height:14mm">수학 학습 고민</th><td style="line-height:1.9">${["개념 이해","계산 실수","서술형 풀이","응용·심화 문제","학습 습관·숙제","시험 불안","수학에 대한 흥미"].map(w=>`${ck(has(d.worries,w))} ${w}`).join(" &nbsp; ")} &nbsp; ${ck(!!d.worryEtc)} 기타 ( ${v(d.worryEtc)} )</td></tr>
+    <tr><th>희망 진로·진학</th><td>${v(d.career)}</td></tr>
+    <tr><th style="height:37mm">학부모 요청사항</th><td style="vertical-align:top;white-space:pre-wrap;line-height:1.6">${v(d.request)}</td></tr></table>
+  <div class="stamp">${stamp}</div>
+</section>
+<section class="page p2">
+  <div class="barl"></div>
+  <div class="box" style="margin-top:2mm"><span class="tt">4. 개인정보 수집 및 이용 동의</span>
+    <p>${TXT.privacyIntro}</p>
+    <p><b class="k">필수동의</b><br>${TXT.privacyReq}</p>
+    <div class="row"><div><p>① 개인정보 수집 및 이용에 대한 안내</p><ul>${TXT.privacyItems.map(i=>`<li>${i}</li>`).join("")}</ul></div><div class="chk">${yn(c.pReq)}</div></div>
+    <div class="row"><p>② (만 14세 미만 아동의 경우) 법정대리인의 개인정보 제공 및 이용 동의가 필요합니다.</p><div class="chk">${under14 ? yn(c.pUnder14) : "해당 없음 (만 14세 이상)"}</div></div>
+    <p style="margin-top:2.5mm"><b class="k">선택동의</b><br>아래 항목은 동의하지 않으셔도 수강 신청에 제한이 없으며, 동의 후에도 언제든지 철회할 수 있습니다.</p>
+    ${TXT.opt.map(o=>`<div class="row"><p>${o.q}</p><div class="chk">${yn(c[o.k])}</div></div>`).join("")}
+    <p style="margin-top:2.5mm"><b class="k">안내사항</b></p>
+    <p>${TXT.privacyNotice.map(t=>"· "+t).join("<br>")}</p></div>
+  <div class="box"><span class="tt">5. 교습비 반환기준 (「학원의 설립·운영 및 과외교습에 관한 법률 시행령」 제18조 제3항 관련)</span>
+    <table style="margin-top:2mm"><colgroup><col style="width:24%"><col><col></colgroup>
+      <tr><th>수업 시작 전</th><td colspan="2" class="c">이미 납부한 교습비 전액 반환</td></tr>
+      <tr><th rowspan="3">수업 시작 후</th><td class="c">총 교습시간의 1/3 경과 전</td><td class="c">교습비의 2/3 반환</td></tr>
+      <tr><td class="c">총 교습시간의 1/2 경과 전</td><td class="c">교습비의 1/2 반환</td></tr>
+      <tr><td class="c">총 교습시간의 1/2 경과 후</td><td class="c">반환하지 않음</td></tr></table>
+    <p style="margin-top:2mm"><b class="k">필수동의</b></p>
+    ${TXT.refund.map(t=>`<p>${t.replace("{DAY}",day)}</p>`).join("")}
+    <div class="sign">${ck(d.agree?.refund)} 위 교습비 반환기준에 대하여 확인하였습니다. &nbsp; 성명(법정대리인) : <span class="sl">${esc(d.g?.name)}${sigG}</span> (인)</div></div>
+  <div class="box"><span class="tt">6. 학원 내 폭력 및 수업 방해 금지 서약</span>
+    <p>${TXT.pledgeIntro}</p><p style="color:var(--accent)">${TXT.pledge}</p><p>${TXT.pledgeAction}</p>
+    <div class="sign">${ck(d.agree?.pledge)} 학생 성명 : <span class="sl">${esc(s.name)}${sigS}</span> &nbsp; &nbsp; 성명(법정대리인) : <span class="sl">${esc(d.g?.name)}${sigG}</span> (인)</div></div>
+  <div class="foot"><div class="date">위와 같이 입학을 신청합니다. &nbsp; ${esc(date)} &nbsp; 성명(법정대리인) : <span class="sl">${esc(d.g?.name)}${sigG}</span> (인)</div>
+    <div class="name">루체수학 원장 귀하</div></div>
+  <div class="stamp">${stamp}</div>
+</section>
+<section class="page rules">
+  <div class="barl"></div>
+  <h2 style="margin-top:0;font-size:13pt">7. 루체수학 결석 및 보강수업 운영 규정</h2>
+  ${TXT.rules.map(([t,ps])=>`<h3>${t}</h3>${ps.map(p=>`<p>${p}</p>`).join("")}`).join("")}
+  <div class="agree"><div class="t">보강수업 운영 규정 확인 및 동의</div>
+    <p>${ck(d.agree?.makeup)} 본인은 루체수학의 결석 및 보강수업 운영 규정을 충분히 확인하고 이해하였으며, 원활한 수업 운영을 위하여 상기 규정을 준수할 것에 동의합니다.</p>
+    <table><colgroup><col style="width:16%"><col style="width:34%"><col style="width:16%"><col style="width:34%"></colgroup>
+      <tr><td>학생 성명 :</td><td class="line">${esc(s.name)}</td><td style="padding-left:6mm">보호자 성명 :</td><td class="line">${esc(d.g?.name)}${d.g?.rel?` (${esc(d.g.rel)})`:""}</td></tr>
+      <tr><td>작성일 :</td><td class="line">${esc(date)}</td><td style="padding-left:6mm">보호자 서명 :</td><td class="line" style="text-align:right">${sigG}(인)</td></tr></table></div>
+  <div style="text-align:center;margin-top:3mm;font-size:12pt;color:var(--accent);font-weight:500">루체수학</div>
+  <div class="stamp">${stamp}</div>
+</section>`;
 }
 
-/* ---------------- 보강 ---------------- */
-// 보강 규정 제3조: 보강은 결석한 달 안에서만. 달이 지나면 소멸.
-function absencesExpired(){
-  if (!me) return [];
-  const t = today(), thisM = t.slice(0,7), lastM = addDays(thisM + "-01", -1).slice(0,7);
-  const mkOrig = new Set(Object.values(me.mk || {}).map(m => m.orig).filter(Boolean));
-  return Object.entries(me.att || {}).filter(([d, v]) => v === "absent" && d.slice(0,7) === lastM && !mkOrig.has(d)).map(([d]) => d).sort();
+/* =============================== 작성 화면 로직 =============================== */
+const steps = $$("section.step");
+let cur = 0, pads = {}, data = {};
+
+function buildStatic(){
+  $("#steps").innerHTML = steps.map((s,i)=>`<span>${i+1}. ${s.dataset.title}</span>`).join("");
+  $("#privacyText").innerHTML = `<p>${TXT.privacyIntro}</p><h4>필수동의 안내</h4><p>${TXT.privacyReq}</p><ul>${TXT.privacyItems.map(i=>`<li>${i}</li>`).join("")}</ul>`;
+  const ynHTML = (k,q,req) => `<div class="consent" data-c="${k}"><div class="q">${q}${req?'<em>필수</em>':''}</div><div class="yn" data-yn="${k}"><button type="button" data-v="Y">동의함</button><button type="button" data-v="N">동의하지 않음</button></div></div>`;
+  $("#reqConsents").innerHTML = TXT.req.map(r=>ynHTML(r.k,r.q,true)).join("");
+  $("#optConsents").innerHTML = TXT.opt.map(o=>ynHTML(o.k,o.q,false)).join("");
+  $("#privacyNotice").innerHTML = TXT.privacyNotice.map(t=>"· "+t).join("<br>");
+  $("#refundText").innerHTML = TXT.refund.map(t=>`<p>${t.replace("{DAY}", PAYMENT_DAY||"____")}</p>`).join("");
+  $("#pledgeText").innerHTML = `<p>${TXT.pledgeIntro}</p><p class="k">${TXT.pledge}</p><p>${TXT.pledgeAction}</p>`;
+  $("#rulesText").innerHTML = TXT.rules.map(([t,ps])=>`<h4>${t}</h4>${ps.map(p=>`<p>${p}</p>`).join("")}`).join("");
+  $$(".chips[data-multi]").forEach(el => el.innerHTML = el.dataset.opts.split("|").map(o=>`<button type="button" class="chip" data-o="${o}">${o}</button>`).join(""));
 }
-function mkLeftDays(orig){ return mkDatesFor(orig).filter(x => x.n).length; }
-function absencesToMakeup(){
-  if (!me) return [];
-  const t = today(), from = t.slice(0,7) + "-01";
-  const mkOrig = new Set(Object.values(me.mk || {}).map(m => m.orig).filter(Boolean));
-  reqList().filter(r => r.type === "makeup" && active(r)).forEach(r => mkOrig.add(r.orig));
-  const set = new Set();
-  Object.entries(me.att || {}).forEach(([d, v]) => { if (v === "absent" && d >= from) set.add(d); });
-  reqList().filter(r => r.type === "absent" && active(r)).forEach(r => set.add(r.date));
-  return [...set].filter(d => !mkOrig.has(d) && d >= from).sort();
+
+function resetForm(){
+  data = { motive:[], worries:[], consent:{}, agree:{} };
+  $$("[data-k]").forEach(el => { el.value=""; el.classList.remove("invalid"); });
+  $$(".chip").forEach(c=>c.classList.remove("on"));
+  $$(".yn button").forEach(b=>b.className="");
+  $$(".yn").forEach(b=>b.classList.remove("invalid"));
+  $$(".agreebox").forEach(b=>b.classList.remove("on","invalid"));
+  Object.values(pads).forEach(p=>p.clear());
+  $("#msg").classList.remove("show");
+  go(0);
 }
-function cntAt(ymd, m){
-  const slot = fromMin(m); let n = ((cal.load || {})[ymd] || {})[slot] || 0;
-  Object.values(holds[ymd] || {}).forEach(h => { if (toMin(h.in) <= m && m < toMin(h.out)) n++; });
-  return n;
+
+function bindInputs(){
+  $$("input[type=tel]").forEach(el => el.addEventListener("input", () => { el.value = fmtPhone(el.value); }));
+  $$("[data-k]").forEach(el => el.addEventListener("input", () => el.classList.remove("invalid")));
+  $$("[data-k]").forEach(el => el.addEventListener("change", () => { el.classList.remove("invalid"); if(el.dataset.k==="s.birth") updateUnder14(); }));
+  document.addEventListener("click", e => {
+    const chip = e.target.closest(".chip");
+    if (chip){ chip.classList.toggle("on"); return; }
+    const yb = e.target.closest(".yn button");
+    if (yb){ const g=yb.parentElement; $$("button",g).forEach(b=>b.className=""); yb.className = yb.dataset.v==="Y"?"on-y":"on-n"; data.consent[g.dataset.yn]=yb.dataset.v; g.classList.remove("invalid"); return; }
+    const ab = e.target.closest(".agreebox");
+    if (ab){ ab.classList.toggle("on"); ab.classList.remove("invalid"); data.agree[ab.dataset.agree]=ab.classList.contains("on"); return; }
+    const cl = e.target.closest("[data-clear]");
+    if (cl){ pads[cl.dataset.clear].clear(); }
+  });
 }
-function dayWindow(ymd){
-  const c = cfg(), dw = dowOf(ymd);
-  if (holidayOf(ymd)) return { closed:"휴무" };
-  if (dw === "일") { const s = (cal.sundays || {})[ymd]; return s ? { from:toMin(s.from), to:toMin(s.to), cap:+s.cap || c.cap, sun:true } : { closed:"닫힘" }; }
-  if (dw === "토") return { closed:"닫힘" };
-  return { from:toMin(c.wkFrom), to:toMin(c.wkTo), cap:+c.cap };
+
+function updateUnder14(){
+  const birth = $('[data-k="s.birth"]').value; const a = ageOn(birth);
+  const row = $('[data-c="pUnder14"]'); if(!row) return;
+  const show = a !== null && a < 14; row.classList.toggle("hidden", !show);
+  if (!show) delete data.consent.pUnder14;
 }
-function startsFor(ymd, dur){
-  const c = cfg(), W = dayWindow(ymd); if (W.closed) return [];
-  const dw = dowOf(ymd), now = new Date(), nowM = now.getHours()*60 + now.getMinutes();
-  const busy = [];
-  const cls = classOn(ymd); if (cls && (me.att||{})[ymd] !== "absent") busy.push([toMin(cls.in), toMin(cls.out)]);
-  const m = makeupOn(ymd); if (m && m.in) busy.push([toMin(m.in), toMin(m.out)]);
-  reqList().filter(r => r.type === "makeup" && r.mdate === ymd && r.status === "new" && !r.cancel).forEach(r => busy.push([toMin(r.in), toMin(r.out)]));
-  const assist = mm => (c.ttDays || []).includes(dw) && mm >= toMin(c.ttFrom) && mm + 30 <= toMin(c.ttTo);
-  const out = [];
-  for (let s = W.from; s + dur <= W.to; s += 30){
-    if (ymd === today() && s < nowM + c.leadH*60) continue;
-    if (busy.some(([a, b]) => s < b && a < s + dur)) continue;
-    let ok = true, allAssist = true;
-    for (let x = s; x < s + dur; x += 30){ const as = assist(x); if (!as) allAssist = false; if (!as && cntAt(ymd, x) + 1 > W.cap) { ok = false; break; } }
-    if (ok) out.push({ s, assist: allAssist });
-  }
-  return out;
+
+function collect(){
+  const get = k => $(`[data-k="${k}"]`)?.value.trim() || "";
+  const d = {
+    s:{ name:get("s.name"), birth:get("s.birth"), school:get("s.school"), grade:get("s.grade"), phone:get("s.phone"), emergency:get("s.emergency"), address:get("s.address") },
+    f:{ name:get("f.name"), phone:get("f.phone") }, m:{ name:get("m.name"), phone:get("m.phone") },
+    o:{ rel: $$('[data-multi="orel"] .chip.on').map(c=>c.dataset.o), name:get("o.name"), phone:get("o.phone"), note:get("o.note") },
+    motive: $$('[data-multi="motive"] .chip.on').map(c=>c.dataset.o), referrer:get("referrer"),
+    score:get("score"), mock:get("mock"), prev:get("prev"), cur:get("cur"), adv:get("adv"), book:get("book"),
+    worries: $$('[data-multi="worries"] .chip.on').map(c=>c.dataset.o), worryEtc:get("worryEtc"), career:get("career"), request:get("request"),
+    consent:{...data.consent}, agree:{...data.agree},
+    g:{ name:get("g.name"), rel:get("g.rel") }
+  };
+  return d;
 }
-function mkDates(){ return mkDatesFor(mk.orig); }
-// 보강 날짜 달력 (결석한 달 한 달만)
-function mkCalendar(ds){
-  const om = mk.orig.slice(0,7), [Y, M] = om.split("-").map(Number), t = today();
-  const first = new Date(Y, M-1, 1), days = new Date(Y, M, 0).getDate(), map = {};
-  ds.forEach(x => map[x.y] = x);
-  let cells = "";
-  for (let i = 0; i < first.getDay(); i++) cells += `<div class="d out"></div>`;
-  for (let d = 1; d <= days; d++){
-    const y = `${om}-${pad(d)}`, x = map[y], hol = holidayOf(y);
-    let cls = "d", tag = "", ok = x && x.n;
-    if (hol) { cls += " hol"; tag = `<span class="t t-hol">휴무</span>`; }
-    else if (x && x.n) { cls += " cls"; tag = `<span class="t ${x.W.sun ? "t-mk" : "t-present"}">${x.W.sun ? "일요" : "가능"}</span>`; }
-    else if (x && !x.W.closed) tag = `<span class="t t-hol">마감</span>`;
-    if (y === mk.orig) tag = `<span class="t t-absent">결석일</span>`;
-    if (y === t) cls += " today"; if (y === mk.date) cls += " sel pickon";
-    cells += `<button class="${cls}" ${ok ? `onclick="mk.date='${y}';mk.start=null;render()"` : "disabled"}><span>${d}</span>${tag}</button>`;
-  }
-  return `<div class="calhd" style="justify-content:center"><b>${Y}년 ${M}월</b></div>
-    <div class="cal pickcal">${DOW.map((w,i) => `<div class="w ${i===0?"sun":i===6?"sat":""}">${w}</div>`).join("")}${cells}</div>
-    <div class="muted small" style="margin-top:8px">초록 <b>가능</b> 날짜를 누르면 시작 시간이 나와요 · 일요일은 학원에서 열어둔 날만 보여요</div>`;
-}
-function mkDatesFor(orig){
-  const c = cfg(), t = today(), out = [], om = (orig || t).slice(0,7);
-  for (let i = 0; i <= c.ahead; i++){
-    const y = addDays(t, i);
-    if (y.slice(0,7) !== om) continue;          // 결석한 달 안에서만
-    const W = dayWindow(y);
-    if (W.closed && dowOf(y) === "토") continue;
-    if (W.closed && dowOf(y) === "일") continue;
-    out.push({ y, W, n: W.closed ? 0 : startsFor(y, mk.dur || c.minDur).length });
-  }
-  return out;
-}
-function viewMakeup(){
-  const need = absencesToMakeup(), c = cfg();
-  const mine = reqList().filter(r => r.type === "makeup");
-  if (mk.orig && !need.includes(mk.orig)) mk.orig = null;
-  if (!mk.orig && need.length === 1) mk.orig = need[0];
-  const exp = absencesExpired();
-  let body = `<div class="card"><h3>🔁 보강 신청</h3>
-    <div class="sumbox small" style="margin-bottom:12px;line-height:1.7">📌 보강은 <b>결석한 달 안에서만</b> 할 수 있어요 (지나면 소멸)<br>📌 소멸된 보강은 <b>다음 달 이월·환불이 되지 않아요</b><br>📌 수업 시작 <b>${c.leadH}시간 전</b>까지 신청 · 확정된 보강은 변경이 어려워요
-      <button class="linkbtn" onclick="showRules()">환불 규정·보강 규정 자세히 보기 ›</button></div>`;
-  if (!need.length) {
-    body += `<div class="empty">보강이 필요한 결석이 없어요 😊<br>결석이 생기면 여기서 보강 날짜를 잡을 수 있어요.</div></div>`;
-  } else {
-    body += `<div class="step">1. 어떤 결석의 보강인가요?</div>
-      ${need.map(d => { const left = mkLeftDays(d), end = new Date(dOf(d).getFullYear(), dOf(d).getMonth()+1, 0).getDate();
-        return `<button class="pick ${mk.orig===d?"on":""}" onclick="mk.orig='${d}';mk.date=null;mk.start=null;render()"><span class="r"></span><span style="flex:1"><b>${md(d)}</b> 결석
-          <div class="small ${left?"muted":""}" style="${left?"":"color:var(--red)"}">${left ? `${dOf(d).getMonth()+1}월 ${end}일까지 보강 가능` : `이번 달 안에 남은 보강 자리가 없어요 · 학원에 문의해 주세요`}</div></span></button>`; }).join("")}`;
-    if (mk.orig) {
-      const ds = mkDates();
-      if (mk.date && !ds.find(x => x.y === mk.date && x.n)) { mk.date = null; mk.start = null; }
-      body += `<div class="step" style="margin-top:16px">2. 수업 시간</div>
-        <div class="chips">${[c.minDur, c.minDur+30, c.minDur+60].map(d => `<button class="chip ${mk.dur===d?"on":""}" onclick="mk.dur=${d};mk.start=null;render()">${d%60? (d/60|0)+"시간 "+d%60+"분" : d/60+"시간"}</button>`).join("")}</div>
-        <div class="muted small" style="margin-top:6px">보강은 최소 ${c.minDur/60}시간 연속으로 진행돼요</div>
-        <div class="step" style="margin-top:16px">3. 날짜 선택</div>
-        ${mkCalendar(ds)}`;
-      if (mk.date) {
-        const st = startsFor(mk.date, mk.dur);
-        body += `<div class="step" style="margin-top:10px">4. 시작 시간 · ${md(mk.date)}</div>
-          <div class="chips">${st.map(x => `<button class="chip ${mk.start===x.s?"on":""}" onclick="mk.start=${x.s};render()">${fromMin(x.s)} ~ ${fromMin(x.s+mk.dur)}</button>`).join("")}</div>`;
-        if (mk.start != null) body += `<div class="sumbox" style="margin-top:16px"><b>${md(mk.orig)}</b> 결석분 보강<br>👉 <b>${md(mk.date)} ${fromMin(mk.start)} ~ ${fromMin(mk.start+mk.dur)}</b></div>
-          <button class="btn" style="margin-top:12px" id="mkGo" onclick="submitMakeup()">보강 신청하기</button>`;
-      }
+
+function validate(i){
+  const sec = steps[i], errs = [];
+  const bad = el => { el.classList.add("invalid"); return el; };
+  $$("[required]", sec).forEach(el => { if(!el.value.trim()) errs.push(bad(el)); });
+  if (i===0){
+    // 부·모·비고 보호자 중 한 분이라도 성명+휴대폰이 있으면 통과
+    const rows = ["f","m","o"].map(k => ({ n: $(`[data-k="${k}.name"]`), p: $(`[data-k="${k}.phone"]`) }));
+    const ok = rows.some(x => x.n.value.trim() && x.p.value.replace(/\D/g,"").length >= 9);
+    if (!ok){
+      const partial = rows.find(x => x.n.value.trim() || x.p.value.trim()) || rows[1];
+      if (!partial.n.value.trim()) errs.push(bad(partial.n));
+      if (partial.p.value.replace(/\D/g,"").length < 9) errs.push(bad(partial.p));
     }
-    body += `</div>`;
+    const b=$('[data-k="s.birth"]'); if (b.value && (new Date(b.value) > new Date() || ageOn(b.value) > 25)) errs.push(bad(b));
   }
-  if (exp.length) body += `<div class="card"><h3>⌛ 소멸된 보강</h3><div class="small muted" style="line-height:1.7">${exp.map(md).join(", ")} 결석은 보강 기간(결석한 달)이 지나 규정에 따라 소멸됐어요. 사정이 있었다면 학원으로 문의해 주세요.</div></div>`;
-  body += `<div class="card"><h3>📋 보강 신청 내역</h3>${mine.length ? mine.map(reqItem).join("") : `<div class="empty">아직 신청 내역이 없어요</div>`}</div>`;
-  return body;
-}
-async function submitMakeup(){
-  const b = $("#mkGo"); if (b) { b.disabled = true; b.textContent = "신청 중…"; }
-  const ok = startsFor(mk.date, mk.dur).find(x => x.s === mk.start);
-  if (!ok) { toast("방금 그 시간이 마감됐어요. 다른 시간을 골라주세요"); mk.start = null; render(); return; }
-  const id = db.ref("parent_req/" + S.cur).push().key;
-  const r = { type:"makeup", sid:me.sid, name:me.name, orig:mk.orig, mdate:mk.date, in:fromMin(mk.start), out:fromMin(mk.start+mk.dur), at:Date.now(), status:"new" };
-  const up = {}; up[`parent_req/${S.cur}/${id}`] = r; up[`parent_pub/hold/${mk.date}/${id}`] = { in:r.in, out:r.out };
-  try {
-    await db.ref().update(up);
-    ping("🔁 보강 신청이 1건 들어왔어요");
-    sheet(`<div style="text-align:center;padding:10px 0 4px"><div style="font-size:44px">✅</div><div class="big" style="margin:8px 0">보강 신청 완료</div>
-      <div class="muted" style="line-height:1.7">${md(r.mdate)} ${r.in} ~ ${r.out}<br>선생님께 바로 전달됐어요.</div></div>
-      <button class="btn" style="margin-top:16px" onclick="closeSheet()">확인</button>`);
-    clearDraft("mk"); render();
-  } catch(e) { console.error(e); toast("신청하지 못했어요. 인터넷 연결을 확인해 주세요"); if (b) { b.disabled = false; b.textContent = "보강 신청하기"; } }
-}
-
-/* ---------------- 결석 ---------------- */
-const nowMin = () => { const n = new Date(); return n.getHours()*60 + n.getMinutes(); };
-// 결석 신청 가능 여부: 수업일 + 아직 결석 처리 안 됨 + (당일이면) 수업 2시간 전까지
-function absentState(y){
-  const I = dayInfo(y), slot = I.m && I.m.in ? I.m : I.c, t = today();
-  if (!slot) return { ok:false };
-  if (I.att === "absent" || I.pendAb) return { ok:false, slot, tag:"결석" };
-  if (y < t || y > addDays(t, 62)) return { ok:false, slot };
-  if (y === t && toMin(slot.in) - cfg().leadH*60 <= nowMin()) return { ok:false, slot, tag:"마감" };
-  return { ok:true, slot, mk: !!(I.m && I.m.in) };
-}
-let abMonth = null;
-function absentCalendar(){
-  const t = today(); if (!abMonth) abMonth = (ab.date || t).slice(0,7);
-  const [Y, M] = abMonth.split("-").map(Number);
-  const first = new Date(Y, M-1, 1), days = new Date(Y, M, 0).getDate();
-  const minM = t.slice(0,7), maxM = addDays(t, 62).slice(0,7);
-  let cells = "";
-  for (let i = 0; i < first.getDay(); i++) cells += `<div class="d out"></div>`;
-  for (let d = 1; d <= days; d++){
-    const y = `${Y}-${pad(M)}-${pad(d)}`, A = absentState(y), hol = holidayOf(y);
-    let cls = "d", tag = "", dis = !A.ok;
-    if (hol) { cls += " hol"; tag = `<span class="t t-hol">휴무</span>`; }
-    else if (A.slot) { cls += A.ok ? " cls" : ""; tag = A.tag ? `<span class="t ${A.tag==="결석"?"t-absent":"t-hol"}">${A.tag}</span>` : `<span class="t ${A.mk?"t-mk":"t-cls"}">${A.mk?"보강":A.slot.in}</span>`; }
-    if (y === t) cls += " today"; if (y === ab.date) cls += " sel pickon";
-    cells += `<button class="${cls}" ${dis ? "disabled" : `onclick="ab.date='${y}';render()"`}><span>${d}</span>${tag}</button>`;
+  if (i===2){
+    TXT.req.forEach(r => { const row=$(`[data-c="${r.k}"]`); if(row.classList.contains("hidden")) return;
+      if (!data.consent[r.k]) errs.push(bad($(`[data-yn="${r.k}"]`)));
+      else if (data.consent[r.k]==="N") { errs.push(bad($(`[data-yn="${r.k}"]`))); errs.reqRefused=true; } });
+    TXT.opt.forEach(o => { if(!data.consent[o.k]) errs.push(bad($(`[data-yn="${o.k}"]`))); });
   }
-  return `<div class="calhd"><button ${abMonth <= minM ? "disabled" : ""} onclick="abMove(-1)">‹</button><b>${Y}년 ${M}월</b><button ${abMonth >= maxM ? "disabled" : ""} onclick="abMove(1)">›</button></div>
-    <div class="cal pickcal">${DOW.map((w,i) => `<div class="w ${i===0?"sun":i===6?"sat":""}">${w}</div>`).join("")}${cells}</div>
-    <div class="muted small" style="margin-top:8px">노란 날(수업일)을 눌러 고르세요 · 당일 결석은 수업 시작 <b>${cfg().leadH}시간 전</b>까지 신청할 수 있어요</div>`;
+  if (i===3 || i===4) $$(".agreebox", sec).forEach(b => { if(!b.classList.contains("on")) errs.push(bad(b)); });
+  if (i===5){ if(pads.padG.isEmpty()) errs.push(bad($("#padG"))); if(pads.padS.isEmpty()) errs.push(bad($("#padS"))); }
+  const msg = $("#msg");
+  if (errs.length){
+    msg.textContent = errs.reqRefused ? "필수 개인정보 수집·이용에 동의하지 않으시면 수강 신청이 어렵습니다. 궁금하신 점은 선생님께 문의해 주세요."
+      : i===2 ? "각 항목마다 ‘동의함’ 또는 ‘동의하지 않음’을 선택해 주세요."
+      : i===0 && !errs.some(e=>e.hasAttribute("required")) ? "부·모 중 한 분(또는 비고란 보호자)의 성명과 휴대폰 번호를 입력해 주세요."
+      : "빨간색으로 표시된 항목을 확인해 주세요.";
+    msg.classList.add("show"); errs[0].scrollIntoView({behavior:"smooth", block:"center"});
+    return false;
+  }
+  msg.classList.remove("show"); return true;
 }
-function abMove(n){ const [Y,M] = abMonth.split("-").map(Number); const d = new Date(Y, M-1+n, 1); abMonth = `${d.getFullYear()}-${pad(d.getMonth()+1)}`; render(); }
-function viewAbsent(){
-  const mine = reqList().filter(r => r.type === "absent");
-  if (ab.date && !absentState(ab.date).ok) ab.date = null;
-  return `<div class="card"><h3>🙋 결석 신청</h3>
-    <div class="step">1. 결석하는 날</div>
-    ${absentCalendar()}
-    <div class="step" style="margin-top:12px">2. 사유</div>
-    <div class="chips">${REASONS.map(r => `<button class="chip ${ab.reason===r?"on":""}" onclick="ab.reason='${r}';render()">${r}</button>`).join("")}</div>
-    <textarea id="abMemo" style="margin-top:10px" placeholder="선생님께 전할 말 (선택)">${esc(ab.memo||"")}</textarea>
-    ${ab.date ? `<div class="sumbox" style="margin-top:12px">📌 <b>${md(ab.date)}</b> ${absentState(ab.date).slot?.in || ""} 수업 결석</div>` : ""}
-    <button class="btn" style="margin-top:12px" id="abGo" ${ab.date && ab.reason ? "" : "disabled"} onclick="submitAbsent()">결석 신청하기</button>
-    <div class="muted small" style="margin-top:10px;line-height:1.6">결석한 수업의 보강은 <b>결석한 달 안에</b> <b>보강</b> 탭에서 직접 잡을 수 있어요. 달이 지나면 보강은 소멸돼요.</div>
-  </div>
-  <div class="card"><h3>📋 결석 신청 내역</h3>${mine.length ? mine.map(reqItem).join("") : `<div class="empty">아직 신청 내역이 없어요</div>`}</div>`;
+
+function go(i){
+  cur = i;
+  steps.forEach((s,k)=>s.classList.toggle("hidden", k!==i));
+  $$("#steps span").forEach((s,k)=>{ s.className = k===i?"on":k<i?"done":""; });
+  $("#btnPrev").style.visibility = i===0?"hidden":"visible";
+  const last = i===steps.length-1;
+  $("#btnNext").textContent = last ? "작성 완료" : "다음"; $("#btnNext").classList.toggle("submit", last);
+  if (i===2) updateUnder14();
+  if (last){
+    const d = collect();
+    $("#today").textContent = todayStr();
+    $("#summary").innerHTML = `<div><b>학생</b>${esc(d.s.name)} (${esc(d.s.school)} ${esc(d.s.grade)})</div><div><b>보호자</b>${esc([d.f.name&&"부 "+d.f.name+" "+d.f.phone, d.m.name&&"모 "+d.m.name+" "+d.m.phone, d.o.name&&(d.o.rel[0]||"보호자")+" "+d.o.name+" "+d.o.phone].filter(Boolean).join(" / "))}</div><div><b>동의 내용</b>개인정보 필수 동의 · 교습비 반환기준 확인 · 서약 · 보강 규정 동의</div>`;
+    const g=$('[data-k="g.name"]'); if(!g.value) g.value = d.m.name || d.f.name || d.o.name || "";
+    const r=$('[data-k="g.rel"]'); if(!r.value) r.value = g.value===d.m.name&&d.m.name?"모":g.value===d.f.name&&d.f.name?"부":g.value===d.o.name&&d.o.name?(d.o.rel.find(x=>x!=="기타 보호자")||"기타 보호자"):"";
+    requestAnimationFrame(()=>{ pads.padG.ensure(); pads.padS.ensure(); });
+  }
+  $("#main").scrollTop = 0; window.scrollTo(0,0);
 }
-document.addEventListener("input", e => { if (e.target.id === "abMemo") { ab.memo = e.target.value; saveDraft(); } });
-document.addEventListener("visibilitychange", () => { if (document.hidden) saveDraft(); });
-window.addEventListener("pagehide", saveDraft);
-async function submitAbsent(){
-  if (!absentState(ab.date).ok) { toast(`신청 마감됐어요 (수업 ${cfg().leadH}시간 전까지). 학원으로 연락 주세요`); ab.date = null; render(); return; }
-  const b = $("#abGo"); b.disabled = true; b.textContent = "신청 중…";
-  const id = db.ref("parent_req/" + S.cur).push().key, d = ab.date;
-  const r = { type:"absent", sid:me.sid, name:me.name, date:d, reason:ab.reason, memo:(ab.memo||"").trim().slice(0,300), at:Date.now(), status:"new" };
+
+async function submit(){
+  const btn=$("#btnNext"); btn.disabled=true; btn.textContent="저장 중…";
+  const d = collect();
+  d.sig = { g: pads.padG.toPNG(), s: pads.padS.toPNG() };
+  d.signedDate = todayStr(); d.clientAt = new Date().toISOString(); d.formVersion = FORM_VERSION;
+  d.device = navigator.userAgent.slice(0,180); d.academy = {}; d.status = "new";
+  let queued = false;
+  try { await Promise.race([store.add(d), new Promise((_,rej)=>setTimeout(()=>rej(new Error("timeout")),15000))]); }
+  catch(e){ console.error(e); const q=JSON.parse(localStorage.getItem(LS_QUEUE)||"[]"); q.push(d); localStorage.setItem(LS_QUEUE, JSON.stringify(q)); queued = true; }
+  btn.disabled=false;
+  $("#doneText").innerHTML = queued
+    ? "작성해 주셔서 감사합니다.<br><span style='color:#C0392B;font-size:15px'>인터넷 연결이 불안정해 이 아이패드에 임시 보관했습니다.<br>연결되면 자동으로 전송됩니다.</span>"
+    : "작성해 주셔서 감사합니다.<br>아이패드를 선생님께 전달해 주세요.";
+  resetForm();               // 다음 학부모가 이전 내용을 볼 수 없도록 즉시 초기화
+  $("#done").classList.remove("hidden");
+  clearTimeout(submit._t); submit._t = setTimeout(()=>$("#done").classList.add("hidden"), AUTO_RESET_SEC*1000);
+}
+
+/* =============================== 관리자 화면 =============================== */
+let docs = [], curDoc = null;
+async function showAdmin(){
+  $("#app").classList.add("hidden"); $("#admin").classList.remove("hidden"); $("#cornerAdmin").classList.add("hidden");
+  if (DEMO){ document.body.insertAdjacentHTML("afterbegin", `<div class="demo">⚠ 테스트 모드: 이 기기에 저장된 원서만 보입니다.</div>`); return loadList(); }
+  const f = await initFirebase();
+  f.au.onAuthStateChanged(f.auth, u => { if (u) { $("#login").classList.add("hidden"); loadList(); } else { $("#login").classList.remove("hidden"); $("#list").classList.add("hidden"); $("#detail").classList.add("hidden"); } });
+}
+async function doLogin(){
+  const f = await initFirebase(); const m=$("#lgMsg");
+  try { await f.au.signInWithEmailAndPassword(f.auth, $("#lgEmail").value.trim(), $("#lgPw").value); m.classList.remove("show"); }
+  catch(e){ m.textContent="로그인에 실패했습니다. 이메일과 비밀번호를 확인해 주세요."; m.classList.add("show"); }
+}
+async function loadList(){
+  $("#list").classList.remove("hidden"); $("#detail").classList.add("hidden");
+  try { docs = await store.list(); } catch(e){ console.error(e); toast("목록을 불러오지 못했습니다 (권한 또는 네트워크 확인)"); docs=[]; }
+  renderRows();
+  const want = new URLSearchParams(location.search).get("id");
+  if (want && !loadList._opened){ loadList._opened = true; openDetail(want); }
+}
+function lvTag(d){
+  const l = d.level || {}; if (!l.date && l.score === "" && !l.grade) return "";
+  if (l.score !== "" && l.score != null) return `<div style="font-size:12px;color:var(--accent);margin-top:2px">📝 레테 ${esc(l.score)}/${esc(l.total||100)}${l.grade?` · ${esc(l.grade)}`:""}</div>`;
+  return l.date ? `<div style="font-size:12px;color:#B07A1E;margin-top:2px">📝 레테 예정 ${esc(l.date.slice(5).replace("-","/"))}</div>` : "";
+}
+function renderRows(){
+  const q = $("#search").value.trim();
+  const rows = docs.filter(d => !q || [d.s?.name, d.f?.name, d.m?.name, d.g?.name].some(x => (x||"").includes(q)));
+  $("#emptyList").classList.toggle("hidden", rows.length>0);
+  $("#rows").innerHTML = rows.map(d => `<tr data-id="${esc(d.id)}"><td>${esc((d.submittedAt||"").slice(0,10))}</td><td><b>${esc(d.s?.name)}</b>${lvTag(d)}</td><td>${esc(d.s?.school)} ${esc(d.s?.grade)}</td><td>${esc(d.g?.name)}${d.g?.rel?` (${esc(d.g.rel)})`:""}</td><td>${esc(d.m?.phone||d.f?.phone)}</td><td>${esc(d.academy?.cls||"")}</td><td>${d.status==="new"?'<span class="tag new">신규</span>':d.status==="registered"?'<span class="tag" style="background:#E3F1DA;color:#4C7A2E">등록완료</span>':d.status==="consult"?'<span class="tag" style="background:#ECE6F8;color:#5B3FA8">상담만</span>':'<span class="tag">확인</span>'}</td></tr>`).join("");
+}
+function openDetail(id){
+  curDoc = docs.find(d=>d.id===id); if(!curDoc) return;
+  $("#list").classList.add("hidden"); $("#detail").classList.remove("hidden");
+  $("#dTitle").textContent = `${curDoc.s?.name} 입학원서`;
+  const a = curDoc.academy||{};
+  $("#aStart").value=a.start||""; $("#aClass").value=a.cls||""; $("#aTime").value=a.time||""; $("#aFee").value=a.fee||""; $("#aMemo").value=curDoc.memo||"";
+  const lv = curDoc.level || {};
+  $("#lvDate").value = lv.date || ""; $("#lvScope").value = lv.scope || ""; $("#lvScore").value = lv.score ?? ""; $("#lvTotal").value = lv.total || 100;
+  $("#lvRec").value = lv.rec || ""; $("#lvNote").value = lv.note || "";
+  $$("#lvGrade button").forEach(b => b.classList.toggle("on", b.dataset.g === lv.grade));
+  renderMeta();
+  renderPreview(); Ink.load(curDoc);
+  if (curDoc.status==="new" || !curDoc.status){ store.update(id,{status:"seen"}).catch(()=>{}); curDoc.status="seen"; }
+}
+function renderMeta(){
+  $("#dMeta").innerHTML = (curDoc.status==="registered" ? `<b style="color:#4C7A2E">학생 현황에 등록됨 (학생 #${esc(curDoc.studentId)})</b><br>` : curDoc.status==="consult" ? `<b style="color:#5B3FA8">상담만 받음</b>${curDoc.consultMemo?` · ${esc(curDoc.consultMemo)}`:""}<br>` : `<b style="color:var(--accent)">아직 학생 현황에 등록 전</b><br>`) + `제출: ${esc((curDoc.submittedAt||"").replace("T"," ").slice(0,19))}<br>양식 버전: ${esc(curDoc.formVersion)}<br>기기: ${esc((curDoc.device||"").slice(0,60))}…` +
+    (curDoc.editedAt ? `<br><b style="color:#8A733F">✏️ 원장 수정: ${new Date(curDoc.editedAt).toLocaleString("ko-KR")}</b>` : "");
+}
+function renderPreview(){
+  const pv = $("#preview"); pv.innerHTML = `<div class="doc">${docHTML(curDoc)}</div>`;
+  const fit = () => { const w = pv.clientWidth - 32, pageW = 210*3.7795; const s = Math.min(1, w/pageW); const dd=$(".doc",pv); dd.style.transform=`scale(${s})`; dd.style.height = (297*3.7795*3+36)*s+"px"; dd.style.width=pageW+"px"; };
+  fit(); window.onresize = fit;
+}
+/* =============================== 🤖 상담 가이드 (ChatGPT에 붙여넣기) ===============================
+   이름·생년월일·연락처·주소·보호자 이름은 넣지 않습니다. 학습 정보만 담아 복사합니다. */
+function aiPrompt(d){
+  const L = (label, v) => { v = Array.isArray(v) ? v.join(", ") : (v || "").toString().trim(); return v ? `- ${label}: ${v}` : null; };
+  const memo = (d.memo || "").trim();
+  return [
+    "나는 서울 성신여대입구역 근처에서 초·중·고 소수정예 수학 교습소(학교별 내신 대비, 맞춤 코칭)를 운영하는 원장이야.",
+    "아래는 신규 상담 학생의 입학원서 내용이야. (개인정보는 빼고 학습 정보만 적었어)",
+    "",
+    "[학생 정보]",
+    L("학교·학년", [d.s?.school, d.s?.grade].filter(Boolean).join(" ")),
+    L("등록 동기", d.motive), L("소개 경로", d.referrer ? "지인 소개" : ""),
+    L("최근 학교 수학 점수", d.score), L("모의고사 수학", d.mock), L("이전 수학 학습", d.prev),
+    L("현행 진도", d.cur), L("선행 진도", d.adv), L("사용 교재", d.book),
+    L("수학 학습 고민", d.worries), L("기타 고민", d.worryEtc), L("희망 진로·진학", d.career),
+    L("학부모 요청사항", d.request),
+    d.level && (d.level.score !== "" && d.level.score != null) ? "\n[레벨테스트]\n" + [L("범위", d.level.scope), L("점수", d.level.score + " / " + (d.level.total || 100)), L("수준 판정", d.level.grade), L("추천 반·진도", d.level.rec), L("코멘트", d.level.note)].filter(Boolean).join("\n") : null,
+    memo ? "\n[원장 메모]\n" + memo : null,
+    "",
+    "이 학생과 학부모 상담을 어떻게 진행할지 가이드를 만들어줘. 아래 순서로, 상담 중에 바로 볼 수 있게 짧고 구체적으로.",
+    "1. 한눈에 보는 학생 요약 (3줄)",
+    "2. 예상 수준과 주의할 점 (점수·진도·고민을 근거로)",
+    "3. 상담 때 물어볼 질문 8개 (학생용 / 학부모용 나눠서)",
+    "4. 레벨테스트 추천 범위와 확인할 포인트",
+    "5. 추천 수업 방향 (현행·선행 비중, 첫 1~2개월 계획)",
+    "6. 학부모 응대 포인트 (요청사항에 대한 답변, 걱정을 덜어줄 말)",
+    "7. 등록을 권할 때 강조할 점과 피해야 할 말",
+    "정보가 부족한 부분은 추측하지 말고 '상담 때 확인 필요'라고 표시해줘."
+  ].filter(x => x !== null).join("\n");
+}
+function openAI(){
+  if (!curDoc) return;
+  const ov = document.createElement("div"); ov.className = "edov"; ov.id = "aiov";
+  ov.innerHTML = `<div class="edbox"><h2>🤖 상담 가이드 만들기</h2>
+    <div style="font-size:13.5px;color:#777;line-height:1.7;margin-bottom:10px">① <b>복사하고 ChatGPT 열기</b>를 누르세요 &nbsp;② ChatGPT 입력창에 <b>붙여넣기</b>(⌘V 또는 길게 눌러 붙여넣기) 후 전송<br>
+    이름·연락처·주소는 빠져 있어요. 아래 내용은 보내기 전에 자유롭게 고쳐도 돼요.</div>
+    <textarea id="aiTxt" style="min-height:360px;font-size:13.5px;line-height:1.6">${esc(aiPrompt(curDoc))}</textarea>
+    <div class="ft"><button class="btn ghost" id="aiClose">닫기</button><button class="btn ghost" id="aiCopy">📋 복사만</button><button class="btn" id="aiGo">복사하고 ChatGPT 열기</button></div></div>`;
+  document.body.appendChild(ov);
+  const copy = async () => {
+    const t = $("#aiTxt", ov);
+    try { await navigator.clipboard.writeText(t.value); return true; }
+    catch(e){ t.focus(); t.select(); t.setSelectionRange(0, t.value.length); try { return document.execCommand("copy"); } catch(_) { return false; } }
+  };
+  $("#aiClose", ov).onclick = () => ov.remove();
+  ov.addEventListener("click", e => { if (e.target === ov) ov.remove(); });
+  $("#aiCopy", ov).onclick = async () => toast(await copy() ? "복사했어요. ChatGPT에 붙여넣기 하세요" : "복사가 안 됐어요. 글을 길게 눌러 전체 선택 후 복사해 주세요");
+  $("#aiGo", ov).onclick = async () => {
+    const w = window.open("https://chatgpt.com/", "_blank");   // 클릭 직후 열어야 팝업이 막히지 않음
+    const ok = await copy();
+    toast(ok ? "복사했어요. ChatGPT 입력창에 붙여넣기 하세요" : "복사가 안 됐어요. 글을 길게 눌러 전체 선택 후 복사해 주세요");
+    if (!w) toast("새 창이 막혔어요. chatgpt.com을 직접 열어 붙여넣기 해주세요");
+  };
+}
+
+/* =============================== 원서 내용 수정 =============================== */
+const ED_FIELDS = [
+  ["학생", [["s.name","학생 성명"],["s.birth","생년월일","date"],["s.school","학교"],["s.grade","학년"],["s.phone","학생 휴대폰"],["s.emergency","비상 연락처"],["s.address","주소","full"]]],
+  ["보호자", [["f.name","부 성명"],["f.phone","부 휴대폰"],["m.name","모 성명"],["m.phone","모 휴대폰"],
+             ["o.rel","비고 보호자","chips","할머니|할아버지|기타 보호자"],["o.name","보호자 성명"],["o.phone","보호자 휴대폰"],["o.note","비고 내용","full"]]],
+  ["참고사항 · 학습 현황", [["motive","등록 동기","chips","맘카페|블로그·검색|학생 소개|학부모 소개|기타"],["referrer","소개해 주신 분","full"],
+             ["score","최근 학교 수학 점수"],["mock","모의고사 수학"],["prev","이전 수학 학습","full"],["cur","현행"],["adv","선행"],["book","사용 교재","full"],
+             ["worries","학습 고민","chips","개념 이해|계산 실수|서술형 풀이|응용·심화 문제|학습 습관·숙제|시험 불안|수학에 대한 흥미"],
+             ["worryEtc","기타 고민","full"],["career","희망 진로·진학","full"],["request","학부모 요청사항","area"]]]
+];
+const edGet = (d, k) => k.split(".").reduce((o, x) => (o || {})[x], d);
+function openEdit(){
+  if (!curDoc) return;
+  const f = ([k, label, type, opts]) => {
+    const v = edGet(curDoc, k);
+    if (type === "chips") { const on = Array.isArray(v) ? v : []; const all = [...new Set([...opts.split("|"), ...on])];
+      return `<div class="full"><label class="f">${label}</label><div class="ch" data-ek="${k}">${all.map(o => `<button type="button" class="${on.includes(o)?"on":""}" data-o="${esc(o)}">${esc(o)}</button>`).join("")}</div></div>`; }
+    if (type === "area") return `<div class="full"><label class="f">${label}</label><textarea data-ek="${k}" style="min-height:90px">${esc(v||"")}</textarea></div>`;
+    return `<div class="${type==="full"?"full":""}"><label class="f">${label}</label><input type="${type==="date"?"date":"text"}" data-ek="${k}" value="${esc(v||"")}"></div>`;
+  };
+  const ov = document.createElement("div"); ov.className = "edov"; ov.id = "edov";
+  ov.innerHTML = `<div class="edbox"><h2>✏️ ${esc(curDoc.s?.name||"")} 원서 내용 수정</h2>
+    <div style="font-size:13px;color:#999">동의 내용과 서명은 바꿀 수 없어요. 수정 기록은 원서 정보 아래에 남아요.</div>
+    ${ED_FIELDS.map(([t, fs]) => `<h3>${t}</h3><div class="g">${fs.map(f).join("")}</div>`).join("")}
+    <div class="ft"><button class="btn ghost" id="edCancel">취소</button><button class="btn" id="edSave">수정 저장</button></div></div>`;
+  document.body.appendChild(ov);
+  $$(".ch button", ov).forEach(b => b.onclick = () => b.classList.toggle("on"));
+  $("#edCancel", ov).onclick = () => ov.remove();
+  ov.addEventListener("click", e => { if (e.target === ov) ov.remove(); });
+  $("#edSave", ov).onclick = saveEdit;
+}
+async function saveEdit(){
+  const ov = $("#edov"); if (!ov) return;
+  const patch = {}, changed = [];
+  const put = (k, v) => { const [a, b] = k.split(".");
+    if (b) { patch[a] = patch[a] || { ...(curDoc[a] || {}) }; patch[a][b] = v; } else patch[a] = v; };
+  $$("[data-ek]", ov).forEach(el => {
+    const k = el.dataset.ek;
+    const v = el.classList.contains("ch") ? $$("button.on", el).map(b => b.dataset.o) : el.value.trim();
+    const old = edGet(curDoc, k);
+    if (JSON.stringify(Array.isArray(v) ? v : v || "") !== JSON.stringify(Array.isArray(old) ? old : (Array.isArray(v) ? [] : old || ""))) changed.push(k);
+    put(k, v);
+  });
+  if (!patch.s?.name) { toast("학생 성명은 비워둘 수 없어요"); return; }
+  if (!changed.length) { ov.remove(); toast("바뀐 내용이 없어요"); return; }
+  patch.editedAt = Date.now();
+  patch.editLog = [...(curDoc.editLog || []), { at: patch.editedAt, keys: changed }].slice(-30);
   try {
-    await db.ref(`parent_req/${S.cur}/${id}`).set(r);
-    ping("🙋 결석 신청이 1건 들어왔어요");
-    clearDraft("ab"); render();
-    sheet(`<div style="text-align:center;padding:10px 0 4px"><div style="font-size:44px">✅</div><div class="big" style="margin:8px 0">결석 신청 완료</div>
-      <div class="muted" style="line-height:1.7">${md(d)} 결석이 선생님께 전달됐어요.<br>보강은 <b>${dOf(d).getMonth()+1}월 안에</b> 잡아야 해요. 지금 잡아둘까요?</div></div>
-      <button class="btn" style="margin-top:16px" onclick="closeSheet();mk.orig='${d}';go('mk')">🔁 보강 날짜 잡기</button>
-      <button class="btn ghost" style="margin-top:8px" onclick="closeSheet()">나중에 할게요</button>`);
-  } catch(e) { console.error(e); toast("신청하지 못했어요. 인터넷 연결을 확인해 주세요"); b.disabled = false; b.textContent = "결석 신청하기"; }
+    await store.update(curDoc.id, patch); Object.assign(curDoc, patch); ov.remove();
+    $("#dTitle").textContent = `${curDoc.s?.name} 입학원서`; renderPreview(); renderRows(); renderMeta();
+    toast("원서 내용을 수정했습니다");
+    if (EMBED) { try { parent.postMessage({ type: "enroll-saved" }, "*"); } catch(e) {} }
+  } catch(e){ console.error(e); toast("수정하지 못했습니다 (인터넷 확인)"); }
 }
 
-/* ---------------- 신청 내역 공통 ---------------- */
-function reqItem(r){
-  const st = r.cancel && r.status !== "canceled" ? ["취소 요청됨","p-cancel"] : ({ new:["접수 중","p-new"], applied:["확정","p-ok"], rejected:["반려","p-no"], canceled:["취소됨","p-cancel"] }[r.status] || ["접수 중","p-new"]);
-  const what = r.type === "makeup" ? `${md(r.mdate)} ${r.in} ~ ${r.out}` : r.type === "move" ? `${md(r.date)} ⏰ ${r.in} ~ ${r.out}` : `${md(r.date)} 결석`;
-  const sub = r.type === "makeup" ? `${mdShort(r.orig)} 결석분 보강` : r.type === "move" ? `수업 시간 변경 (원래 ${r.fromIn} ~ ${r.fromOut})` : `${esc(r.reason||"")}${r.memo ? " · " + esc(r.memo) : ""}`;
-  const d = r.type === "makeup" ? r.mdate : r.date;
-  const canCancel = !r.cancel && d >= today() && (r.status === "new" || (r.status === "applied" && r.type === "absent"));
-  const fixedMk = r.type === "makeup" && r.status === "applied" && !r.cancel && d >= today();
-  return `<div class="item"><div class="bd"><div class="tt">${what}</div><div class="muted small" style="margin-top:2px">${sub}</div>
-    ${r.note ? `<div class="small" style="margin-top:4px;color:var(--accent)">💬 선생님: ${esc(r.note)}</div>` : ""}
-    ${fixedMk ? `<div class="small muted" style="margin-top:4px">확정된 보강은 변경·취소가 어려워요. 꼭 필요하면 학원으로 연락 주세요</div>` : ""}</div>
-    <div style="text-align:right"><span class="pill ${st[1]}">${st[0]}</span>${canCancel ? `<div><button class="btn sm danger" style="margin-top:6px" onclick="cancelReq('${r.id}')">취소</button></div>` : ""}</div></div>`;
+async function saveAdmin(){
+  const sc = $("#lvScore").value.trim();
+  const level = { date:$("#lvDate").value, scope:$("#lvScope").value.trim(), score: sc === "" ? "" : Number(sc), total: Number($("#lvTotal").value) || 100,
+    grade: ($("#lvGrade button.on") || {}).dataset?.g || "", rec:$("#lvRec").value.trim(), note:$("#lvNote").value.trim() };
+  const patch = { academy:{ start:$("#aStart").value, cls:$("#aClass").value.trim(), time:$("#aTime").value.trim(), fee:$("#aFee").value.trim() }, memo:$("#aMemo").value, memoAt: Date.now(), level };
+  try { await store.update(curDoc.id, patch); Object.assign(curDoc, patch); renderPreview(); toast("저장했습니다"); if (EMBED) { try { parent.postMessage({ type: "enroll-saved" }, "*"); } catch(e) {} } } catch(e){ console.error(e); toast("저장하지 못했습니다"); }
 }
-async function cancelReq(id){
-  if (!confirm("이 신청을 취소할까요?")) return;
-  try { await db.ref(`parent_req/${S.cur}/${id}/cancel`).set(Date.now()); ping("↩️ 신청 취소가 1건 들어왔어요"); toast("취소를 요청했어요"); }
-  catch(e) { toast("취소하지 못했어요. 인터넷 연결을 확인해 주세요"); }
+function printDoc(){
+  $("#printArea").innerHTML = `<div class="doc">${docHTML(curDoc)}</div>`;
+  const old = document.title; document.title = `루체수학_입학원서_${curDoc.s?.name||""}_${(curDoc.submittedAt||"").slice(0,10)}`;
+  setTimeout(()=>{ window.print(); document.title = old; }, 150);
 }
-
-/* ---------------- 관리 ---------------- */
-function viewSet(){
-  const d = me.days || {}, dl = ["월","화","수","목","금","토","일"].filter(x => d[x]);
-  const up = (me.daysHist || []).find(h => h.from > today());
-  return `${awardCard()}<div class="card"><h3>👤 학생 정보</h3>
-    <div style="line-height:1.9"><b style="font-size:18px">${esc(me.name)}</b> <span class="muted">${esc([me.school, me.grade].filter(Boolean).join(" "))}</span><br>
-    ${dl.length ? dl.map(x => `${x} ${d[x].in} ~ ${d[x].out}`).join("<br>") : "등록된 수업 시간이 없어요"}</div>
-    ${up ? `<div class="sumbox small" style="margin-top:10px">📌 ${md(up.from)}부터 시간표가 바뀌어요<br>${["월","화","수","목","금","토","일"].filter(x => up.days[x]).map(x => `${x} ${up.days[x].in} ~ ${up.days[x].out}`).join(", ")}</div>` : ""}
-  </div>
-  ${feeCard()}
-  ${periodCard()}
-  <div class="card"><h3>📜 규정 안내</h3><div class="small muted" style="line-height:1.7;margin-bottom:10px">교습비 환불 기준과 결석·보강 운영 규정이에요.</div>
-    <button class="btn ghost" onclick="showRules()">환불 규정·보강 규정 보기</button></div>
-  <div class="card"><h3>👨‍👩‍👧 자녀</h3>
-    ${S.kids.map(k => `<button class="pick ${k.h===S.cur?"on":""}" onclick="switchKid('${k.h}')"><span class="r"></span><b>${esc(k.name)}</b></button>`).join("")}
-    <button class="btn ghost" onclick="addKid()">＋ 다른 자녀 추가</button>
-  </div>
-  <div class="card"><h3>📱 홈 화면에 앱으로 추가 <span class="pill p-new" style="vertical-align:2px">권장</span></h3>
-    <div class="sumbox small" style="margin-bottom:10px;line-height:1.7">🔔 앞으로 <b>등원·하원 출결 알림</b>을 이 앱으로 보내드릴 예정이에요. 알림을 받으시려면 미리 <b>홈 화면에 추가</b>해 주세요.<br><span class="muted">아이폰은 홈 화면에 추가한 앱에서만 알림을 받을 수 있어요.</span></div>
-    <div class="small" style="line-height:1.8">아이폰: 사파리 아래 <b>공유 버튼</b> → <b>홈 화면에 추가</b><br>갤럭시: 크롬 오른쪽 위 <b>⋮</b> → <b>홈 화면에 추가</b></div>
-  </div>
-  <div class="card"><h3>📋 전체 신청 내역</h3>${reqList().length ? reqList().map(reqItem).join("") : `<div class="empty">아직 신청 내역이 없어요</div>`}</div>
-  <button class="btn ghost" style="margin-bottom:10px" onclick="logout()">로그아웃</button>`;
-}
-const AWARD = {
-  "대상": { m:"👑", t:"대상", msg:"최고의 자리에 올랐어요! 정말 대단해요 🎉", cf:28 },
-  "금상": { m:"🥇", t:"금상", msg:"금빛 실력, 노력이 빛났어요! 축하해요 🎉", cf:22 },
-  "은상": { m:"🥈", t:"은상", msg:"멋진 은상! 꾸준한 노력이 만든 결과예요 👏", cf:16 },
-  "동상": { m:"🥉", t:"동상", msg:"동상 수상 축하해요! 다음엔 한 단계 더 💪", cf:12 },
-  "장려": { m:"🎖️", t:"장려상", msg:"장려상 축하해요! 끝까지 도전한 멋진 결과예요 ✨", cf:8 },
-  "참가": { m:"✨", t:"참가", msg:"대회에 도전한 것만으로도 큰 경험이에요. 잘했어요!", cf:0 }
-};
-function awardCard(){
-  const list = (me.comp || []).filter(Boolean); if (!list.length) return "";
-  const t = today(), thisM = t.slice(0,7), lastM = addDays(thisM + "-01", -1).slice(0,7);
-  let pick = list.filter(x => x.date.slice(0,7) === thisM), when = "이번 달";
-  if (!pick.length) { pick = list.filter(x => x.date.slice(0,7) === lastM); when = "지난달"; }
-  if (!pick.length) return "";
-  const rank = a => ["대상","금상","은상","동상","장려","참가",""].indexOf(a || "");
-  pick = pick.slice().sort((a, b) => rank(a.award) - rank(b.award) || (b.date > a.date ? 1 : -1));
-  const top = pick[0], A = AWARD[top.award] || { m:"📝", t:"참가", msg:"끝까지 최선을 다했어요. 다음 도전도 응원해요!", cf:0 };
-  const colors = ["#FF6B6B","#FFD93D","#6BCB77","#4D96FF","#C77DFF","#FF9F1C"];
-  const cf = Array.from({ length:A.cf }, (_, i) => `<i class="cf" style="left:${(i*37)%100}%;background:${colors[i%colors.length]};animation-duration:${2.4+(i%5)*.5}s;animation-delay:${(i%7)*.35}s"></i>`).join("");
-  const sc = top.score !== "" && top.score != null ? ` · ${esc(top.score)}점` : "";
-  return `<div class="award a-${top.award && AWARD[top.award] ? top.award : "none"}">${cf}
-    <div class="lbl">🏆 ${when} 경시대회 결과</div>
-    <div class="medal">${A.m}</div>
-    <div class="big">${A.t}</div>
-    <div class="cn">${esc(top.name || "경시대회")}</div>
-    <div class="sub">${mdShort(top.date)}${sc}</div>
-    <div class="msg">${esc(me.name)} 학생, ${A.msg}</div>
-    ${pick.length > 1 ? `<div class="others">${pick.slice(1).map(x => `${(AWARD[x.award]||{m:"📝"}).m} <b>${esc(x.name)}</b> ${esc((AWARD[x.award]||{t:"참가"}).t)}${x.score!==""&&x.score!=null?` · ${esc(x.score)}점`:""}`).join("<br>")}</div>` : ""}
-  </div>`;
-}
-function periodCard(){
-  const t = today(), ps = (me.periods || []).filter(p => p.to >= t);
-  if (!ps.length) return "";
-  return ps.map(p => `<div class="card" style="border-color:#BFD6F5;background:#F4F8FF"><h3>❄️ ${esc(p.label || "기간 시간표")}</h3>
-    <div class="small muted">${md(p.from)} ~ ${md(p.to)} ${p.from <= t ? '<span class="pill p-ok">진행 중</span>' : ""}</div>
-    <div style="line-height:1.9;margin-top:6px">${DOW.slice(1).concat("일").filter(x => p.days && p.days[x]).map(x => `${x} ${p.days[x].in} ~ ${p.days[x].out}`).join("<br>") || "수업 없음"}</div>
-    <div class="small muted" style="margin-top:6px">이 기간에는 위 시간표로 수업하고, 끝나면 원래 시간표로 돌아가요.</div></div>`).join("");
-}
-const won = n => (+n || 0).toLocaleString("ko-KR") + "원";
-function feeCard(){
-  const f = me.fee; if (!f || !f.mo) return "";
-  const [y, m] = f.mo.split("-").map(Number);
-  const rows = [
-    [`수업 ${f.sessions}회 × ${won(f.unit)}`, won(f.sessions * f.unit)],
-    ...(f.discount ? [["할인", "-" + won(f.discount)]] : []),
-    ...(f.textbook ? [["교재비", won(f.textbook)]] : [])
-  ];
-  return `<div class="card"><h3>💳 ${m}월 수업 안내 <span class="muted small" style="font-weight:400">(예상)</span></h3>
-    <div style="line-height:1.8">${m}월 수업 <b>${f.sessions}회</b>${f.baseSess && f.sessions !== f.baseSess ? ` <span class="muted small">(기본 ${f.baseSess}회)</span>` : ""}
-    ${f.days ? `<div class="muted small">${esc(f.days)}</div>` : ""}
-    ${f.periods && f.periods.length ? `<div class="small" style="color:var(--blue)">❄️ ${f.periods.map(p => esc(p.label)).join(", ")} 기간 시간표·특강비는 별도 안내예요</div>` : ""}
-    ${f.closed && f.closed.length ? `<div class="muted small">휴무로 빠지는 수업: ${f.closed.map(x => `${mdShort(x.d)} ${esc(x.l)}`).join(", ")}</div>` : ""}</div>
-    <div style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px">${rows.map(([a,b]) => `<div class="row" style="justify-content:space-between;padding:3px 0"><span class="muted">${a}</span><span>${b}</span></div>`).join("")}
-    <div class="row" style="justify-content:space-between;padding:8px 0 0;border-top:1px dashed var(--line);margin-top:6px"><b>예상 원비</b><b style="font-size:19px;color:var(--accent)">${won(f.total)}</b></div></div>
-    <div class="muted small" style="margin-top:8px;line-height:1.6">달력 기준 예상 금액이에요. 휴무 일정 등에 따라 바뀔 수 있고, 정확한 금액은 학원 안내를 따라 주세요.</div></div>`;
-}
-function switchKid(h){ saveDraft(); S.cur = h; saveS(); tab = "home"; calMonth = null; selDay = null; ab = { date:null, reason:null, memo:"" }; mk = { orig:null, date:null, dur:cfg().minDur, start:null }; start(); }
-function addKid(){ unsub(); me = null; renderLogin(); }
-function logout(){ if (!confirm(`${me.name} 로그아웃할까요?`)) return; S.kids = S.kids.filter(k => k.h !== S.cur); S.cur = S.kids[0]?.h || null; saveS(); unsub(); me = null; tab = "home"; S.cur ? start() : renderLogin(); }
-
-const RULES = {"refund": ["① 위 반환기준은 교습기간이 1개월 이내인 경우로서 학습자가 본인의 의사로 수강을 중단하는 경우에 적용하며, 기타 반환 사유에 대해서는 관련 법령에 따른 교습비 반환기준을 적용합니다.", "② 위 표의 총 교습시간은 교습기간(1개월) 중의 총 교습시간을 말하며, 반환 금액은 반환 사유가 발생한 날까지 경과된 교습시간을 기준으로 산정합니다.", "③ 월 중간에 등록한 경우 총 교습시간은 등록 후 첫 수업일부터 해당 교습기간 종료일까지의 교습시간을 말합니다.", "④ 교습비는 선불이며, 매월 말~월초에 해당 월 수업 회차를 기준으로 납부합니다."], "rules": [["제1조. 보강수업의 기본 원칙", ["① 본원은 학생의 학습 공백을 최소화하고 학습의 연속성을 유지하기 위하여 본 운영 규정 및 학원의 수업 일정이 허용하는 범위 내에서 결석에 따른 보강수업을 제공하는 것을 원칙으로 합니다.", "② 보강수업은 결석으로 인한 학습 결손을 보완하기 위한 제도로, 정규수업 시간표를 자유롭게 변경하기 위한 제도가 아닙니다.", "③ 학생 개인 사정으로 인한 지각 및 조퇴에 대해서는 별도의 보강수업을 제공하지 않는 것을 원칙으로 합니다."]], ["제2조. 결석 및 사전 통보", ["① 개인 일정, 가족행사, 여행 등 사전에 예정된 결석은 반드시 학원에 미리 알려주시기 바랍니다.", "② 질병 및 기타 불가피한 사유로 인한 결석은 가능한 한 수업 시작 전까지 학원에 알려주시기 바랍니다.", "③ 결석이 예정된 경우 결석 예정일과 사유를 명확하게 전달하여야 하며, 보강 희망 일정의 전달만으로는 결석 통보 및 보강 일정 확정으로 간주하지 않습니다.", "④ 사전 연락 없이 무단으로 결석한 경우 보강수업이 제공되지 않을 수 있습니다."]], ["제3조. 보강수업의 유효기간", ["① 보강수업은 결석일로부터 가급적 빠른 시일 내에 진행하는 것을 원칙으로 합니다.", "② 미실시 보강이 누적될 경우 학생별 출결 및 보강 이력 관리에 어려움이 발생하므로, 모든 보강수업은 결석이 발생한 해당 월 내에 진행하는 것을 원칙으로 합니다.", "③ 학원에서 보강 가능 일정을 안내하였으나 학생 개인 사정으로 해당 월 내에 진행하지 못한 보강은 월 종료와 함께 소멸됩니다.", "④ 학생 개인 사정으로 진행하지 못한 보강은 다음 달로 이월하거나 누적하여 사용할 수 없습니다. 다만 학원 측 사정으로 보강 기회를 제공하지 못한 경우에는 별도로 협의합니다."]], ["제4조. 보강수업 일정 및 시간", ["① 보강 일정은 학생 및 학부모의 희망 일정을 최대한 고려하되, 최종적으로 학원의 수업 운영 상황에 따라 결정합니다.", "② 다만 본원의 정규수업 일정, 시간대별 수강 인원 및 학생별 학습 관리 등을 고려하여 학원에서 안내하는 보강 가능 요일 및 시간에 한하여 진행합니다.", "③ 학원에서 안내한 보강 가능 시간에 학생 개인 사정으로 등원이 어려운 경우, 별도의 추가 보강 일정은 보장되지 않습니다.", "④ 보강수업은 학원과 사전에 협의하여 확정된 일정에만 진행할 수 있으며, 협의되지 않은 임의 등원 및 수업 일정 변경은 불가합니다."]], ["제5조. 정규수업 우선의 원칙", ["① 보강수업은 기존 정규수업 학생들의 학습권과 수업의 질을 침해하지 않는 범위에서 진행합니다.", "② 해당 시간대의 수강 인원이 많거나 기존 학생들의 학습 지도에 지장이 발생할 우려가 있는 경우 보강수업 배정이 불가합니다.", "③ 여러 차례의 결석에 따른 보강수업을 특정 요일 또는 주차에 집중하여 진행하는 것은 원칙적으로 불가합니다.", "④ 반복적인 정규수업 일정 변경이 필요한 경우 보강수업이 아닌 정규수업 시간표 변경을 별도로 협의하여야 합니다."]], ["제6조. 보강수업의 변경 및 재결석", ["① 사전에 협의하여 확정된 보강수업 일정은 준수하여야 하며, 일정 변경은 원칙적으로 불가합니다. 다만 불가피한 사유가 있는 경우에 한하여 학원의 수업 일정에 따라 재협의할 수 있습니다.", "② 확정된 보강수업에 학생 개인 사정으로 불참하는 경우 해당 보강은 소멸되며, 추가 보강은 제공되지 않습니다."]], ["제7조. 기타 사항", ["① 입원, 장기 질병 등 불가피한 사유로 인한 장기 결석은 학원과 별도로 협의합니다.", "② 학원 측 사정으로 인한 휴강 또는 보강 미실시는 학생 개인 사정으로 인한 결석과 구분하여 처리합니다.", "③ 교습비 반환에 관한 사항은 관련 법령에서 정한 기준(본 원서 5항)을 따릅니다."]]]};
-function showRules(){
-  sheet(`<h3 style="margin:0 0 10px">📜 환불 규정 · 보강 규정</h3>
-    <details open class="rule"><summary>💳 교습비 반환기준</summary>
-      <div class="muted small" style="margin:6px 0">「학원의 설립·운영 및 과외교습에 관한 법률 시행령」 제18조 제3항 관련</div>
-      <table class="rtable"><tr><th>수업 시작 전</th><td colspan="2">이미 낸 교습비 전액 반환</td></tr>
-        <tr><th rowspan="3">수업 시작 후</th><td>총 교습시간 1/3 경과 전</td><td>2/3 반환</td></tr>
-        <tr><td>총 교습시간 1/2 경과 전</td><td>1/2 반환</td></tr><tr><td>총 교습시간 1/2 경과 후</td><td>반환 없음</td></tr></table>
-      ${RULES.refund.map(t => `<p>${esc(t)}</p>`).join("")}
-      <div class="sumbox small" style="margin-top:8px">결석으로 진행하지 못한 수업은 환불 대상이 아니며, 결석한 달 안에 보강으로 진행돼요. 기간이 지난 보강은 소멸되어 <b>이월·환불되지 않아요</b>. (학원 사정으로 보강 기회를 드리지 못한 경우는 별도 협의)</div>
-    </details>
-    <details class="rule"><summary>🔁 결석 및 보강수업 운영 규정</summary>
-      ${RULES.rules.map(([h, ps]) => `<div class="rh">${esc(h)}</div>${ps.map(t => `<p>${esc(t)}</p>`).join("")}`).join("")}
-    </details>
-    <button class="btn" style="margin-top:14px" onclick="closeSheet()">닫기</button>`);
+async function deleteDoc(){
+  if (!confirm(`${curDoc.s?.name} 학생의 입학원서를 삭제할까요?\n삭제하면 되돌릴 수 없습니다.`)) return;
+  try { await store.remove(curDoc.id); docs = docs.filter(d=>d.id!==curDoc.id); toast("삭제했습니다");
+    if (EMBED && /[?&]id=/.test(location.search)) { try { parent.postMessage({ type: "enroll-closed" }, "*"); } catch(e) {} } else { $("#detail").classList.add("hidden"); $("#list").classList.remove("hidden"); renderRows(); } } catch(e){ toast("삭제하지 못했습니다"); }
 }
 
-/* ---------------- 시트·알림 ---------------- */
-function sheet(html){ closeSheet(); const bg = document.createElement("div"); bg.className = "sheet-bg"; bg.id = "sheet"; bg.innerHTML = `<div class="sheet">${html}</div>`; bg.onclick = e => { if (e.target === bg) closeSheet(); }; document.body.appendChild(bg); }
-function closeSheet(){ const s = $("#sheet"); if (s) s.remove(); }
-// 원장님 휴대폰 알림(ntfy) — 이름 등 개인정보는 보내지 않음
-function ping(msg){
-  const t = cfg().ntfy; if (!t) return;
-  fetch("https://ntfy.sh/", { method:"POST", body: JSON.stringify({ topic:t, title:"루체수학 학부모 앱", message: msg + " — 홈페이지에서 확인해 주세요", tags:["bell"] }) }).catch(() => {});
+/* =============================== 시작 =============================== */
+const isAdmin = /[?&]admin\b/.test(location.search) || location.hash === "#admin";
+const EMBED = /[?&]embed\b/.test(location.search);   // 학생 현황 프로그램 안에 표시될 때
+if (EMBED) { document.documentElement.classList.add("embed"); if (/[?&]id=/.test(location.search)) document.documentElement.classList.add("deep"); }
+if (isAdmin) {
+  showAdmin();
+  $("#btnLogin").onclick = doLogin; $("#lgPw").addEventListener("keydown", e=>{ if(e.key==="Enter") doLogin(); });
+  $("#btnLogout").onclick = async () => { const f=await initFirebase(); if(f) f.au.signOut(f.auth); else location.reload(); };
+  $("#btnReload").onclick = loadList; $("#search").oninput = renderRows;
+  $("#rows").onclick = e => { const tr=e.target.closest("tr[data-id]"); if(tr) openDetail(tr.dataset.id); };
+  $("#btnBack").onclick = () => { $("#detail").classList.add("hidden"); $("#list").classList.remove("hidden"); renderRows(); };
+  $$("#lvGrade button").forEach(b => b.onclick = () => { const on = !b.classList.contains("on"); $$("#lvGrade button").forEach(x => x.classList.remove("on")); if (on) b.classList.add("on"); });
+  Ink.init(); $("#btnEdit").onclick = openEdit; $("#btnAI").onclick = openAI; $("#btnSaveAdmin").onclick = saveAdmin; $("#btnPrint").onclick = printDoc; $("#btnDelete").onclick = deleteDoc;
+} else {
+  if (DEMO) $("#demoBanner").classList.remove("hidden");
+  buildStatic(); bindInputs();
+  pads.padG = SignaturePad($("#padG")); pads.padS = SignaturePad($("#padS"));
+  resetForm();
+  $("#btnNext").onclick = () => { if (!validate(cur)) return; if (cur === steps.length-1) submit(); else go(cur+1); };
+  $("#btnPrev").onclick = () => { $("#msg").classList.remove("show"); go(Math.max(0,cur-1)); };
+  $("#btnNew").onclick = () => $("#done").classList.add("hidden");
+  // 오른쪽 위 모서리를 5번 연속 탭하면 관리자 화면으로 이동
+  let taps=0, tt; $("#cornerAdmin").addEventListener("click", ()=>{ taps++; clearTimeout(tt); tt=setTimeout(()=>taps=0,1500); if(taps>=5) location.href = location.pathname + "?admin"; });
+  window.addEventListener("beforeunload", e => { if (cur>0 && $("#done").classList.contains("hidden")) { e.preventDefault(); e.returnValue=""; } });
+  if (!DEMO) flushQueue();
 }
-
-mk.dur = CFG_DEFAULT.minDur;
-start();
 </script>
 </body>
 </html>
