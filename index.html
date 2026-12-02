@@ -942,6 +942,7 @@ input::placeholder { color: var(--muted); }
         학부모님이 앱에서 신청한 <strong style="color:var(--text)">결석·보강</strong>은 자동으로 일일 출결에 반영돼요. 잘못된 신청은 <strong style="color:var(--text)">반려</strong>하면 되돌려져요.
       </div>
       <div class="flex" style="gap:6px;">
+        <button class="btn btn-ghost btn-sm" onclick="window.open(location.href.replace(/[#?].*$/, '') + '?kiosk')">🖥 출결 키오스크</button>
         <button class="btn btn-ghost btn-sm" onclick="ppCopyLink()">🔗 앱 주소 복사</button>
         <button class="btn btn-ghost btn-sm" onclick="window.open(ppAppUrl())">📱 앱 열어보기</button>
       </div>
@@ -1738,7 +1739,7 @@ try {
 var SYNC_KEYS = [
   'luche_students_v2','luche_att_v1','luche_wonbi_v1',
   'luche_holidays_v1','luche_makeup_v1','luche_fb_tmpl_v1',
-  'luche_grades_v1','luche_pay_hist_v1'
+  'luche_grades_v1','luche_pay_hist_v1','luche_checkin_v1'
 ];
 
 var fbWriteLock = false;
@@ -1761,6 +1762,8 @@ function fbStartListeners() {
         _origSet.call(localStorage, key, strVal);
         fbWriteLock = false;
         if (typeof loadData === 'function') { loadData(); renderAll(); }
+        if (typeof schedulePublish === 'function' && PP_KEYS.indexOf(key) >= 0) schedulePublish();   // 다른 기기(키오스크 등) 변경도 학부모 앱에 반영
+        if (key === 'luche_checkin_v1' || key === 'luche_att_v1') { if (typeof renderAttendance === 'function') try { renderAttendance(); } catch(e) {} }
       } else {
         // Firebase에 데이터 없음 → localStorage에 있으면 Firebase로 업로드
         var existing = localStorage.getItem(key);
@@ -3428,7 +3431,7 @@ function renderAttendance() {
       onmouseover="this.style.background='rgba(79,142,247,0.07)'" onmouseout="this.style.background='${isMakeup?'rgba(79,142,247,0.04)':''}'">
       <div style="flex:1;min-width:0;">
         <div style="font-weight:700;font-size:13px;">${s.name}${nameExtra}</div>
-        <div style="font-size:11px;color:var(--muted);">${s.grade} · ${timeStr}</div>
+        <div style="font-size:11px;color:var(--muted);">${s.grade} · ${timeStr}</div>${typeof ckBadge === 'function' ? ckBadge(ymd, s.id) : ''}
         ${todayMkTag}
       </div>
       <div style="display:flex;gap:3px;flex-shrink:0;align-items:center;">
@@ -6364,6 +6367,7 @@ var ALL_KEYS = [
   'luche_fb_tmpl_v1',
   'luche_grades_v1',
   'luche_pay_hist_v1',
+  'luche_checkin_v1',
   'luche_auth_v1'
 ];
 
@@ -7428,7 +7432,7 @@ window.addEventListener('load', function() {
 //   parent_req/{키}/{신청ID}  : 학부모 신청 (결석/보강) → 여기서 자동 반영
 // ═══════════════════════════════════════════════════════════════
 var PP_CFG_DEFAULT = { wkFrom:'15:00', wkTo:'22:00', cap:8, ttDays:['화','목'], ttFrom:'16:00', ttTo:'19:00', minDur:120, leadH:2, ahead:31, ntfy:'' };
-var PP_KEYS = ['luche_students_v2','luche_att_v1','luche_makeup_v1','luche_holidays_v1','luche_wonbi_v1','luche_grades_v1'];
+var PP_KEYS = ['luche_students_v2','luche_att_v1','luche_makeup_v1','luche_holidays_v1','luche_wonbi_v1','luche_grades_v1','luche_checkin_v1'];
 var _ppCal = {}, _ppReqs = [], _ppT = null, _ppReqRef = null, _ppCalRef = null, _ppBusy = {}, _ppPubAt = 0, _ppSub = 'req';
 
 function ppAppUrl() { return location.href.replace(/[#?].*$/, '').replace(/[^\/]*$/, '') + 'parent.html'; }
@@ -7501,7 +7505,9 @@ async function publishParent() {
         .sort(function(x, y) { return y.date < x.date ? -1 : 1; }); } catch(e) {}
     var ov = {}; Object.keys(s.over || {}).forEach(function(d) { if (d >= _ppAdd(t, -14)) ov[d] = { in: s.over[d].in || '', out: s.over[d].out || '' }; });
     var per = (s.periods || []).filter(function(x) { return x.to >= _ppAdd(t, -31); });
-    var pub = JSON.parse(JSON.stringify({ sid: s.id, name: s.name, school: s.school || '', grade: s.grade || '', days: s.days || {}, daysHist: s.daysHist || null, periods: per, over: ov, att: a, mk: mk, fee: fee, comp: comp }));
+    var ckAll = ckLoad(), ck = {};
+    Object.keys(ckAll).forEach(function(d) { if (d >= _ppAdd(t, -40) && ckAll[d][s.id]) ck[d] = ckAll[d][s.id]; });
+    var pub = JSON.parse(JSON.stringify({ ck: ck, sid: s.id, name: s.name, school: s.school || '', grade: s.grade || '', days: s.days || {}, daysHist: s.daysHist || null, periods: per, over: ov, att: a, mk: mk, fee: fee, comp: comp }));
     for (var j = 0; j < pins.length; j++) map[await _ppKey(s.name, pins[j])] = pub;
   }
   var hol = {};
@@ -7976,6 +7982,148 @@ var _perOrigEdit = openEditModal;
 openEditModal = function(id) { _perOrigEdit(id); _perSid = id; document.getElementById('f-per-wrap').style.display = ''; renderPeriodList(); };
 var _perOrigAdd = openAddModal;
 openAddModal = function() { _perOrigAdd(); _perSid = null; document.getElementById('f-per-wrap').style.display = 'none'; };
+
+
+// ═══════════════════════════════════════════════════════════════
+// 🖥 출결 키오스크 (index.html?kiosk)
+//   출결번호(로그인 번호와 같은 4자리) 입력 → 처음: 등원 / 두 번째: 하원
+//   기록: luche_checkin_v1 = {날짜: {학생id: {in, out, late}}}  + 출석부(luche_att_v1) 자동 입력
+// ═══════════════════════════════════════════════════════════════
+function ckLoad() { try { return JSON.parse(localStorage.getItem('luche_checkin_v1') || '{}'); } catch(e) { return {}; } }
+function ckSave(d) { localStorage.setItem('luche_checkin_v1', JSON.stringify(d)); }
+function _ckNow() { var d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+function ckBadge(ymd, sid) {
+  var r = (ckLoad()[ymd] || {})[sid]; if (!r || !r.in) return '';
+  return '<div style="font-size:11px;margin-top:2px;"><span style="color:var(--green);font-weight:700;">🟢 등원 ' + r.in + '</span>' +
+    (r.late ? ' <span style="color:var(--orange);font-weight:700;">(' + r.late + '분 늦음)</span>' : '') +
+    (r.out ? ' · <span style="color:var(--accent);font-weight:700;">👋 하원 ' + r.out + '</span>' : '') + '</div>';
+}
+// 오늘 이 학생의 예정 시간 (정규/기간/당일변경 → 없으면 보충)
+function _ckSched(s, ymd) {
+  var d = daysOn(s, ymd)[getDayOfWeek(ymd)];
+  if (d && !isSchoolClosed(ymd)) return { in: d.in, out: d.out, mk: false };
+  var m = (loadMakeupSchedule()[ymd] || {})[s.id];
+  if (m) return { in: m.in || '', out: m.out || '', mk: true };
+  return null;
+}
+// 등원/하원 처리. force: 방금 등원한 학생의 하원 확인 완료
+function ckToggle(sid, force) {
+  var s = students.find(function(x) { return x.id === sid; }); if (!s) return null;
+  var t = toLocalDateStr(new Date()), now = _ckNow(), d = ckLoad();
+  d[t] = d[t] || {}; var r = d[t][sid] || {};
+  var sc = _ckSched(s, t), res;
+  if (!r.in) {
+    r.in = now;
+    if (sc && sc.in) { var late = _ppMin(now) - _ppMin(sc.in); if (late > 5) r.late = late; }
+    var att = loadAttendance(); att[t] = att[t] || {};
+    var cur = att[t][sid];
+    if (!cur || cur === 'none' || cur === 'absent') att[t][sid] = (sc && sc.mk) ? 'makeup' : 'present';
+    saveAttendance(att);
+    res = { mode: 'in', s: s, r: r, sc: sc };
+  } else if (!r.out) {
+    var since = _ppMin(now) - _ppMin(r.in);
+    if (since < 5 && !force) return { mode: 'confirm', s: s, r: r };
+    r.out = now; res = { mode: 'out', s: s, r: r, sc: sc };
+  } else {
+    return { mode: 'done', s: s, r: r };
+  }
+  d[t][sid] = r;
+  var lim = _ppAdd(t, -120); Object.keys(d).forEach(function(k) { if (k < lim) delete d[k]; });
+  ckSave(d);
+  try { renderAttendance(); } catch(e) {}
+  return res;
+}
+
+var KIOSK = /[?&]kiosk\b/.test(location.search), _kPin = '', _kT = null;
+function _kEl(id) { return document.getElementById(id); }
+function kioskInit() {
+  var css = document.createElement('style');
+  css.textContent = '#kiosk{position:fixed;inset:0;z-index:5000;background:linear-gradient(160deg,#FFF8E1,#FBEFC8 55%,#F6E2A6);display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:inherit;color:#3B2F12;-webkit-user-select:none;user-select:none;touch-action:manipulation}' +
+    '#kiosk .kt{position:absolute;top:22px;left:28px;font-size:26px;font-weight:800;color:#8A733F}' +
+    '#kiosk .kc{position:absolute;top:20px;right:28px;text-align:right}#kiosk .kc b{font-size:34px;display:block;letter-spacing:1px}#kiosk .kc span{font-size:15px;color:#8C7A4F}' +
+    '#kiosk .kh{font-size:22px;font-weight:700;margin-bottom:14px}' +
+    '#kiosk .kd{display:flex;gap:16px;margin-bottom:26px}#kiosk .kd i{width:54px;height:66px;border-radius:16px;background:#fff;border:2px solid #E9D9A8;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:36px;font-weight:800}' +
+    '#kiosk .kd i.on{border-color:#8A733F}' +
+    '#kiosk .kp{display:grid;grid-template-columns:repeat(3,108px);gap:14px}' +
+    '#kiosk .kp button{height:88px;border-radius:22px;border:none;background:#fff;font-size:36px;font-weight:700;color:#3B2F12;box-shadow:0 4px 0 #E3CF94;cursor:pointer}' +
+    '#kiosk .kp button:active{transform:translateY(3px);box-shadow:0 1px 0 #E3CF94}' +
+    '#kiosk .kp .fn{font-size:20px;background:#F4E7BE}' +
+    '#kiosk .kmsg{min-height:26px;margin-top:18px;font-size:18px;color:#B4472E;font-weight:700}' +
+    '#kiosk .kf{position:absolute;bottom:14px;font-size:12px;color:#A89A72}' +
+    '#kres{position:fixed;inset:0;z-index:5001;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#fff}' +
+    '#kres.in{background:linear-gradient(160deg,#36B37E,#1F8F5F)}#kres.out{background:linear-gradient(160deg,#4D8DF7,#2E62C8)}#kres.warn{background:linear-gradient(160deg,#F0A04B,#D9772B)}' +
+    '#kres .em{font-size:110px;line-height:1;animation:kpop .5s cubic-bezier(.2,1.6,.4,1)}#kres .nm{font-size:58px;font-weight:900;margin-top:16px}#kres .st{font-size:34px;font-weight:800;margin-top:6px}#kres .sub{font-size:20px;margin-top:12px;opacity:.92}' +
+    '#kres .ch{display:flex;gap:16px;margin-top:26px;flex-wrap:wrap;justify-content:center}#kres .ch button{font-size:30px;font-weight:800;padding:22px 34px;border-radius:20px;border:none;background:#fff;color:#3B2F12;cursor:pointer}' +
+    '@keyframes kpop{0%{transform:scale(.3);opacity:0}100%{transform:none;opacity:1}}';
+  document.head.appendChild(css);
+  var k = document.createElement('div'); k.id = 'kiosk';
+  k.innerHTML = '<div class="kt" id="k-logo">루체수학</div><div class="kc"><b id="k-clock"></b><span id="k-date"></span></div>' +
+    '<div class="kh">출결번호 4자리를 눌러주세요</div><div class="kd" id="k-dots"><i></i><i></i><i></i><i></i></div>' +
+    '<div class="kp">' + [1,2,3,4,5,6,7,8,9].map(function(n) { return '<button onclick="kKey(\'' + n + '\')">' + n + '</button>'; }).join('') +
+    '<button class="fn" onclick="kKey(\'C\')">지우기</button><button onclick="kKey(\'0\')">0</button><button class="fn" onclick="kKey(\'B\')">⌫</button></div>' +
+    '<div class="kmsg" id="k-msg"></div><div class="kf" id="k-foot">처음 누르면 등원 · 한 번 더 누르면 하원 · 나가기: 로고 길게 누르기</div>';
+  document.body.appendChild(k);
+  var rs = document.createElement('div'); rs.id = 'kres'; document.body.appendChild(rs);
+  var tick = function() { var d = new Date(); _kEl('k-clock').textContent = _ckNow(); _kEl('k-date').textContent = (d.getMonth() + 1) + '월 ' + d.getDate() + '일 (' + '일월화수목금토'[d.getDay()] + ')';
+    var au = _eAuth(); _kEl('k-foot').textContent = (_fbReady ? '' : '⏳ 데이터 불러오는 중 · ') + '처음 누르면 등원 · 한 번 더 누르면 하원' + (au && au.currentUser ? '' : ' · ⚠️ 학부모 앱 연동은 원장 로그인 필요'); };
+  tick(); setInterval(tick, 5000);
+  var lp = null, logo = _kEl('k-logo');
+  var start = function() { lp = setTimeout(kioskExit, 1500); }, stop = function() { clearTimeout(lp); };
+  ['mousedown', 'touchstart'].forEach(function(e) { logo.addEventListener(e, start); });
+  ['mouseup', 'mouseleave', 'touchend', 'touchcancel'].forEach(function(e) { logo.addEventListener(e, stop); });
+  document.addEventListener('keydown', function(e) { if (!KIOSK || !_kEl('kiosk') || _kEl('kiosk').style.display === 'none') return;
+    if (/^\d$/.test(e.key)) kKey(e.key); else if (e.key === 'Backspace') kKey('B'); else if (e.key === 'Escape') kKey('C'); });
+  try { if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(function() {}); document.addEventListener('visibilitychange', function() { if (!document.hidden && navigator.wakeLock) navigator.wakeLock.request('screen').catch(function() {}); }); } catch(e) {}
+}
+function _kDots() { var is = document.querySelectorAll('#k-dots i'); for (var i = 0; i < 4; i++) { is[i].textContent = _kPin[i] ? '●' : ''; is[i].className = _kPin[i] ? 'on' : ''; } }
+function _kBeep(f) { try { var A = window.AudioContext || window.webkitAudioContext; var c = new A(), o = c.createOscillator(), g = c.createGain(); o.frequency.value = f || 880; g.gain.value = 0.08; o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + 0.15); } catch(e) {} }
+function kKey(k) {
+  _kEl('k-msg').textContent = '';
+  if (k === 'C') _kPin = ''; else if (k === 'B') _kPin = _kPin.slice(0, -1); else if (_kPin.length < 4) _kPin += k;
+  _kDots();
+  if (_kPin.length === 4) setTimeout(kSubmit, 120);
+}
+function kSubmit() {
+  var pin = _kPin; _kPin = ''; _kDots();
+  if (!_fbReady) { _kEl('k-msg').textContent = '잠시만요, 데이터를 불러오는 중이에요'; return; }
+  var list = students.filter(function(s) { return !s.withdrawn && _ppPins(s).indexOf(pin) >= 0; });
+  if (!list.length) { _kBeep(300); _kEl('k-msg').textContent = '등록되지 않은 번호예요. 선생님께 말씀해 주세요'; return; }
+  if (list.length === 1) return kDo(list[0].id);
+  _kShow('warn', '👋', '누구인가요?', '', '', list.map(function(s) { return '<button onclick="kDo(' + s.id + ')">' + _ppE(s.name) + '</button>'; }).join('') + '<button onclick="kHide()" style="background:rgba(255,255,255,.35);color:#fff">취소</button>', 15000);
+}
+function kDo(sid, force) {
+  var res = ckToggle(sid, force); if (!res) return;
+  var n = _ppE(res.s.name);
+  if (res.mode === 'in') {
+    _kBeep(988);
+    var sub = res.sc && res.sc.in ? (res.r.late ? '오늘 ' + res.sc.in + ' 수업 · ' + res.r.late + '분 늦었어요' : '오늘 ' + res.sc.in + ' ~ ' + res.sc.out + (res.sc.mk ? ' 보강' : ' 수업') + ' · 화이팅!') : '오늘도 화이팅!';
+    _kShow('in', '🙌', n, '등원 ' + res.r.in, sub);
+  } else if (res.mode === 'out') {
+    _kBeep(660); _kShow('out', '👋', n, '하원 ' + res.r.out, '오늘도 수고했어요! 조심히 가요');
+  } else if (res.mode === 'confirm') {
+    _kShow('warn', '⏱', n, '방금 ' + res.r.in + '에 등원했어요', '지금 하원할까요?',
+      '<button onclick="kDo(' + sid + ',true)">하원하기</button><button onclick="kHide()" style="background:rgba(255,255,255,.35);color:#fff">아니요</button>', 10000);
+  } else {
+    _kShow('warn', '✅', n, '오늘은 이미 하원했어요', '등원 ' + res.r.in + ' · 하원 ' + res.r.out + ' · 다시 왔다면 선생님께 말씀해 주세요');
+  }
+}
+function _kShow(cls, em, nm, st, sub, buttons, ms) {
+  var r = _kEl('kres'); r.className = cls; r.style.display = 'flex';
+  r.innerHTML = '<div class="em">' + em + '</div><div class="nm">' + nm + '</div>' + (st ? '<div class="st">' + st + '</div>' : '') + (sub ? '<div class="sub">' + sub + '</div>' : '') + (buttons ? '<div class="ch">' + buttons + '</div>' : '');
+  clearTimeout(_kT); _kT = setTimeout(kHide, ms || 3200);
+  if (!buttons) r.onclick = kHide; else r.onclick = null;
+}
+function kHide() { clearTimeout(_kT); var r = _kEl('kres'); if (r) r.style.display = 'none'; }
+function kioskExit() {
+  var pw = prompt('키오스크를 끝내려면 관리 비밀번호를 입력하세요');
+  if (pw === null) return;
+  if (pw !== _LP) { alert('비밀번호가 맞지 않아요'); return; }
+  location.href = location.href.replace(/[?&]kiosk\b/, '').replace(/\?$/, '');
+}
+if (KIOSK) {
+  var _kStart = function() { if (!checkLoginState()) { setTimeout(_kStart, 800); return; } if (!_kEl('kiosk')) kioskInit(); };
+  _kStart();
+}
 
 initParentSync();
 
