@@ -122,6 +122,11 @@ textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px
 .empty{text-align:center;color:var(--muted);padding:18px 0;font-size:14px;line-height:1.7}
 .sumbox{background:var(--light);border-radius:14px;padding:12px 14px;line-height:1.75;font-size:15px}
 .hidden{display:none!important}
+.live{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 10px);transform:translate(-50%,-140%);z-index:40;background:#1F8F5F;color:#fff;border-radius:16px;padding:12px 16px;display:flex;gap:10px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.2);transition:transform .35s cubic-bezier(.2,1.3,.4,1);max-width:92vw;font-size:15px}
+.live.show{transform:translate(-50%,0)}
+.ckrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.ckrow span{border-radius:12px;padding:8px 12px;font-weight:700;font-size:14px}
+.ck-in{background:var(--green-l);color:var(--green)} .ck-out{background:var(--blue-l);color:var(--blue)} .ck-wait{background:var(--gray-l);color:var(--muted)}
 .holban{background:linear-gradient(135deg,#FFE9D6,#FFD3B0);border:1px solid #F6BE93;border-radius:18px;padding:10px 14px;margin-bottom:14px;color:#6A3510}
 .holban .hb{display:flex;gap:12px;align-items:center;padding:6px 0}
 .holban .hb+.hb{border-top:1px dashed rgba(160,80,20,.25)}
@@ -286,7 +291,11 @@ function start(){
   subs = [r1, r2, r3, r4];
   r1.on("value", s => {
     if (!s.exists()) { S.kids = S.kids.filter(x => x.h !== k); S.cur = S.kids[0]?.h || null; saveS(); unsub(); return renderLogin("로그인 정보가 바뀌었어요. 다시 로그인해 주세요"); }
+    const prev = me && me.sid === (s.val() || {}).sid ? ((me.ck || {})[today()] || {}) : null;
     me = s.val(); restoreDraft(); softRender();
+    if (prev) { const now = (me.ck || {})[today()] || {};
+      if (now.out && !prev.out) liveAlert("👋", `${me.name} 학생이 ${now.out}에 하원했어요`);
+      else if (now.in && !prev.in) liveAlert("🙌", `${me.name} 학생이 ${now.in}에 등원했어요${now.late ? ` (${now.late}분 늦음)` : ""}`); }
   }, () => renderLogin("연결이 원활하지 않아요. 다시 시도해 주세요"));
   r2.on("value", s => { cal = s.val() || {}; softRender(); });
   r3.on("value", s => { holds = s.val() || {}; if (tab === "mk") softRender(); });
@@ -355,7 +364,7 @@ function nextClass(){
     const c = classOn(y), m = makeupOn(y);
     const slot = m && m.in ? { in:m.in, out:m.out, mk:true } : c ? { in:c.in, out:c.out } : null;
     if (!slot) continue;
-    if (i === 0 && toMin(slot.out) <= nowM) continue;
+    if (i === 0 && (toMin(slot.out) <= nowM || ((me.ck || {})[y] || {}).out)) continue;
     return { ymd:y, ...slot };
   }
   return null;
@@ -384,7 +393,9 @@ function viewHome(){
       <div><b style="color:var(--red)">${cnt("absent")}</b><span>이번 달 결석</span></div>
       <div><b style="color:var(--blue)">${need.length}</b><span>보강 필요</span></div>
     </div>
-    ${nc && nc.ymd === t && !nc.mk ? (todayMv.ok ? `<button class="btn ghost" style="margin-top:12px" onclick="openMove('${t}')">⏰ 오늘 수업 시간 변경하기</button>` : todayMv.late ? `<div class="sumbox small" style="margin-top:12px">⏰ 오늘 시간 변경은 마감됐어요 (수업 ${cfg().moveLeadMin}분 전까지) · 늦게 오면 <b>지각</b>으로 처리돼요</div>` : todayMv.pend ? `<div class="sumbox small" style="margin-top:12px">⏰ 오늘 시간 변경 신청 접수 중 → <b>${todayMv.pend.in} ~ ${todayMv.pend.out}</b></div>` : "") : ""}
+    ${(() => { const ck = (me.ck || {})[t]; if (ck && ck.in) return `<div class="ckrow"><span class="ck-in">🟢 오늘 등원 ${ck.in}${ck.late ? ` · ${ck.late}분 늦음` : ""}</span>${ck.out ? `<span class="ck-out">👋 하원 ${ck.out}</span>` : `<span class="ck-wait">수업 중</span>`}</div>`;
+      return nc && nc.ymd === t ? `<div class="ckrow"><span class="ck-wait">아직 등원 전이에요</span></div>` : ""; })()}
+    ${nc && nc.ymd === t && !nc.mk && !((me.ck || {})[t] || {}).in ? (todayMv.ok ? `<button class="btn ghost" style="margin-top:12px" onclick="openMove('${t}')">⏰ 오늘 수업 시간 변경하기</button>` : todayMv.late ? `<div class="sumbox small" style="margin-top:12px">⏰ 오늘 시간 변경은 마감됐어요 (수업 ${cfg().moveLeadMin}분 전까지) · 늦게 오면 <b>지각</b>으로 처리돼요</div>` : todayMv.pend ? `<div class="sumbox small" style="margin-top:12px">⏰ 오늘 시간 변경 신청 접수 중 → <b>${todayMv.pend.in} ~ ${todayMv.pend.out}</b></div>` : "") : ""}
     ${need.length ? `<button class="btn" style="margin-top:12px" onclick="go('mk')">🔁 보강 신청하기</button>` : ""}
   </div>
   ${notices.length || upHol.length ? `<div class="card"><h3>📢 학원 공지</h3>
@@ -434,6 +445,7 @@ function dayDetail(y){
   if (I.pendMv) lines.push(`⏰ 시간 변경 신청 접수 중 → ${I.pendMv.in} ~ ${I.pendMv.out}`);
   if (I.m) lines.push(`🔁 보강 ${I.m.in ? I.m.in + " ~ " + I.m.out : "(시간 조율 중)"}${I.m.orig ? ` · ${mdShort(I.m.orig)} 결석분` : ""}`);
   if (I.att && ATT[I.att]) lines.push(`✅ 출결: <b>${ATT[I.att]}</b>`);
+  const ck = (me.ck || {})[y]; if (ck && ck.in) lines.push(`🟢 등원 ${ck.in}${ck.late ? ` <span class="muted small">(${ck.late}분 늦음)</span>` : ""}${ck.out ? ` · 👋 하원 ${ck.out}` : ""}`);
   if (I.pendAb) lines.push(`🙋 결석 신청 ${I.pendAb.status==="applied"?"접수 완료":"접수 중"}`);
   if (I.pendMk) lines.push(`🔁 보강 신청 접수 중 ${I.pendMk.in} ~ ${I.pendMk.out}`);
   if (!lines.length) lines.push(`<span class="muted">수업이 없는 날이에요</span>`);
@@ -448,7 +460,7 @@ function dayDetail(y){
 let mv = { date:null, start:null };
 function moveState(y){
   const I = dayInfo(y), t = today();
-  if (!I.c || y < t || I.att === "absent" || I.pendAb || (I.att && I.att !== "absent")) return { ok:false };
+  if (!I.c || y < t || I.att === "absent" || I.pendAb || (I.att && I.att !== "absent") || ((me.ck || {})[y] || {}).in) return { ok:false };
   if (I.pendMv) return { ok:false, pend:I.pendMv };
   if (y === t && toMin(I.c.in) - cfg().moveLeadMin <= nowMin()) return { ok:false, late:true };
   return { ok:true, c:I.c };
@@ -812,7 +824,7 @@ function switchKid(h){ saveDraft(); S.cur = h; saveS(); tab = "home"; calMonth =
 function addKid(){ unsub(); me = null; renderLogin(); }
 function logout(){ if (!confirm(`${me.name} 로그아웃할까요?`)) return; S.kids = S.kids.filter(k => k.h !== S.cur); S.cur = S.kids[0]?.h || null; saveS(); unsub(); me = null; tab = "home"; S.cur ? start() : renderLogin(); }
 
-const RULES = {"refund": ["① 위 반환기준은 교습기간이 1개월 이내인 경우로서 학습자가 본인의 의사로 수강을 중단하는 경우에 적용하며, 기타 반환 사유에 대해서는 관련 법령에 따른 교습비 반환기준을 적용합니다.", "② 위 표의 총 교습시간은 교습기간(1개월) 중의 총 교습시간을 말하며, 반환 금액은 반환 사유가 발생한 날까지 경과된 교습시간을 기준으로 산정합니다.", "③ 월 중간에 등록한 경우 총 교습시간은 등록 후 첫 수업일부터 해당 교습기간 종료일까지의 교습시간을 말합니다.", "④ 교습비는 선불이며, 납부기한은 매월 {DAY}일까지입니다."], "rules": [["제1조. 보강수업의 기본 원칙", ["① 본원은 학생의 학습 공백을 최소화하고 학습의 연속성을 유지하기 위하여 본 운영 규정 및 학원의 수업 일정이 허용하는 범위 내에서 결석에 따른 보강수업을 제공하는 것을 원칙으로 합니다.", "② 보강수업은 결석으로 인한 학습 결손을 보완하기 위한 제도로, 정규수업 시간표를 자유롭게 변경하기 위한 제도가 아닙니다.", "③ 학생 개인 사정으로 인한 지각 및 조퇴에 대해서는 별도의 보강수업을 제공하지 않는 것을 원칙으로 합니다."]], ["제2조. 결석 및 사전 통보", ["① 개인 일정, 가족행사, 여행 등 사전에 예정된 결석은 반드시 학원에 미리 알려주시기 바랍니다.", "② 질병 및 기타 불가피한 사유로 인한 결석은 가능한 한 수업 시작 전까지 학원에 알려주시기 바랍니다.", "③ 결석이 예정된 경우 결석 예정일과 사유를 명확하게 전달하여야 하며, 보강 희망 일정의 전달만으로는 결석 통보 및 보강 일정 확정으로 간주하지 않습니다.", "④ 사전 연락 없이 무단으로 결석한 경우 보강수업이 제공되지 않을 수 있습니다."]], ["제3조. 보강수업의 유효기간", ["① 보강수업은 결석일로부터 가급적 빠른 시일 내에 진행하는 것을 원칙으로 합니다.", "② 미실시 보강이 누적될 경우 학생별 출결 및 보강 이력 관리에 어려움이 발생하므로, 모든 보강수업은 결석이 발생한 해당 월 내에 진행하는 것을 원칙으로 합니다.", "③ 학원에서 보강 가능 일정을 안내하였으나 학생 개인 사정으로 해당 월 내에 진행하지 못한 보강은 월 종료와 함께 소멸됩니다.", "④ 학생 개인 사정으로 진행하지 못한 보강은 다음 달로 이월하거나 누적하여 사용할 수 없습니다. 다만 학원 측 사정으로 보강 기회를 제공하지 못한 경우에는 별도로 협의합니다."]], ["제4조. 보강수업 일정 및 시간", ["① 보강 일정은 학생 및 학부모의 희망 일정을 최대한 고려하되, 최종적으로 학원의 수업 운영 상황에 따라 결정합니다.", "② 다만 본원의 정규수업 일정, 시간대별 수강 인원 및 학생별 학습 관리 등을 고려하여 학원에서 안내하는 보강 가능 요일 및 시간에 한하여 진행합니다.", "③ 학원에서 안내한 보강 가능 시간에 학생 개인 사정으로 등원이 어려운 경우, 별도의 추가 보강 일정은 보장되지 않습니다.", "④ 보강수업은 학원과 사전에 협의하여 확정된 일정에만 진행할 수 있으며, 협의되지 않은 임의 등원 및 수업 일정 변경은 불가합니다."]], ["제5조. 정규수업 우선의 원칙", ["① 보강수업은 기존 정규수업 학생들의 학습권과 수업의 질을 침해하지 않는 범위에서 진행합니다.", "② 해당 시간대의 수강 인원이 많거나 기존 학생들의 학습 지도에 지장이 발생할 우려가 있는 경우 보강수업 배정이 불가합니다.", "③ 여러 차례의 결석에 따른 보강수업을 특정 요일 또는 주차에 집중하여 진행하는 것은 원칙적으로 불가합니다.", "④ 반복적인 정규수업 일정 변경이 필요한 경우 보강수업이 아닌 정규수업 시간표 변경을 별도로 협의하여야 합니다."]], ["제6조. 보강수업의 변경 및 재결석", ["① 사전에 협의하여 확정된 보강수업 일정은 준수하여야 하며, 일정 변경은 원칙적으로 불가합니다. 다만 불가피한 사유가 있는 경우에 한하여 학원의 수업 일정에 따라 재협의할 수 있습니다.", "② 확정된 보강수업에 학생 개인 사정으로 불참하는 경우 해당 보강은 소멸되며, 추가 보강은 제공되지 않습니다."]], ["제7조. 기타 사항", ["① 입원, 장기 질병 등 불가피한 사유로 인한 장기 결석은 학원과 별도로 협의합니다.", "② 학원 측 사정으로 인한 휴강 또는 보강 미실시는 학생 개인 사정으로 인한 결석과 구분하여 처리합니다.", "③ 교습비 반환에 관한 사항은 관련 법령에서 정한 기준(본 원서 5항)을 따릅니다."]]]};
+const RULES = {"refund": ["① 위 반환기준은 교습기간이 1개월 이내인 경우로서 학습자가 본인의 의사로 수강을 중단하는 경우에 적용하며, 기타 반환 사유에 대해서는 관련 법령에 따른 교습비 반환기준을 적용합니다.", "② 위 표의 총 교습시간은 교습기간(1개월) 중의 총 교습시간을 말하며, 반환 금액은 반환 사유가 발생한 날까지 경과된 교습시간을 기준으로 산정합니다.", "③ 월 중간에 등록한 경우 총 교습시간은 등록 후 첫 수업일부터 해당 교습기간 종료일까지의 교습시간을 말합니다.", "④ 교습비는 선불이며, 매월 말~월초에 해당 월 수업 회차를 기준으로 납부합니다."], "rules": [["제1조. 보강수업의 기본 원칙", ["① 본원은 학생의 학습 공백을 최소화하고 학습의 연속성을 유지하기 위하여 본 운영 규정 및 학원의 수업 일정이 허용하는 범위 내에서 결석에 따른 보강수업을 제공하는 것을 원칙으로 합니다.", "② 보강수업은 결석으로 인한 학습 결손을 보완하기 위한 제도로, 정규수업 시간표를 자유롭게 변경하기 위한 제도가 아닙니다.", "③ 학생 개인 사정으로 인한 지각 및 조퇴에 대해서는 별도의 보강수업을 제공하지 않는 것을 원칙으로 합니다."]], ["제2조. 결석 및 사전 통보", ["① 개인 일정, 가족행사, 여행 등 사전에 예정된 결석은 반드시 학원에 미리 알려주시기 바랍니다.", "② 질병 및 기타 불가피한 사유로 인한 결석은 가능한 한 수업 시작 전까지 학원에 알려주시기 바랍니다.", "③ 결석이 예정된 경우 결석 예정일과 사유를 명확하게 전달하여야 하며, 보강 희망 일정의 전달만으로는 결석 통보 및 보강 일정 확정으로 간주하지 않습니다.", "④ 사전 연락 없이 무단으로 결석한 경우 보강수업이 제공되지 않을 수 있습니다."]], ["제3조. 보강수업의 유효기간", ["① 보강수업은 결석일로부터 가급적 빠른 시일 내에 진행하는 것을 원칙으로 합니다.", "② 미실시 보강이 누적될 경우 학생별 출결 및 보강 이력 관리에 어려움이 발생하므로, 모든 보강수업은 결석이 발생한 해당 월 내에 진행하는 것을 원칙으로 합니다.", "③ 학원에서 보강 가능 일정을 안내하였으나 학생 개인 사정으로 해당 월 내에 진행하지 못한 보강은 월 종료와 함께 소멸됩니다.", "④ 학생 개인 사정으로 진행하지 못한 보강은 다음 달로 이월하거나 누적하여 사용할 수 없습니다. 다만 학원 측 사정으로 보강 기회를 제공하지 못한 경우에는 별도로 협의합니다."]], ["제4조. 보강수업 일정 및 시간", ["① 보강 일정은 학생 및 학부모의 희망 일정을 최대한 고려하되, 최종적으로 학원의 수업 운영 상황에 따라 결정합니다.", "② 다만 본원의 정규수업 일정, 시간대별 수강 인원 및 학생별 학습 관리 등을 고려하여 학원에서 안내하는 보강 가능 요일 및 시간에 한하여 진행합니다.", "③ 학원에서 안내한 보강 가능 시간에 학생 개인 사정으로 등원이 어려운 경우, 별도의 추가 보강 일정은 보장되지 않습니다.", "④ 보강수업은 학원과 사전에 협의하여 확정된 일정에만 진행할 수 있으며, 협의되지 않은 임의 등원 및 수업 일정 변경은 불가합니다."]], ["제5조. 정규수업 우선의 원칙", ["① 보강수업은 기존 정규수업 학생들의 학습권과 수업의 질을 침해하지 않는 범위에서 진행합니다.", "② 해당 시간대의 수강 인원이 많거나 기존 학생들의 학습 지도에 지장이 발생할 우려가 있는 경우 보강수업 배정이 불가합니다.", "③ 여러 차례의 결석에 따른 보강수업을 특정 요일 또는 주차에 집중하여 진행하는 것은 원칙적으로 불가합니다.", "④ 반복적인 정규수업 일정 변경이 필요한 경우 보강수업이 아닌 정규수업 시간표 변경을 별도로 협의하여야 합니다."]], ["제6조. 보강수업의 변경 및 재결석", ["① 사전에 협의하여 확정된 보강수업 일정은 준수하여야 하며, 일정 변경은 원칙적으로 불가합니다. 다만 불가피한 사유가 있는 경우에 한하여 학원의 수업 일정에 따라 재협의할 수 있습니다.", "② 확정된 보강수업에 학생 개인 사정으로 불참하는 경우 해당 보강은 소멸되며, 추가 보강은 제공되지 않습니다."]], ["제7조. 기타 사항", ["① 입원, 장기 질병 등 불가피한 사유로 인한 장기 결석은 학원과 별도로 협의합니다.", "② 학원 측 사정으로 인한 휴강 또는 보강 미실시는 학생 개인 사정으로 인한 결석과 구분하여 처리합니다.", "③ 교습비 반환에 관한 사항은 관련 법령에서 정한 기준(본 원서 5항)을 따릅니다."]]]};
 function showRules(){
   sheet(`<h3 style="margin:0 0 10px">📜 환불 규정 · 보강 규정</h3>
     <details open class="rule"><summary>💳 교습비 반환기준</summary>
@@ -820,13 +832,21 @@ function showRules(){
       <table class="rtable"><tr><th>수업 시작 전</th><td colspan="2">이미 낸 교습비 전액 반환</td></tr>
         <tr><th rowspan="3">수업 시작 후</th><td>총 교습시간 1/3 경과 전</td><td>2/3 반환</td></tr>
         <tr><td>총 교습시간 1/2 경과 전</td><td>1/2 반환</td></tr><tr><td>총 교습시간 1/2 경과 후</td><td>반환 없음</td></tr></table>
-      ${RULES.refund.map(t => `<p>${esc(t.replace("매월 {DAY}일까지", "학원이 안내한 날까지"))}</p>`).join("")}
+      ${RULES.refund.map(t => `<p>${esc(t)}</p>`).join("")}
       <div class="sumbox small" style="margin-top:8px">결석으로 진행하지 못한 수업은 환불 대상이 아니며, 결석한 달 안에 보강으로 진행돼요. 기간이 지난 보강은 소멸되어 <b>이월·환불되지 않아요</b>. (학원 사정으로 보강 기회를 드리지 못한 경우는 별도 협의)</div>
     </details>
     <details class="rule"><summary>🔁 결석 및 보강수업 운영 규정</summary>
       ${RULES.rules.map(([h, ps]) => `<div class="rh">${esc(h)}</div>${ps.map(t => `<p>${esc(t)}</p>`).join("")}`).join("")}
     </details>
     <button class="btn" style="margin-top:14px" onclick="closeSheet()">닫기</button>`);
+}
+
+/* 앱을 열어둔 상태에서 등·하원하면 화면 위에 알림 */
+function liveAlert(icon, text){
+  const el = document.createElement("div"); el.className = "live";
+  el.innerHTML = `<span style="font-size:26px">${icon}</span><b>${esc(text)}</b>`;
+  document.body.appendChild(el); try { navigator.vibrate && navigator.vibrate([80, 60, 80]); } catch(e) {}
+  setTimeout(() => el.classList.add("show"), 20); setTimeout(() => { el.classList.remove("show"); setTimeout(() => el.remove(), 400); }, 6000);
 }
 
 /* ---------------- 시트·알림 ---------------- */
