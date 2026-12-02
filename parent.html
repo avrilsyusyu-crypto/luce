@@ -211,6 +211,7 @@ async function keyOf(name, pin){
 const LS = "luce_parent_v1";
 let S = (() => { try { return JSON.parse(localStorage.getItem(LS)) || { kids:[], cur:null }; } catch(e) { return { kids:[], cur:null }; } })();
 const saveS = () => { try { localStorage.setItem(LS, JSON.stringify(S)); } catch(e) {} };
+let sib = {};
 let me = null, cal = {}, holds = {}, reqs = {}, tab = "home", calMonth = null, selDay = null;
 let mk = { orig:null, date:null, dur:120, start:null };     // 보강 신청 진행 상태
 let ab = { date:null, reason:null };                         // 결석 신청 진행 상태
@@ -290,6 +291,19 @@ function start(){
   const k = S.cur;
   const r1 = db.ref("parent_pub/students/" + k), r2 = db.ref("parent_pub/cal"), r3 = db.ref("parent_pub/hold"), r4 = db.ref("parent_req/" + k);
   subs = [r1, r2, r3, r4];
+  // 형제·자매: 다른 자녀의 오늘 등·하원도 함께 듣기 (한 앱에서 모두 알림)
+  sib = {};
+  S.kids.filter(x => x.h !== k).forEach(x => {
+    const rr = db.ref(`parent_pub/students/${x.h}/ck`); subs.push(rr);
+    rr.on("value", sn => {
+      const all = sn.val() || {}, now = all[today()] || {}, prev = sib[x.h];
+      if (prev) {
+        if (now.out && !prev.out) liveAlert("👋", `${x.name} 학생이 ${now.out}에 하원했어요`);
+        else if (now.in && !prev.in) liveAlert("🙌", `${x.name} 학생이 ${now.in}에 등원했어요${now.late ? ` (${now.late}분 늦음)` : ""}`);
+      }
+      sib[x.h] = now; softRender();
+    });
+  });
   r1.on("value", s => {
     if (!s.exists()) { S.kids = S.kids.filter(x => x.h !== k); S.cur = S.kids[0]?.h || null; saveS(); unsub(); return renderLogin("로그인 정보가 바뀌었어요. 다시 로그인해 주세요"); }
     const prev = me && me.sid === (s.val() || {}).sid ? ((me.ck || {})[today()] || {}) : null;
@@ -396,6 +410,7 @@ function viewHome(){
     </div>
     ${(() => { const ck = (me.ck || {})[t]; if (ck && ck.in) return `<div class="ckrow"><span class="ck-in">🟢 오늘 등원 ${ck.in}${ck.late ? ` · ${ck.late}분 늦음` : ""}</span>${ck.out ? `<span class="ck-out">👋 하원 ${ck.out}</span>` : `<span class="ck-wait">수업 중</span>`}</div>`;
       return nc && nc.ymd === t ? `<div class="ckrow"><span class="ck-wait">아직 등원 전이에요</span></div>` : ""; })()}
+    ${S.kids.filter(x => x.h !== S.cur && sib[x.h] && sib[x.h].in).map(x => `<div class="ckrow" style="margin-top:8px"><span class="ck-wait" style="background:#fff;border:1px solid var(--line)">👧 ${esc(x.name)}</span><span class="ck-in">🟢 등원 ${sib[x.h].in}</span>${sib[x.h].out ? `<span class="ck-out">👋 하원 ${sib[x.h].out}</span>` : ""}</div>`).join("")}
     ${nc && nc.ymd === t && !nc.mk && !((me.ck || {})[t] || {}).in ? (todayMv.ok ? `<button class="btn ghost" style="margin-top:12px" onclick="openMove('${t}')">⏰ 오늘 수업 시간 변경하기</button>` : todayMv.late ? `<div class="sumbox small" style="margin-top:12px">⏰ 오늘 시간 변경은 마감됐어요 (수업 ${cfg().moveLeadMin}분 전까지) · 늦게 오면 <b>지각</b>으로 처리돼요</div>` : todayMv.pend ? `<div class="sumbox small" style="margin-top:12px">⏰ 오늘 시간 변경 신청 접수 중 → <b>${todayMv.pend.in} ~ ${todayMv.pend.out}</b></div>` : "") : ""}
     ${need.length ? `<button class="btn" style="margin-top:12px" onclick="go('mk')">🔁 보강 신청하기</button>` : ""}
   </div>
