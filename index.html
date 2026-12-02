@@ -7396,7 +7396,7 @@ window.addEventListener('load', function() {
 //   parent_req/{키}/{신청ID}  : 학부모 신청 (결석/보강) → 여기서 자동 반영
 // ═══════════════════════════════════════════════════════════════
 var PP_CFG_DEFAULT = { wkFrom:'15:00', wkTo:'22:00', cap:8, ttDays:['화','목'], ttFrom:'16:00', ttTo:'19:00', minDur:120, leadH:2, ahead:31, ntfy:'' };
-var PP_KEYS = ['luche_students_v2','luche_att_v1','luche_makeup_v1','luche_holidays_v1','luche_wonbi_v1'];
+var PP_KEYS = ['luche_students_v2','luche_att_v1','luche_makeup_v1','luche_holidays_v1','luche_wonbi_v1','luche_grades_v1'];
 var _ppCal = {}, _ppReqs = [], _ppT = null, _ppReqRef = null, _ppCalRef = null, _ppBusy = {}, _ppPubAt = 0, _ppSub = 'req';
 
 function ppAppUrl() { return location.href.replace(/[#?].*$/, '').replace(/[^\/]*$/, '') + 'parent.html'; }
@@ -7461,7 +7461,11 @@ async function publishParent() {
     Object.keys(ms).forEach(function(d) { var e = ms[d] && ms[d][s.id]; if (e && d >= from) mk[d] = { orig: e.origDate || '', in: e.in || '', out: e.out || '' }; });
     var nm = new Date(); nm.setDate(1); nm.setMonth(nm.getMonth() + 1);
     var fee = null; try { fee = _ppFee(s, nm.getFullYear() + '-' + String(nm.getMonth() + 1).padStart(2, '0')); } catch(e) { console.warn('예상 원비 계산 실패', e); }
-    var pub = JSON.parse(JSON.stringify({ sid: s.id, name: s.name, school: s.school || '', grade: s.grade || '', days: s.days || {}, daysHist: s.daysHist || null, att: a, mk: mk, fee: fee }));
+    var comp = [];
+    try { var gd = loadGradeData(), cr = (gd.comp && gd.comp[s.id]) || [], cut = _ppAdd(t, -75);
+      comp = cr.filter(function(x) { return x && x.date && x.date >= cut; }).map(function(x) { return { name: x.name || '', date: x.date, award: x.award || '', score: (x.score == null ? '' : x.score) }; })
+        .sort(function(x, y) { return y.date < x.date ? -1 : 1; }); } catch(e) {}
+    var pub = JSON.parse(JSON.stringify({ sid: s.id, name: s.name, school: s.school || '', grade: s.grade || '', days: s.days || {}, daysHist: s.daysHist || null, att: a, mk: mk, fee: fee, comp: comp }));
     for (var j = 0; j < pins.length; j++) map[await _ppKey(s.name, pins[j])] = pub;
   }
   var hol = {};
