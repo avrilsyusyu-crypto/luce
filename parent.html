@@ -13,6 +13,10 @@
 <title>루체수학</title>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging-compat.js"></script>
+<link rel="manifest" href="parent-manifest.json">
+<link rel="apple-touch-icon" href="parent-apple-icon.png">
+<link rel="icon" href="parent-icon-192.png">
 <style>
 :root{
   --bg:#FBF8EF; --card:#fff; --line:#EFE6CC; --text:#2B2620; --muted:#8C8574;
@@ -122,6 +126,8 @@ textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px
 .empty{text-align:center;color:var(--muted);padding:18px 0;font-size:14px;line-height:1.7}
 .sumbox{background:var(--light);border-radius:14px;padding:12px 14px;line-height:1.75;font-size:15px}
 .hidden{display:none!important}
+.nudge{display:flex;gap:10px;align-items:center;background:#fff;border:1.5px solid var(--head);border-radius:16px;padding:12px 12px 12px 14px;margin-bottom:14px}
+.nudge .x{border:none;background:none;color:var(--muted);font-size:16px;padding:4px 6px}
 .cmts{margin-top:10px;display:flex;flex-direction:column;gap:6px}
 .cm{max-width:88%}.cm .b{border-radius:14px;padding:9px 12px;font-size:14px;line-height:1.55;white-space:pre-wrap}.cm .t{font-size:11px;color:var(--muted);margin-top:2px}
 .cm.me{align-self:flex-end;text-align:right}.cm.me .b{background:#F1ECFB;color:#3E2D73;text-align:left}
@@ -184,8 +190,11 @@ const FB_CONFIG = {
   apiKey: "AIzaSyDLwMMEeLnu2efeJTj989qIKidMkrEHaIs",
   authDomain: "luce-math-1.firebaseapp.com",
   databaseURL: "https://luce-math-1-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId: "luce-math-1"
+  projectId: "luce-math-1",
+  messagingSenderId: "434046906271",
+  appId: "1:434046906271:web:00c923586ff609068f17aa"
 };
+const VAPID = "BLddMVihrWkKUy0tV-X0u0ouKrkHj9_mhAZmA528woA-E1wHWscrPZv7Bukvu33Vi3cM4OHu3umHQNneec04V48";
 const CFG_DEFAULT = { moveLeadMin:60, wkFrom:"15:00", wkTo:"22:00", cap:8, ttDays:["화","목"], ttFrom:"16:00", ttTo:"19:00", minDur:120, leadH:2, ahead:31 };
 const PARENT_MIN = 15 * 60;   // 학부모가 고를 수 있는 가장 이른 시간 (평일)
 const DOW = ["일","월","화","수","목","금","토"];
@@ -300,6 +309,7 @@ function start(){
   const k = S.cur;
   const r1 = db.ref("parent_pub/students/" + k), r2 = db.ref("parent_pub/cal"), r3 = db.ref("parent_pub/hold"), r4 = db.ref("parent_req/" + k);
   subs = [r1, r2, r3, r4];
+  setTimeout(refreshPush, 1500);
   // 형제·자매: 다른 자녀의 오늘 등·하원도 함께 듣기 (한 앱에서 모두 알림)
   sib = {};
   S.kids.filter(x => x.h !== k).forEach(x => {
@@ -415,6 +425,7 @@ function viewHome(){
   const soon = upHol.filter(([d]) => d <= addDays(t, 21));
   const todayMv = moveState(t);
   return `
+  ${pushNudge()}
   ${soon.length ? `<div class="holban">${soon.map(([d, l]) => { const n = Math.round((dOf(d) - dOf(t)) / 864e5), mine = daysOn(me, d, true)[dowOf(d)];
       return `<div class="hb"><span class="dd">${n === 0 ? "오늘" : "D-" + n}</span><div><b>${mdShort(d)} ${esc(l)}${/휴무|휴원/.test(l) ? "" : " · 학원 휴무"}</b>${mine ? `<div class="small">이 날 ${esc(me.name)} 수업(${mine.in})은 쉬어요</div>` : ""}</div></div>`; }).join("")}</div>` : ""}
   <div class="card">
@@ -796,8 +807,8 @@ function viewSet(){
     ${S.kids.map(k => `<button class="pick ${k.h===S.cur?"on":""}" onclick="switchKid('${k.h}')"><span class="r"></span><b>${esc(k.name)}</b></button>`).join("")}
     <button class="btn ghost" onclick="addKid()">＋ 다른 자녀 추가</button>
   </div>
+  ${pushCard()}
   <div class="card"><h3>📱 홈 화면에 앱으로 추가 <span class="pill p-new" style="vertical-align:2px">권장</span></h3>
-    <div class="sumbox small" style="margin-bottom:10px;line-height:1.7">🔔 앞으로 <b>등원·하원 출결 알림</b>을 이 앱으로 보내드릴 예정이에요. 알림을 받으시려면 미리 <b>홈 화면에 추가</b>해 주세요.<br><span class="muted">아이폰은 홈 화면에 추가한 앱에서만 알림을 받을 수 있어요.</span></div>
     <div class="small" style="line-height:1.8">아이폰: 사파리 아래 <b>공유 버튼</b> → <b>홈 화면에 추가</b><br>갤럭시: 크롬 오른쪽 위 <b>⋮</b> → <b>홈 화면에 추가</b></div>
   </div>
   <div class="card"><h3>📋 전체 신청 내역</h3>${reqList().filter(r => r.type !== "comment").length ? reqList().filter(r => r.type !== "comment").map(reqItem).join("") : `<div class="empty">아직 신청 내역이 없어요</div>`}</div>
@@ -955,6 +966,81 @@ function liveAlert(icon, text){
   el.innerHTML = `<span style="font-size:26px">${icon}</span><b>${esc(text)}</b>`;
   document.body.appendChild(el); try { navigator.vibrate && navigator.vibrate([80, 60, 80]); } catch(e) {}
   setTimeout(() => el.classList.add("show"), 20); setTimeout(() => { el.classList.remove("show"); setTimeout(() => el.remove(), 400); }, 6000);
+}
+
+/* ---------------- 🔔 휴대폰 알림 (앱이 꺼져 있어도) ---------------- */
+const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const isStandalone = () => (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
+const PUSH_LS = "luce_parent_push_v1";
+const pushSaved = () => { try { return JSON.parse(localStorage.getItem(PUSH_LS) || "null"); } catch(e) { return null; } };
+function pushState(){
+  if (isIOS && !isStandalone()) return "needHome";
+  if (!("serviceWorker" in navigator) || !("Notification" in window) || !("PushManager" in window) || !firebase.messaging) return "unsupported";
+  if (Notification.permission === "denied") return "denied";
+  const p = pushSaved();
+  return Notification.permission === "granted" && p && p.token ? "on" : "off";
+}
+async function tidOf(token){ const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2,"0")).join("").slice(0, 20); }
+async function getPushToken(){
+  const reg = await navigator.serviceWorker.register("firebase-messaging-sw.js");
+  await navigator.serviceWorker.ready;
+  return firebase.messaging().getToken({ vapidKey: VAPID, serviceWorkerRegistration: reg });
+}
+async function savePushToken(token){
+  const tid = await tidOf(token), up = {};
+  S.kids.forEach(k => { up[`push_tokens/${k.h}/${tid}`] = { token, at: Date.now(), ua: (isIOS ? "iOS" : /Android/.test(navigator.userAgent) ? "Android" : "기타") + (isStandalone() ? " 앱" : "") }; });
+  await db.ref().update(up);
+  localStorage.setItem(PUSH_LS, JSON.stringify({ token, tid, kids: S.kids.map(k => k.h), at: Date.now() }));
+}
+async function enablePush(){
+  const st = pushState();
+  if (st === "needHome") { showHomeGuide(); return; }
+  if (st === "unsupported") { toast("이 휴대폰·브라우저는 알림을 지원하지 않아요"); return; }
+  try {
+    const perm = await Notification.requestPermission();
+    if (perm !== "granted") { toast("알림이 허용되지 않았어요"); render(); return; }
+    toast("알림을 켜는 중…");
+    const token = await getPushToken(); if (!token) throw new Error("no token");
+    await savePushToken(token);
+    toast("🔔 이제 등·하원과 피드백을 알림으로 받아요"); render();
+  } catch(e) { console.error(e); toast("알림을 켜지 못했어요. 잠시 후 다시 해주세요"); render(); }
+}
+async function disablePush(){
+  const p = pushSaved(); if (!p) return;
+  if (!confirm("이 휴대폰에서 학원 알림을 끌까요?")) return;
+  const up = {}; S.kids.concat((p.kids || []).map(h => ({ h }))).forEach(k => { up[`push_tokens/${k.h}/${p.tid}`] = null; });
+  try { await db.ref().update(up); } catch(e) {}
+  try { await firebase.messaging().deleteToken(); } catch(e) {}
+  localStorage.removeItem(PUSH_LS); toast("알림을 껐어요"); render();
+}
+// 이미 켜둔 휴대폰: 앱을 열 때 토큰이 바뀌었거나 자녀가 늘었으면 다시 저장
+async function refreshPush(){
+  if (pushState() !== "on") return;
+  try { const t = await getPushToken(); const p = pushSaved();
+    if (t && (t !== p.token || S.kids.some(k => !(p.kids || []).includes(k.h)))) await savePushToken(t); } catch(e) {}
+}
+function showHomeGuide(){
+  sheet(`<h3 style="margin:0 0 8px">📱 아이폰은 홈 화면에 추가해야 알림이 와요</h3>
+    <div style="line-height:1.9;font-size:15px">1. 사파리 아래쪽 <b>공유 버튼</b>(네모에 위 화살표)을 눌러요<br>2. <b>홈 화면에 추가</b>를 눌러요<br>3. 홈 화면에 생긴 <b>루체수학</b> 아이콘으로 앱을 열어요<br>4. 관리 탭에서 <b>🔔 알림 받기</b>를 눌러요</div>
+    <div class="muted small" style="margin-top:10px">iOS 16.4 이상에서 쓸 수 있어요. 홈 화면 앱에서는 처음 한 번만 다시 로그인하면 돼요.</div>
+    <button class="btn" style="margin-top:14px" onclick="closeSheet()">알겠어요</button>`);
+}
+function pushCard(){
+  const st = pushState();
+  const body = {
+    on: `<div class="sumbox small" style="line-height:1.7">✅ 이 휴대폰으로 알림을 받고 있어요<br><span class="muted">등원·하원 · 수업 피드백 · 선생님 답장 · 보강 확정 · 학원 공지</span></div><button class="btn ghost" style="margin-top:10px" onclick="disablePush()">알림 끄기</button>`,
+    off: `<div class="small muted" style="line-height:1.7;margin-bottom:10px">앱을 닫아둬도 휴대폰 알림으로 받아요: 등원·하원, 수업 피드백, 선생님 답장, 보강 확정, 학원 공지</div><button class="btn" onclick="enablePush()">🔔 알림 받기</button>`,
+    needHome: `<div class="small" style="line-height:1.7;margin-bottom:10px">아이폰은 <b>홈 화면에 추가한 앱</b>에서만 알림을 받을 수 있어요.</div><button class="btn" onclick="showHomeGuide()">📱 홈 화면에 추가하는 방법</button>`,
+    denied: `<div class="small" style="line-height:1.7">알림이 꺼져 있어요. 휴대폰 <b>설정 → 알림 → 루체수학</b>(또는 브라우저)에서 허용한 뒤 다시 열어주세요.</div>`,
+    unsupported: `<div class="small muted" style="line-height:1.7">이 휴대폰·브라우저는 알림을 지원하지 않아요. (아이폰은 iOS 16.4 이상, 갤럭시는 크롬에서 돼요) 앱을 열면 기록은 그대로 볼 수 있어요.</div>`
+  }[st];
+  return `<div class="card"><h3>🔔 휴대폰 알림 ${st === "on" ? '<span class="pill p-ok" style="vertical-align:2px">켜짐</span>' : ""}</h3>${body}</div>`;
+}
+function pushNudge(){
+  const st = pushState(); if (st === "on" || st === "unsupported" || st === "denied") return "";
+  try { if (localStorage.getItem("luce_push_nudge_off") === "1") return ""; } catch(e) {}
+  return `<div class="nudge"><span style="font-size:22px">🔔</span><div style="flex:1"><b>등하원 알림 받으시겠어요?</b><div class="small muted">앱을 닫아둬도 휴대폰으로 알려드려요</div></div>
+    <button class="btn sm" onclick="${st === "needHome" ? "showHomeGuide()" : "enablePush()"}">켜기</button><button class="x" onclick="try{localStorage.setItem('luce_push_nudge_off','1')}catch(e){};render()">✕</button></div>`;
 }
 
 /* ---------------- 시트·알림 ---------------- */
