@@ -220,7 +220,10 @@ function renderLogin(msg){
         S.kids = S.kids.filter(x => x.h !== k).concat([{ h:k, name:v.name }]); S.cur = k; saveS(); start();
         return;
       }
-    } catch(err) { console.error(err); $("#lErr").textContent = "연결이 원활하지 않아요. 잠시 후 다시 시도해 주세요"; }
+    } catch(err) { console.error(err);
+      $("#lErr").textContent = /permission/i.test(String(err && (err.code || err.message)))
+        ? "학원 앱 준비가 아직 끝나지 않았어요. 학원으로 문의해 주세요 (설정: 접근 권한)"
+        : "연결이 원활하지 않아요. 잠시 후 다시 시도해 주세요"; }
     $("#lBtn").disabled = false; $("#lBtn").textContent = "시작하기";
   };
 }
