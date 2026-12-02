@@ -7685,7 +7685,16 @@ function _ppViewPins() {
   return '<div class="card"><div class="flex" style="justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px;">' +
     '<div style="font-size:12px;color:var(--muted);line-height:1.7;">학부모님은 <b>학생 이름 + 여기 적은 번호 4자리</b>로 로그인해요. 엄마·아빠 번호를 둘 다 넣으면 두 분 다 쓸 수 있어요.<br>' +
     (miss ? '<b style="color:var(--red);">번호가 없는 학생 ' + miss + '명</b>은 아직 로그인할 수 없어요.' : '<b style="color:var(--green);">모든 학생이 로그인할 수 있어요.</b>') + '</div>' +
-    (sugg ? '<button class="btn btn-ghost btn-sm" onclick="ppFillFromEnroll()">📝 입학원서 번호로 채우기 (' + sugg + '명)</button>' : '') + '</div>' +
+    '<div class="flex" style="gap:6px;flex-wrap:wrap;">' + (sugg ? '<button class="btn btn-ghost btn-sm" onclick="ppFillFromEnroll()">📝 입학원서 번호로 채우기 (' + sugg + '명)</button>' : '') +
+    '<button class="btn btn-ghost btn-sm" onclick="var b=document.getElementById(\'pp-bulk\');b.style.display=b.style.display?\'\':\'none\'">📋 한꺼번에 붙여넣기</button></div></div>' +
+    '<div id="pp-bulk" style="display:none;background:rgba(196,154,0,0.06);border:1px solid rgba(196,154,0,0.25);border-radius:10px;padding:12px;margin-bottom:12px;">' +
+      '<div style="font-size:12px;color:var(--muted);line-height:1.7;margin-bottom:6px;">한 줄에 <b>이름 번호</b>로 붙여넣으세요 (예: <code>김도희 1976</code>). 출결 프로그램 목록을 그대로 복사해도 이름과 4자리 숫자만 골라내요. 퇴원생이나 명단에 없는 이름은 건너뛰어요.</div>' +
+      '<textarea id="pp-bulk-txt" style="width:100%;min-height:140px;font-size:13px;" placeholder="김도희 1976&#10;노윤서 0441"></textarea>' +
+      '<div class="flex mt8" style="gap:6px;"><button class="btn btn-primary btn-sm" onclick="ppBulkPins()">적용하기</button><span id="pp-bulk-res" style="font-size:12px;color:var(--muted);"></span></div></div>' +
+    '<details style="margin:0 0 12px;border:1px solid var(--border);border-radius:10px;padding:10px 12px;"' + ((miss || window._ppBulkOpen) ? ' open' : '') + '><summary style="cursor:pointer;font-weight:700;font-size:13px;">📋 한꺼번에 넣기 (출결번호 목록 붙여넣기)</summary>' +
+      '<div style="font-size:12px;color:var(--muted);margin:8px 0;line-height:1.7;">한 줄에 한 학생씩 <b>이름과 4자리 번호</b>가 있으면 돼요. 출결 프로그램 표를 그대로 복사해 붙여도 이름과 번호만 골라 읽어요. 이미 있는 번호는 지우지 않고 더해요.</div>' +
+      '<textarea id="pp-bulk" style="width:100%;min-height:120px;font-size:13px;" placeholder="김도희 1976\n노윤서 0441\n..."></textarea>' +
+      '<div class="flex mt8" style="gap:8px;align-items:center;"><button class="btn btn-primary btn-sm" onclick="ppBulkPins()">적용</button><span id="pp-bulk-res" style="font-size:12px;color:var(--muted);"></span></div></details>' +
     '<table class="stu-table" style="width:100%;"><thead><tr><th>학생</th><th>학년</th><th>로그인 번호 (뒷 4자리, 쉼표로 여러 개)</th><th></th></tr></thead><tbody>' +
     list.map(function(s) {
       var ps = _ppPins(s), eg = _ppEnrollPins(s).filter(function(x) { return ps.indexOf(x) < 0; });
@@ -7699,6 +7708,50 @@ function ppSetPins(sid, v) {
   var p = _ppParsePins(v); s.pins = p; saveData();
   toast(p.length ? '🔑 ' + s.name + ' 로그인 번호: ' + p.join(', ') : '🔑 ' + s.name + ' 로그인 번호를 지웠어요');
   setTimeout(function() { if (document.activeElement && document.activeElement.tagName === 'INPUT') return; renderParentTab(); }, 50);
+}
+function ppBulkPins() {
+  var txt = (document.getElementById('pp-bulk') || {}).value || '';
+  var act = students.filter(function(s) { return !s.withdrawn; });
+  var byName = {}; act.forEach(function(s) { byName[String(s.name).replace(/\s+/g, '')] = s; });
+  var done = [], miss = [], seen = {};
+  txt.split(/\n/).forEach(function(line) {
+    var tk = line.split(/[\s,\t|]+/).filter(Boolean); if (!tk.length) return;
+    var ni = -1; for (var i = 0; i < tk.length; i++) if (byName[tk[i]]) { ni = i; break; }
+    var pin = null; for (var j = ni + 1; j < tk.length; j++) if (/^\d{4}$/.test(tk[j])) { pin = tk[j]; break; }
+    if (ni < 0) { var nm = tk.find(function(x) { return /^[가-힣]{2,4}$/.test(x) && x !== '루체수학' && !/^(어머니|아버지|할머니|할아버지|보호자)$/.test(x); });
+      var pn = tk.find(function(x) { return /^\d{4}$/.test(x); }); if (nm && pn && !seen[nm]) { miss.push(nm); seen[nm] = 1; } return; }
+    if (!pin) return;
+    var s = byName[tk[ni]], cur = _ppPins(s);
+    if (cur.indexOf(pin) < 0) { s.pins = cur.concat([pin]); done.push(s.name); } else if (!seen[s.name]) { seen[s.name] = 1; }
+  });
+  if (done.length) saveData();
+  var msg = '✅ ' + done.length + '명 넣었어요' + (miss.length ? ' · 학생 현황에 없는 이름 ' + miss.length + '명: ' + miss.join(', ') : '');
+  window._ppBulkOpen = true; renderParentTab();
+  var el = document.getElementById('pp-bulk-res'); if (el) el.textContent = msg;
+  toast(msg.length > 60 ? '✅ ' + done.length + '명 로그인 번호를 넣었어요' : msg);
+}
+function ppBulkPins() {
+  var txt = document.getElementById('pp-bulk-txt').value;
+  var act = students.filter(function(s) { return !s.withdrawn; });
+  var norm = function(n) { return String(n).replace(/\s+/g, ''); };
+  var done = [], same = [], skip = [], seen = {};
+  txt.split(/\n/).forEach(function(line) {
+    var pin = (line.match(/(?:^|\D)(\d{4})(?!\d)/) || [])[1];
+    var names = line.match(/[가-힣]{2,5}/g) || [];
+    if (!pin || !names.length) return;
+    var st = null, nm = '';
+    for (var i = 0; i < names.length && !st; i++) { nm = names[i]; st = act.find(function(s) { return norm(s.name) === nm; }); }
+    if (!st) { var cand = names.filter(function(x) { return !/루체수학|어머니|아버지|학교|학년/.test(x); })[0]; if (cand && !seen[cand]) { skip.push(cand); seen[cand] = 1; } return; }
+    var ps = _ppPins(st);
+    if (ps.indexOf(pin) >= 0) { same.push(st.name); return; }
+    st.pins = ps.concat([pin]); done.push(st.name + ' ' + pin);
+  });
+  if (done.length) saveData();
+  var missing = act.filter(function(s) { return !_ppPins(s).length; }).map(function(s) { return s.name; });
+  var msg = '✅ ' + done.length + '명 적용' + (same.length ? ' · 이미 있음 ' + same.length + '명' : '') +
+    (skip.length ? '\n⏭ 건너뜀(퇴원·명단에 없음): ' + skip.join(', ') : '') + (missing.length ? '\n⚠️ 아직 번호 없는 재원생: ' + missing.join(', ') : '\n🎉 재원생 모두 번호가 있어요');
+  alert(msg);
+  renderParentTab();
 }
 function ppFillFromEnroll() {
   var n = 0; students.forEach(function(s) { if (s.withdrawn || _ppPins(s).length) return; var e = _ppEnrollPins(s); if (e.length) { s.pins = e; n++; } });
