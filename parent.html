@@ -200,6 +200,8 @@ function renderLogin(msg){
     <div class="muted small" style="margin-top:18px;line-height:1.7">입학원서에 적어주신 보호자 번호의 뒷자리를 입력해 주세요. 로그인이 안 되면 학원으로 연락 주세요.</div>
   </div>`;
   $("#lPin").addEventListener("input", e => e.target.value = e.target.value.replace(/\D/g,"").slice(0,4));
+  try { $("#lName").value = sessionStorage.getItem("lname") || ""; } catch(e) {}
+  $("#lName").addEventListener("input", e => { try { sessionStorage.setItem("lname", e.target.value); } catch(_) {} });
   $("#lf").onsubmit = async e => {
     e.preventDefault();
     const name = $("#lName").value.trim(), pin = $("#lPin").value.trim();
@@ -235,11 +237,11 @@ function start(){
   subs = [r1, r2, r3, r4];
   r1.on("value", s => {
     if (!s.exists()) { S.kids = S.kids.filter(x => x.h !== k); S.cur = S.kids[0]?.h || null; saveS(); unsub(); return renderLogin("로그인 정보가 바뀌었어요. 다시 로그인해 주세요"); }
-    me = s.val(); render();
+    me = s.val(); restoreDraft(); softRender();
   }, () => renderLogin("연결이 원활하지 않아요. 다시 시도해 주세요"));
-  r2.on("value", s => { cal = s.val() || {}; render(); });
-  r3.on("value", s => { holds = s.val() || {}; if (tab === "mk") render(); });
-  r4.on("value", s => { reqs = s.val() || {}; render(); });
+  r2.on("value", s => { cal = s.val() || {}; softRender(); });
+  r3.on("value", s => { holds = s.val() || {}; if (tab === "mk") softRender(); });
+  r4.on("value", s => { reqs = s.val() || {}; softRender(); });
 }
 
 /* ---------------- 공통 레이아웃 ---------------- */
@@ -254,12 +256,45 @@ function shell(body){
   </div></nav>`;
 }
 function go(t){ tab = t; window.scrollTo(0,0); render(); }
+/* ---- 작성 중인 내용 지키기 ----
+   ① 입력하는 동안에는 새 데이터가 와도 화면을 다시 그리지 않음(입력 끝나면 반영)
+   ② 버튼을 눌러 화면이 바뀌어도 쓰던 칸·커서 위치를 그대로 돌려놓음
+   ③ 쓰던 내용·고른 날짜를 휴대폰에 임시 저장 → 앱을 닫았다 열어도(카톡 다녀와도) 그대로 */
+let pendingRender = false, draftLoadedFor = null;
+const typing = () => { const a = document.activeElement; return !!(a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && $("#app").contains(a)); };
+function softRender(){ if (typing()) { pendingRender = true; return; } render(); }
+document.addEventListener("focusout", () => setTimeout(() => { if (pendingRender && !typing()) { pendingRender = false; render(); } }, 120));
+const DKEY = () => "luce_parent_draft_" + S.cur;
+function saveDraft(){
+  if (!S.cur) return;
+  try { localStorage.setItem(DKEY(), JSON.stringify({ t:Date.now(), tab, ab, mk, calMonth })); } catch(e) {}
+}
+function clearDraft(part){
+  if (part === "ab") ab = { date:null, reason:null, memo:"" };
+  if (part === "mk") mk = { orig:null, date:null, dur:cfg().minDur, start:null };
+  saveDraft();
+}
+function restoreDraft(){
+  if (draftLoadedFor === S.cur) return; draftLoadedFor = S.cur;
+  try {
+    const d = JSON.parse(localStorage.getItem(DKEY()) || "null");
+    if (!d || Date.now() - d.t > 3 * 864e5) return;          // 3일 지난 임시 내용은 버림
+    if (d.ab) ab = Object.assign({ date:null, reason:null, memo:"" }, d.ab);
+    if (d.mk) mk = Object.assign(mk, d.mk);
+    if (d.tab && (d.ab?.memo || d.ab?.date || d.mk?.orig)) tab = d.tab;
+    if (d.calMonth) calMonth = d.calMonth;
+  } catch(e) {}
+}
 function render(){
   if (!me) { $("#app").innerHTML = `<div class="login"><div class="brand">루체수학</div><div class="muted" style="margin-top:20px">불러오는 중…</div></div>`; return; }
   const v = { home:viewHome, mk:viewMakeup, ab:viewAbsent, set:viewSet }[tab]();
-  const y = window.scrollY;
+  const y = window.scrollY, a = document.activeElement;
+  const keep = a && a.id && /^(INPUT|TEXTAREA)$/.test(a.tagName) ? { id:a.id, s:a.selectionStart, e:a.selectionEnd } : null;
+  pendingRender = false;
   $("#app").innerHTML = shell(v);
   window.scrollTo(0, y);
+  if (keep) { const el = document.getElementById(keep.id); if (el) { try { el.focus({ preventScroll:true }); el.setSelectionRange(keep.s, keep.e); } catch(e) {} } }
+  saveDraft();
 }
 
 /* ---------------- 출석(홈) ---------------- */
@@ -447,7 +482,7 @@ async function submitMakeup(){
     sheet(`<div style="text-align:center;padding:10px 0 4px"><div style="font-size:44px">✅</div><div class="big" style="margin:8px 0">보강 신청 완료</div>
       <div class="muted" style="line-height:1.7">${md(r.mdate)} ${r.in} ~ ${r.out}<br>선생님께 바로 전달됐어요.</div></div>
       <button class="btn" style="margin-top:16px" onclick="closeSheet()">확인</button>`);
-    mk = { orig:null, date:null, dur:cfg().minDur, start:null }; render();
+    clearDraft("mk"); render();
   } catch(e) { console.error(e); toast("신청하지 못했어요. 인터넷 연결을 확인해 주세요"); if (b) { b.disabled = false; b.textContent = "보강 신청하기"; } }
 }
 
@@ -478,7 +513,9 @@ function viewAbsent(){
   </div>
   <div class="card"><h3>📋 결석 신청 내역</h3>${mine.length ? mine.map(reqItem).join("") : `<div class="empty">아직 신청 내역이 없어요</div>`}</div>`;
 }
-document.addEventListener("input", e => { if (e.target.id === "abMemo") ab.memo = e.target.value; });
+document.addEventListener("input", e => { if (e.target.id === "abMemo") { ab.memo = e.target.value; saveDraft(); } });
+document.addEventListener("visibilitychange", () => { if (document.hidden) saveDraft(); });
+window.addEventListener("pagehide", saveDraft);
 async function submitAbsent(){
   const b = $("#abGo"); b.disabled = true; b.textContent = "신청 중…";
   const id = db.ref("parent_req/" + S.cur).push().key;
@@ -486,7 +523,7 @@ async function submitAbsent(){
   try {
     await db.ref(`parent_req/${S.cur}/${id}`).set(r);
     ping("🙋 결석 신청이 1건 들어왔어요");
-    const d = ab.date; ab = { date:null, reason:null, memo:"" }; render();
+    const d = ab.date; clearDraft("ab"); render();
     sheet(`<div style="text-align:center;padding:10px 0 4px"><div style="font-size:44px">✅</div><div class="big" style="margin:8px 0">결석 신청 완료</div>
       <div class="muted" style="line-height:1.7">${md(d)} 결석이 선생님께 전달됐어요.<br>보강 날짜도 지금 잡아둘까요?</div></div>
       <button class="btn" style="margin-top:16px" onclick="closeSheet();mk.orig='${d}';go('mk')">🔁 보강 날짜 잡기</button>
@@ -530,7 +567,7 @@ function viewSet(){
   <div class="card"><h3>📋 전체 신청 내역</h3>${reqList().length ? reqList().map(reqItem).join("") : `<div class="empty">아직 신청 내역이 없어요</div>`}</div>
   <button class="btn ghost" style="margin-bottom:10px" onclick="logout()">로그아웃</button>`;
 }
-function switchKid(h){ S.cur = h; saveS(); tab = "home"; calMonth = null; selDay = null; start(); }
+function switchKid(h){ saveDraft(); S.cur = h; saveS(); tab = "home"; calMonth = null; selDay = null; ab = { date:null, reason:null, memo:"" }; mk = { orig:null, date:null, dur:cfg().minDur, start:null }; start(); }
 function addKid(){ unsub(); me = null; renderLogin(); }
 function logout(){ if (!confirm(`${me.name} 로그아웃할까요?`)) return; S.kids = S.kids.filter(k => k.h !== S.cur); S.cur = S.kids[0]?.h || null; saveS(); unsub(); me = null; tab = "home"; S.cur ? start() : renderLogin(); }
 
