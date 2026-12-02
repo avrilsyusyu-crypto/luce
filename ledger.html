@@ -7,7 +7,7 @@
 <meta name="color-scheme" content="light only">
 <script>if (window.self !== window.top) document.documentElement.classList.add('embedded');</script>
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)} [hidden]{display:none!important}</style>
-<title>루체수학 가계부</title>
+<title>루체수학 회계</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Gowun+Batang:wght@700&display=swap">
 <style>
 :root{
@@ -195,7 +195,7 @@ window.LEDGER_BASE = 'academy_ledger';   // 학생 현황 프로그램이 원비
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <div class="app">
   <header class="top">
-    <div class="brand">루체수학 가계부<small>academy ledger</small></div>
+    <div class="brand">루체수학 회계<small>academy ledger</small></div>
     <div class="sync" id="sync"><i></i><span>연결 중</span></div>
   </header>
   <nav class="tabbar"><div class="in">
@@ -662,7 +662,7 @@ function viewCats(){
   wrap.append(el('div',{class:'card'}, el('h3',{},'원비 연동'),
     el('p',{class:'subtle',style:'margin:0 0 10px'},'학생 현황 프로그램의 원비·특강 탭에서 "납부"로 바꾸면 그날 날짜로 수입(원비·특강비)에 자동 기록되고, 납부를 취소하면 함께 지워져요.'),
     S.storage==='fb' ? el('div',{class:'row'}, el('button',{class:'btn sm',onclick:importTuitionHistory},'지난 원비 납부 기록 가져오기')) : null,
-    el('p',{class:'subtle'},'가계부를 만들기 전에 납부 처리한 원비를 한 번에 가져와요. 여러 번 눌러도 중복되지 않아요.')));
+    el('p',{class:'subtle'},'회계를 만들기 전에 납부 처리한 원비를 한 번에 가져와요. 여러 번 눌러도 중복되지 않아요.')));
   wrap.append(el('div',{class:'card'}, el('h3',{},'저장 위치'),
     el('p',{class:'subtle',style:'margin:0'}, S.storage==='fb' ? '학원 Firebase에 저장돼요. 원장 계정으로 로그인한 기기에서만 볼 수 있어요.' : '지금은 이 기기의 브라우저에만 저장돼요.'),
     S.storage==='fb' ? el('div',{class:'row',style:'margin-top:10px'}, el('button',{class:'btn sm',onclick:()=>firebase.auth().signOut().then(()=>location.reload())},'로그아웃')) : null));
@@ -688,7 +688,7 @@ async function importTuitionHistory(){
 }
 function exportJson(){
   const data={exportedAt:new Date().toISOString(), cats:S.cats, members:S.members, recurring:S.recurring, skipped:S.skipped, months:Object.fromEntries(S.months)};
-  const blob=new Blob([JSON.stringify(data,null,1)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`가계부-${today()}.json`; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  const blob=new Blob([JSON.stringify(data,null,1)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`회계-${today()}.json`; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
 function importJson(e){
   const f=e.target.files[0]; if(!f) return; const rd=new FileReader();
