@@ -117,6 +117,7 @@ input::placeholder { color: var(--muted); }
 .tag-red { background: rgba(247,95,95,0.15); color: var(--red); }
 .tag-purple { background: rgba(98,64,212,0.1);   color: var(--purple); }
 .tag-yellow { background: rgba(196,154,0,0.1);   color: var(--yellow); }
+.tag-gray { background: rgba(140,140,140,0.12); color: var(--muted); }
 
 
 
@@ -568,6 +569,7 @@ input::placeholder { color: var(--muted); }
     <button class="tab-btn" onclick="switchTab('monthly', this)">📋 월간 출석부</button>
     <button class="tab-btn" onclick="switchTab('students', this)">👥 학생 현황</button>
     <button class="tab-btn" onclick="switchTab('enroll', this)">📝 입학원서 <span id="enroll-badge" style="display:none;background:var(--red);color:#fff;border-radius:10px;padding:0 6px;font-size:11px;margin-left:2px;"></span></button>
+    <button class="tab-btn" onclick="switchTab('parent', this)">📱 학부모 앱 <span id="pp-badge" style="display:none;background:var(--red);color:#fff;border-radius:10px;padding:0 6px;font-size:11px;margin-left:2px;"></span></button>
     <button class="tab-btn" onclick="switchTab('wonbi', this)">💰 원비</button>
     <button class="tab-btn" onclick="switchTab('ledger', this)">📒 가계부</button>
     <button class="tab-btn" onclick="switchTab('grades', this)">🏆 성적 관리</button>
@@ -934,6 +936,19 @@ input::placeholder { color: var(--muted); }
 
 
   <!-- ══ TAB: 데이터 내보내기 ══════════════════════════════ -->
+  <div id="tab-parent" class="tab-content">
+    <div class="flex" style="justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:10px;">
+      <div style="font-size:13px;color:var(--muted);line-height:1.7;">
+        학부모님이 앱에서 신청한 <strong style="color:var(--text)">결석·보강</strong>은 자동으로 일일 출결에 반영돼요. 잘못된 신청은 <strong style="color:var(--text)">반려</strong>하면 되돌려져요.
+      </div>
+      <div class="flex" style="gap:6px;">
+        <button class="btn btn-ghost btn-sm" onclick="ppCopyLink()">🔗 앱 주소 복사</button>
+        <button class="btn btn-ghost btn-sm" onclick="window.open(ppAppUrl())">📱 앱 열어보기</button>
+      </div>
+    </div>
+    <div id="pp-body"></div>
+  </div>
+
   <div id="tab-export" class="tab-content">
 
     <div style="margin-bottom:20px;">
@@ -1458,6 +1473,10 @@ input::placeholder { color: var(--muted); }
         <label>비고</label>
         <input id="f-note" placeholder="특이사항">
       </div>
+    </div>
+    <div class="field mt12">
+      <label>📱 학부모 앱 로그인 번호 <span style="font-weight:400;color:var(--muted);">(보호자 휴대폰 뒷 4자리 · 여러 개는 쉼표로)</span></label>
+      <input id="f-pins" placeholder="예: 5678, 1234" inputmode="numeric">
     </div>
 
     <!-- 최종 원비 미리보기 -->
@@ -2034,6 +2053,7 @@ function switchTab(name, btn) {
   if (name === 'monthly') { renderMonthly(); }
   if (name === 'student') { renderStudentTable(); }
   if (name === 'grades')  { initGradeTab(); }
+  if (name === 'parent')  { renderParentTab(); }
 }
 
 function switchAttSub(name) {
@@ -7366,6 +7386,398 @@ window.addEventListener('load', function() {
 });
 
 
+
+
+// ═══════════════════════════════════════════════════════════════
+// 📱 학부모 앱 연동
+//   parent_pub/students/{키}  : 학생별 공개 정보(이름·시간표·출결·보강) — 키 = 이름+보호자 뒷4자리 해시
+//   parent_pub/cal            : 휴무·공지·일요일 보강·설정·시간대별 인원(load)
+//   parent_pub/hold/{날짜}/{신청ID} : 처리 전 보강 신청이 자리를 잡아두는 곳
+//   parent_req/{키}/{신청ID}  : 학부모 신청 (결석/보강) → 여기서 자동 반영
+// ═══════════════════════════════════════════════════════════════
+var PP_CFG_DEFAULT = { wkFrom:'15:00', wkTo:'22:00', cap:8, ttDays:['화','목'], ttFrom:'16:00', ttTo:'19:00', minDur:120, leadH:3, ahead:28, back:60, ntfy:'' };
+var PP_KEYS = ['luche_students_v2','luche_att_v1','luche_makeup_v1','luche_holidays_v1'];
+var _ppCal = {}, _ppReqs = [], _ppT = null, _ppReqRef = null, _ppCalRef = null, _ppBusy = {}, _ppPubAt = 0, _ppSub = 'req';
+
+function ppAppUrl() { return location.href.replace(/[#?].*$/, '').replace(/[^\/]*$/, '') + 'parent.html'; }
+function ppCopyLink() {
+  var u = ppAppUrl();
+  (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(function() { toast('🔗 학부모 앱 주소를 복사했어요'); })
+    .catch(function() { prompt('학부모 앱 주소', u); });
+}
+function _ppOwner() { var au = _eAuth(); return !!(au && au.currentUser && fbDb && _fbReady); }
+function _ppCfg() { return Object.assign({}, PP_CFG_DEFAULT, _ppCal.cfg || {}); }
+function _ppPins(s) { return (s.pins || []).filter(function(p) { return /^\d{4}$/.test(p); }); }
+function _ppParsePins(v) {
+  var a = String(v || '').split(/[^0-9]+/).filter(function(x) { return x.length === 4; });
+  return a.filter(function(x, i) { return a.indexOf(x) === i; });
+}
+async function _ppKey(name, pin) {
+  var raw = 'luce|' + String(name).replace(/\s+/g, '') + '|' + pin;
+  var buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
+  return Array.from(new Uint8Array(buf)).map(function(b) { return b.toString(16).padStart(2, '0'); }).join('').slice(0, 24);
+}
+function _ppAdd(ymd, n) { var d = new Date(ymd + 'T00:00:00'); d.setDate(d.getDate() + n); return toLocalDateStr(d); }
+function _ppMin(t) { var a = String(t).split(':').map(Number); return a[0] * 60 + (a[1] || 0); }
+function _ppHm(m) { return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0'); }
+function _ppMd(ymd) { var d = new Date(ymd + 'T00:00:00'); return (d.getMonth() + 1) + '/' + d.getDate() + '(' + '일월화수목금토'[d.getDay()] + ')'; }
+function _ppHolName(ymd) {
+  var h = loadHolidays().find(function(x) { return x.date === ymd; });
+  if (h) return h.label || '휴무';
+  try { return getKrHolidayName(ymd) || null; } catch(e) { return null; }
+}
+
+// ── 공개 데이터 올리기 ─────────────────────────────
+function schedulePublish(ms) { clearTimeout(_ppT); _ppT = setTimeout(publishParent, ms == null ? 2500 : ms); }
+async function publishParent() {
+  if (!_ppOwner()) return;
+  var t = toLocalDateStr(new Date()), from = _ppAdd(t, -100);
+  var att = loadAttendance(), ms = loadMakeupSchedule();
+  var map = {};
+  for (var i = 0; i < students.length; i++) {
+    var s = students[i]; if (s.withdrawn) continue;
+    var pins = _ppPins(s); if (!pins.length) continue;
+    var a = {}, mk = {};
+    Object.keys(att).forEach(function(d) { if (d >= from && att[d] && att[d][s.id]) a[d] = att[d][s.id]; });
+    Object.keys(ms).forEach(function(d) { var e = ms[d] && ms[d][s.id]; if (e && d >= from) mk[d] = { orig: e.origDate || '', in: e.in || '', out: e.out || '' }; });
+    var pub = JSON.parse(JSON.stringify({ sid: s.id, name: s.name, school: s.school || '', grade: s.grade || '', days: s.days || {}, daysHist: s.daysHist || null, att: a, mk: mk }));
+    for (var j = 0; j < pins.length; j++) map[await _ppKey(s.name, pins[j])] = pub;
+  }
+  var hol = {};
+  for (var k = -60; k <= 120; k++) { var y = _ppAdd(t, k), nm = _ppHolName(y); if (nm) hol[y] = nm; }
+  var load = {};
+  for (var dd = 0; dd <= 40; dd++) {
+    var ymd = _ppAdd(t, dd), dow = getDayOfWeek(ymd), cnt = {};
+    var add = function(i0, o0) { for (var m = _ppMin(i0); m < _ppMin(o0); m += 30) { var key = _ppHm(m - (m % 30)); cnt[key] = (cnt[key] || 0) + 1; } };
+    if (!hol[ymd]) students.forEach(function(st) {
+      if (st.withdrawn) return; var dy = daysOn(st, ymd)[dow];
+      if (dy && dy.in && dy.out && !(att[ymd] && att[ymd][st.id] === 'absent')) add(dy.in, dy.out);
+    });
+    Object.keys(ms[ymd] || {}).forEach(function(sid) { var e = ms[ymd][sid]; if (e && e.in && e.out) add(e.in, e.out); });
+    if (Object.keys(cnt).length) load[ymd] = cnt;
+  }
+  var up = { 'parent_pub/students': map, 'parent_pub/cal/holidays': hol, 'parent_pub/cal/load': load, 'parent_pub/cal/pubAt': firebase.database.ServerValue.TIMESTAMP };
+  try { await fbDb.ref().update(up); _ppPubAt = Date.now(); if (_curTabIs('parent')) _ppRenderHead(); }
+  catch(e) { console.warn('학부모 앱 데이터 올리기 실패:', e); }
+}
+function _curTabIs(n) { var el = document.getElementById('tab-' + n); return !!(el && el.classList.contains('active')); }
+var _ppOrigSet = Storage.prototype.setItem;
+Storage.prototype.setItem = function(key, val) { _ppOrigSet.call(this, key, val); if (PP_KEYS.indexOf(key) >= 0) schedulePublish(); };
+
+// ── 신청 자동 반영 ─────────────────────────────────
+function _ppApply(r) {
+  var att, ms;
+  if (r.type === 'absent') {
+    att = loadAttendance(); if (!att[r.date]) att[r.date] = {};
+    att[r.date][r.sid] = 'absent'; saveAttendance(att);
+  } else if (r.type === 'makeup') {
+    ms = loadMakeupSchedule(); if (!ms[r.mdate]) ms[r.mdate] = {};
+    ms[r.mdate][r.sid] = { origDate: r.orig, in: r.in, out: r.out };
+    Object.keys(ms).forEach(function(d) { if (d !== r.mdate && ms[d][r.sid] && ms[d][r.sid].origDate === r.orig) delete ms[d][r.sid]; });
+    saveMakeupSchedule(ms);
+  }
+}
+function _ppRevert(r) {
+  if (r.type === 'absent') {
+    var att = loadAttendance();
+    if (att[r.date] && att[r.date][r.sid] === 'absent') { delete att[r.date][r.sid]; saveAttendance(att); }
+  } else if (r.type === 'makeup') {
+    var ms = loadMakeupSchedule(), e = ms[r.mdate] && ms[r.mdate][r.sid];
+    if (e && e.origDate === r.orig) { delete ms[r.mdate][r.sid]; saveMakeupSchedule(ms); }
+  }
+}
+function _ppDesc(r) {
+  return r.type === 'makeup' ? '보강 ' + _ppMd(r.mdate) + ' ' + r.in + '~' + r.out + ' (' + _ppMd(r.orig) + ' 결석분)'
+                             : '결석 ' + _ppMd(r.date) + (r.reason ? ' · ' + r.reason : '');
+}
+function _ppNotify(title, body) {
+  toast(title + ' — ' + body);
+  try { if (window.Notification && Notification.permission === 'granted' && document.hidden) new Notification(title, { body: body, tag: 'luce-parent' }); } catch(e) {}
+  try { var A = window.AudioContext || window.webkitAudioContext; if (A) { var c = new A(), o = c.createOscillator(), g = c.createGain(); o.frequency.value = 880; g.gain.value = 0.06; o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + 0.18); } } catch(e) {}
+}
+function _ppProcess() {
+  if (!_ppOwner()) return;
+  _ppReqs.forEach(function(r) {
+    var path = 'parent_req/' + r.h + '/' + r.id;
+    if (_ppBusy[path]) return;
+    var stu = students.find(function(x) { return x.id === r.sid; });
+    var cancelNow = r.cancel && (r.status === 'new' || r.status === 'applied');
+    var applyNow = !r.cancel && r.status === 'new';
+    if (!cancelNow && !applyNow) return;
+    _ppBusy[path] = true;
+    var next = cancelNow ? 'canceled' : (stu ? 'applied' : 'rejected');
+    fbDb.ref(path + '/status').transaction(function(cur) { return cur === r.status ? next : undefined; }).then(function(res) {
+      if (!res.committed) return;
+      if (cancelNow) { if (r.status === 'applied') _ppRevert(r); }
+      else if (stu) _ppApply(r);
+      var up = {}; up[path + '/doneAt'] = firebase.database.ServerValue.TIMESTAMP; up[path + '/seen'] = false;
+      if (!stu && !cancelNow) up[path + '/note'] = '학생 정보를 찾을 수 없어요. 학원으로 연락 주세요';
+      if (r.type === 'makeup') up['parent_pub/hold/' + r.mdate + '/' + r.id] = null;
+      return fbDb.ref().update(up).then(function() {
+        renderAttendance && renderAttendance(); schedulePublish(300);
+        _ppNotify(cancelNow ? '↩️ 학부모 앱 신청 취소' : '📱 학부모 앱 새 신청', (r.name || '') + ' ' + _ppDesc(r));
+      });
+    }).catch(function(e) { console.warn('신청 처리 실패', e); }).then(function() { delete _ppBusy[path]; });
+  });
+}
+function ppReject(h, id) {
+  var r = _ppReqs.find(function(x) { return x.h === h && x.id === id; }); if (!r) return;
+  var note = prompt((r.name || '') + ' ' + _ppDesc(r) + '\n\n반려할까요? 학부모님께 보일 사유를 적어주세요 (선택)', '');
+  if (note === null) return;
+  var was = r.status, path = 'parent_req/' + h + '/' + id, up = {};
+  up[path + '/status'] = 'rejected'; up[path + '/note'] = note.trim().slice(0, 100); up[path + '/seen'] = true;
+  up[path + '/doneAt'] = firebase.database.ServerValue.TIMESTAMP;
+  if (r.type === 'makeup') up['parent_pub/hold/' + r.mdate + '/' + id] = null;
+  fbDb.ref().update(up).then(function() { if (was === 'applied') _ppRevert(r); renderAttendance(); schedulePublish(300); toast('반려했어요 — 출결에서도 되돌렸어요'); });
+}
+function ppMarkSeen(h, id) { fbDb.ref('parent_req/' + h + '/' + id + '/seen').set(true); }
+function ppSeenAll() {
+  var up = {}; _ppReqs.forEach(function(r) { if (r.seen === false) up['parent_req/' + r.h + '/' + r.id + '/seen'] = true; });
+  if (Object.keys(up).length) fbDb.ref().update(up);
+}
+function _ppBadge() {
+  var n = _ppReqs.filter(function(r) { return r.seen === false || r.status === 'new'; }).length;
+  var b = document.getElementById('pp-badge'); if (b) { b.textContent = n; b.style.display = n ? 'inline-block' : 'none'; }
+}
+
+function initParentSync() {
+  var au = _eAuth(); if (!au || !fbDb) return;
+  au.onAuthStateChanged(function(user) {
+    if (_ppReqRef) { _ppReqRef.off(); _ppReqRef = null; } if (_ppCalRef) { _ppCalRef.off(); _ppCalRef = null; }
+    if (!user) { _ppReqs = []; _ppBadge(); return; }
+    var wait = function() {
+      if (!_fbReady) return setTimeout(wait, 700);
+      _ppCalRef = fbDb.ref('parent_pub/cal');
+      _ppCalRef.on('value', function(s) { var v = s.val() || {}; delete v.load; _ppCal = v; if (_curTabIs('parent')) renderParentTab(); });
+      _ppReqRef = fbDb.ref('parent_req');
+      _ppReqRef.on('value', function(s) {
+        var v = s.val() || {}, a = [];
+        Object.keys(v).forEach(function(h) { Object.keys(v[h] || {}).forEach(function(id) { var x = v[h][id]; if (x && x.type) { x.h = h; x.id = id; a.push(x); } }); });
+        _ppReqs = a.sort(function(x, y) { return (y.at || 0) - (x.at || 0); });
+        _ppBadge(); _ppProcess();
+        if (_curTabIs('parent') && _ppSub === 'req') renderParentTab();
+      }, function(e) { console.warn('학부모 신청 읽기 실패', e); });
+      publishParent();
+    };
+    wait();
+  });
+  setInterval(function() { if (_ppOwner()) publishParent(); }, 30 * 60 * 1000);
+}
+
+// ── 화면 ───────────────────────────────────────────
+function _ppE(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function ppSub(n) { _ppSub = n; renderParentTab(); }
+function _ppRenderHead() { var e = document.getElementById('pp-pubat'); if (e && _ppPubAt) e.textContent = '학부모 앱 반영: ' + new Date(_ppPubAt).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }); }
+function renderParentTab() {
+  var box = document.getElementById('pp-body'); if (!box) return;
+  var au = _eAuth();
+  if (!au || !au.currentUser) {
+    box.innerHTML = '<div class="card" style="max-width:420px;font-size:13px;line-height:1.8;color:var(--muted);">학부모 앱 관리는 원장 계정 로그인이 필요해요.<br><b>입학원서</b> 탭에서 로그인하면 여기도 함께 열려요.</div>';
+    return;
+  }
+  var act = document.activeElement;
+  if (act && box.contains(act) && /INPUT|TEXTAREA|SELECT/.test(act.tagName)) return;   // 입력 중에는 다시 그리지 않음
+  var newN = _ppReqs.filter(function(r) { return r.seen === false || r.status === 'new'; }).length;
+  var subs = [['req', '📬 신청함' + (newN ? ' (' + newN + ')' : '')], ['notice', '📢 공지'], ['sun', '☀️ 일요일 보강'], ['pins', '🔑 로그인 번호'], ['cfg', '⚙️ 보강 설정·알림']];
+  var h = '<div class="flex" style="gap:4px;border-bottom:1px solid var(--border);margin-bottom:14px;flex-wrap:wrap;align-items:flex-end;">' +
+    subs.map(function(x) { return '<button class="att-sub-btn' + (_ppSub === x[0] ? ' active' : '') + '" onclick="ppSub(\'' + x[0] + '\')">' + x[1] + '</button>'; }).join('') +
+    '<span id="pp-pubat" style="margin-left:auto;font-size:11px;color:var(--muted);padding-bottom:8px;"></span></div>';
+  h += ({ req: _ppViewReq, notice: _ppViewNotice, sun: _ppViewSun, pins: _ppViewPins, cfg: _ppViewCfg })[_ppSub]();
+  box.innerHTML = h; _ppRenderHead();
+}
+function _ppViewReq() {
+  if (!_ppReqs.length) return '<div class="card" style="color:var(--muted);font-size:13px;text-align:center;padding:30px;">아직 학부모 신청이 없어요.<br>🔑 로그인 번호를 넣고 앱 주소를 학부모님께 보내주세요.</div>';
+  var stMap = { new: ['처리 중', 'tag-yellow'], applied: ['반영됨', 'tag-green'], rejected: ['반려', 'tag-red'], canceled: ['학부모 취소', 'tag-gray'] };
+  var rows = _ppReqs.slice(0, 200).map(function(r) {
+    var st = stMap[r.status] || ['처리 중', 'tag-yellow'];
+    var isNew = r.seen === false;
+    var when = new Date(r.at || 0);
+    var detail = r.type === 'makeup'
+      ? '<b>' + _ppMd(r.mdate) + ' ' + _ppE(r.in) + '~' + _ppE(r.out) + '</b><div style="font-size:11px;color:var(--muted);">' + _ppMd(r.orig) + ' 결석분</div>'
+      : '<b>' + _ppMd(r.date) + '</b><div style="font-size:11px;color:var(--muted);">' + _ppE(r.reason || '') + (r.memo ? ' · ' + _ppE(r.memo) : '') + '</div>';
+    var canRej = r.status === 'applied' || r.status === 'new';
+    return '<tr style="' + (isNew ? 'background:rgba(196,154,0,0.07);' : '') + '">' +
+      '<td style="white-space:nowrap;font-size:12px;color:var(--muted);">' + (when.getMonth() + 1) + '/' + when.getDate() + ' ' + String(when.getHours()).padStart(2, '0') + ':' + String(when.getMinutes()).padStart(2, '0') + (isNew ? ' <span style="color:var(--red);font-weight:700;">NEW</span>' : '') + '</td>' +
+      '<td><strong>' + _ppE(r.name) + '</strong></td>' +
+      '<td>' + (r.type === 'makeup' ? '<span class="tag tag-blue">🔁 보강</span>' : '<span class="tag tag-red">🙋 결석</span>') + '</td>' +
+      '<td>' + detail + (r.note ? '<div style="font-size:11px;color:var(--yellow);">💬 ' + _ppE(r.note) + '</div>' : '') + '</td>' +
+      '<td><span class="tag ' + st[1] + '">' + st[0] + '</span></td>' +
+      '<td style="white-space:nowrap;">' + (canRej ? '<button class="btn btn-ghost btn-sm" onclick="ppReject(\'' + r.h + '\',\'' + r.id + '\')">반려</button> ' : '') +
+        (isNew ? '<button class="btn btn-ghost btn-sm" onclick="ppMarkSeen(\'' + r.h + '\',\'' + r.id + '\')">확인</button>' : '') + '</td></tr>';
+  }).join('');
+  return '<div class="flex" style="justify-content:flex-end;margin-bottom:8px;"><button class="btn btn-ghost btn-sm" onclick="ppSeenAll()">✔︎ 모두 확인</button></div>' +
+    '<div class="card" style="padding:0;overflow:auto;"><table class="stu-table" style="width:100%;"><thead><tr><th>신청 시각</th><th>학생</th><th>종류</th><th>내용</th><th>상태</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+}
+function _ppViewNotice() {
+  var ns = _ppCal.notices || {}, ids = Object.keys(ns).sort(function(a, b) { return (ns[b].at || 0) - (ns[a].at || 0); });
+  var t = toLocalDateStr(new Date());
+  return '<div class="card" style="max-width:720px;"><div class="card-title"><span class="dot"></span> 새 공지</div>' +
+    '<div class="field"><label>제목</label><input id="pp-n-title" placeholder="예: 12월 25일 성탄절 휴원"></div>' +
+    '<div class="field mt8"><label>내용 (선택)</label><textarea id="pp-n-body" style="min-height:70px;width:100%;" placeholder="자세한 안내"></textarea></div>' +
+    '<div class="grid2 mt8"><div class="field"><label>표시 마감일 (선택 · 지나면 자동으로 숨김)</label><input type="date" id="pp-n-until"></div>' +
+    '<div class="field"><label>&nbsp;</label><label style="display:flex;align-items:center;gap:6px;font-size:13px;"><input type="checkbox" id="pp-n-pin" style="width:auto;"> 📌 맨 위에 고정</label></div></div>' +
+    '<button class="btn btn-primary mt12" onclick="ppAddNotice()">공지 올리기</button>' +
+    '<div style="font-size:12px;color:var(--muted);margin-top:10px;line-height:1.7;">학원 휴무일은 <b>원비</b> 탭의 휴무일 등록(+ 공휴일)이 앱 달력과 공지에 자동으로 나와요.</div></div>' +
+    '<div class="card" style="max-width:720px;"><div class="card-title"><span class="dot"></span> 올린 공지</div>' +
+    (ids.length ? ids.map(function(id) { var n = ns[id], old = n.until && n.until < t;
+      return '<div style="display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--border);' + (old ? 'opacity:.5;' : '') + '"><div style="flex:1;">' + (n.pin ? '📌 ' : '') + '<strong>' + _ppE(n.title) + '</strong>' +
+        (n.body ? '<div style="font-size:12px;color:var(--muted);white-space:pre-wrap;margin-top:3px;">' + _ppE(n.body) + '</div>' : '') +
+        '<div style="font-size:11px;color:var(--muted);margin-top:3px;">' + new Date(n.at || 0).toLocaleDateString('ko-KR') + (n.until ? ' · ' + n.until + '까지' + (old ? ' (지남)' : '') : '') + '</div></div>' +
+        '<button class="btn btn-ghost btn-sm" onclick="ppDelNotice(\'' + id + '\')">삭제</button></div>'; }).join('')
+      : '<div style="color:var(--muted);font-size:13px;">아직 공지가 없어요</div>') + '</div>';
+}
+function ppAddNotice() {
+  var ti = document.getElementById('pp-n-title').value.trim(); if (!ti) { toast('⚠️ 제목을 입력해 주세요'); return; }
+  fbDb.ref('parent_pub/cal/notices').push({ title: ti.slice(0, 80), body: document.getElementById('pp-n-body').value.trim().slice(0, 1000),
+    until: document.getElementById('pp-n-until').value || '', pin: document.getElementById('pp-n-pin').checked, at: Date.now() })
+    .then(function() { document.activeElement.blur(); toast('📢 공지를 올렸어요'); renderParentTab(); });
+}
+function ppDelNotice(id) { if (confirm('이 공지를 삭제할까요?')) fbDb.ref('parent_pub/cal/notices/' + id).remove(); }
+
+function _ppTimeOpts(sel, from, to) {
+  var o = ''; for (var m = _ppMin(from); m <= _ppMin(to); m += 30) { var v = _ppHm(m); o += '<option' + (v === sel ? ' selected' : '') + '>' + v + '</option>'; } return o;
+}
+function _ppViewSun() {
+  var su = _ppCal.sundays || {}, t = toLocalDateStr(new Date());
+  var ds = Object.keys(su).sort();
+  var nextSun = (function() { var d = new Date(); d.setDate(d.getDate() + ((7 - d.getDay()) % 7 || 7)); return toLocalDateStr(d); })();
+  return '<div class="card" style="max-width:720px;"><div class="card-title"><span class="dot"></span> 일요일 보강 열기</div>' +
+    '<div style="font-size:12px;color:var(--muted);margin-bottom:10px;line-height:1.7;">시험 대비 기간처럼 일요일에 보강을 받을 때만 열어주세요. 열어둔 일요일만 학부모 앱에서 신청할 수 있어요.</div>' +
+    '<div class="grid2"><div class="field"><label>날짜 (일요일)</label><input type="date" id="pp-s-date" value="' + nextSun + '"></div>' +
+    '<div class="field"><label>정원 (30분당 최대 인원)</label><input type="number" id="pp-s-cap" value="8" min="1" max="30"></div></div>' +
+    '<div class="grid2 mt8"><div class="field"><label>시작</label><select id="pp-s-from">' + _ppTimeOpts('13:00', '9:00', '21:00') + '</select></div>' +
+    '<div class="field"><label>끝</label><select id="pp-s-to">' + _ppTimeOpts('18:00', '10:00', '22:00') + '</select></div></div>' +
+    '<div class="flex mt12" style="gap:6px;"><button class="btn btn-primary" onclick="ppAddSun(0)">이 일요일 열기</button><button class="btn btn-ghost" onclick="ppAddSun(1)">같은 시간으로 다음 일요일도</button></div></div>' +
+    '<div class="card" style="max-width:720px;"><div class="card-title"><span class="dot"></span> 열린 일요일</div>' +
+    (ds.length ? ds.map(function(d) { var x = su[d], old = d < t;
+      var cnt = _ppReqs.filter(function(r) { return r.type === 'makeup' && r.mdate === d && (r.status === 'applied' || r.status === 'new'); }).length;
+      return '<div class="flex" style="justify-content:space-between;padding:9px 0;border-top:1px solid var(--border);' + (old ? 'opacity:.5;' : '') + '"><div><strong>' + _ppMd(d) + '</strong> ' + _ppE(x.from) + ' ~ ' + _ppE(x.to) +
+        ' <span style="font-size:12px;color:var(--muted);">· 정원 ' + (x.cap || 8) + '명 · 신청 ' + cnt + '건</span></div>' +
+        '<button class="btn btn-ghost btn-sm" onclick="ppDelSun(\'' + d + '\')">닫기</button></div>'; }).join('')
+      : '<div style="color:var(--muted);font-size:13px;">열린 일요일이 없어요</div>') + '</div>';
+}
+function ppAddSun(more) {
+  var d = document.getElementById('pp-s-date').value, f = document.getElementById('pp-s-from').value, to = document.getElementById('pp-s-to').value;
+  var cap = parseInt(document.getElementById('pp-s-cap').value) || 8;
+  if (!d) { toast('⚠️ 날짜를 골라주세요'); return; }
+  if (new Date(d + 'T00:00:00').getDay() !== 0) { toast('⚠️ 일요일을 골라주세요'); return; }
+  if (_ppMin(to) - _ppMin(f) < _ppCfg().minDur) { toast('⚠️ 보강은 ' + _ppCfg().minDur / 60 + '시간 이상이라 시간을 더 길게 열어주세요'); return; }
+  var up = {}; up[d] = { from: f, to: to, cap: cap };
+  if (more) { var n = _ppAdd(d, 7); up[n] = { from: f, to: to, cap: cap }; document.getElementById('pp-s-date').value = n; }
+  fbDb.ref('parent_pub/cal/sundays').update(up).then(function() { toast('☀️ 일요일 보강을 열었어요'); });
+}
+function ppDelSun(d) {
+  var cnt = _ppReqs.filter(function(r) { return r.type === 'makeup' && r.mdate === d && (r.status === 'applied' || r.status === 'new'); }).length;
+  if (!confirm(_ppMd(d) + ' 일요일 보강을 닫을까요?' + (cnt ? '\n(이미 신청된 ' + cnt + '건은 그대로 남아요)' : ''))) return;
+  fbDb.ref('parent_pub/cal/sundays/' + d).remove();
+}
+
+function _ppEnrollPins(s) {
+  if (!s.enrollId || typeof _enrollList === 'undefined') return [];
+  var d = _enrollList.find(function(x) { return x.id === s.enrollId; }); if (!d) return [];
+  return ['m', 'f', 'o'].map(function(k) { var p = String((d[k] && d[k].phone) || '').replace(/\D/g, ''); return p.length >= 8 ? p.slice(-4) : ''; }).filter(Boolean)
+    .filter(function(x, i, a) { return a.indexOf(x) === i; });
+}
+function _ppViewPins() {
+  var list = students.filter(function(s) { return !s.withdrawn; }).sort(function(a, b) { return a.name.localeCompare(b.name, 'ko'); });
+  var miss = list.filter(function(s) { return !_ppPins(s).length; }).length;
+  var sugg = list.filter(function(s) { return !_ppPins(s).length && _ppEnrollPins(s).length; }).length;
+  return '<div class="card"><div class="flex" style="justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px;">' +
+    '<div style="font-size:12px;color:var(--muted);line-height:1.7;">학부모님은 <b>학생 이름 + 여기 적은 번호 4자리</b>로 로그인해요. 엄마·아빠 번호를 둘 다 넣으면 두 분 다 쓸 수 있어요.<br>' +
+    (miss ? '<b style="color:var(--red);">번호가 없는 학생 ' + miss + '명</b>은 아직 로그인할 수 없어요.' : '<b style="color:var(--green);">모든 학생이 로그인할 수 있어요.</b>') + '</div>' +
+    (sugg ? '<button class="btn btn-ghost btn-sm" onclick="ppFillFromEnroll()">📝 입학원서 번호로 채우기 (' + sugg + '명)</button>' : '') + '</div>' +
+    '<table class="stu-table" style="width:100%;"><thead><tr><th>학생</th><th>학년</th><th>로그인 번호 (뒷 4자리, 쉼표로 여러 개)</th><th></th></tr></thead><tbody>' +
+    list.map(function(s) {
+      var ps = _ppPins(s), eg = _ppEnrollPins(s).filter(function(x) { return ps.indexOf(x) < 0; });
+      return '<tr><td><strong>' + _ppE(s.name) + '</strong></td><td style="color:var(--muted);font-size:12px;">' + _ppE((s.school || '') + ' ' + (s.grade || '')) + '</td>' +
+        '<td><input value="' + ps.join(', ') + '" placeholder="미등록" inputmode="numeric" style="max-width:200px;' + (ps.length ? '' : 'border-color:rgba(220,60,60,.4);') + '" onchange="ppSetPins(' + s.id + ', this.value)"></td>' +
+        '<td style="font-size:11px;color:var(--muted);">' + (eg.length ? '원서: ' + eg.join(', ') : '') + '</td></tr>';
+    }).join('') + '</tbody></table></div>';
+}
+function ppSetPins(sid, v) {
+  var s = students.find(function(x) { return x.id === sid; }); if (!s) return;
+  var p = _ppParsePins(v); s.pins = p; saveData();
+  toast(p.length ? '🔑 ' + s.name + ' 로그인 번호: ' + p.join(', ') : '🔑 ' + s.name + ' 로그인 번호를 지웠어요');
+  setTimeout(function() { if (document.activeElement && document.activeElement.tagName === 'INPUT') return; renderParentTab(); }, 50);
+}
+function ppFillFromEnroll() {
+  var n = 0; students.forEach(function(s) { if (s.withdrawn || _ppPins(s).length) return; var e = _ppEnrollPins(s); if (e.length) { s.pins = e; n++; } });
+  saveData(); renderParentTab(); toast('📝 ' + n + '명 로그인 번호를 입학원서에서 채웠어요');
+}
+
+function _ppViewCfg() {
+  var c = _ppCfg(), hasN = 'Notification' in window, perm = hasN ? Notification.permission : 'unsupported';
+  var dur = function(v) { return v % 60 ? (v / 60 | 0) + '시간 ' + v % 60 + '분' : v / 60 + '시간'; };
+  return '<div class="card" style="max-width:720px;"><div class="card-title"><span class="dot"></span> 평일 보강 규칙</div>' +
+    '<div class="grid2"><div class="field"><label>보강 받는 시간 — 시작</label><select id="pp-c-wkFrom">' + _ppTimeOpts(c.wkFrom, '13:00', '20:00') + '</select></div>' +
+    '<div class="field"><label>보강 받는 시간 — 끝</label><select id="pp-c-wkTo">' + _ppTimeOpts(c.wkTo, '17:00', '23:00') + '</select></div></div>' +
+    '<div class="grid2 mt8"><div class="field"><label>정원 (30분당 최대 인원, 정규+보강)</label><input type="number" id="pp-c-cap" value="' + c.cap + '" min="1" max="30"></div>' +
+    '<div class="field"><label>최소 보강 시간</label><select id="pp-c-minDur">' + [60, 90, 120, 150, 180].map(function(v) { return '<option value="' + v + '"' + (v === +c.minDur ? ' selected' : '') + '>' + dur(v) + ' 연강</option>'; }).join('') + '</select></div></div>' +
+    '<div style="font-weight:700;font-size:13px;margin:16px 0 6px;">👩‍🏫 보조 선생님 시간 (정원과 상관없이 항상 보강 가능)</div>' +
+    '<div class="flex" style="gap:6px;flex-wrap:wrap;margin-bottom:8px;">' + ['월', '화', '수', '목', '금'].map(function(d) { return '<label style="display:flex;align-items:center;gap:4px;font-size:13px;border:1px solid var(--border);border-radius:8px;padding:5px 9px;"><input type="checkbox" class="pp-c-tt" value="' + d + '"' + ((c.ttDays || []).indexOf(d) >= 0 ? ' checked' : '') + ' style="width:auto;">' + d + '</label>'; }).join('') + '</div>' +
+    '<div class="grid2"><div class="field"><label>시작</label><select id="pp-c-ttFrom">' + _ppTimeOpts(c.ttFrom, '13:00', '21:00') + '</select></div>' +
+    '<div class="field"><label>끝</label><select id="pp-c-ttTo">' + _ppTimeOpts(c.ttTo, '14:00', '22:00') + '</select></div></div>' +
+    '<div class="grid2 mt8"><div class="field"><label>신청 마감 (수업 몇 시간 전까지)</label><input type="number" id="pp-c-leadH" value="' + c.leadH + '" min="0" max="72"></div>' +
+    '<div class="field"><label>며칠 뒤까지 신청 받기</label><input type="number" id="pp-c-ahead" value="' + c.ahead + '" min="7" max="60"></div></div>' +
+    '<div class="field mt8"><label>보강 신청 가능한 결석 (며칠 전 결석까지)</label><input type="number" id="pp-c-back" value="' + c.back + '" min="7" max="180" style="max-width:160px;"></div>' +
+    '<button class="btn btn-primary mt12" onclick="ppSaveCfg()">규칙 저장</button></div>' +
+
+    '<div class="card" style="max-width:720px;"><div class="card-title"><span class="dot"></span> 🔔 신청 알림 받기</div>' +
+    '<div style="font-size:13px;line-height:1.8;"><b>① 이 컴퓨터·아이패드 알림</b> — 홈페이지가 열려 있을 때 소리와 함께 알려줘요.<br>' +
+    (perm === 'granted' ? '<span class="tag tag-green">켜짐</span>' : perm === 'denied' ? '<span class="tag tag-red">브라우저에서 막힘</span> <span style="font-size:12px;color:var(--muted);">브라우저 설정에서 이 사이트 알림을 허용해 주세요</span>'
+      : perm === 'unsupported' ? '<span style="font-size:12px;color:var(--muted);">이 브라우저는 알림을 지원하지 않아요 (화면 안 알림만 떠요)</span>' : '<button class="btn btn-ghost btn-sm" onclick="ppAskNotify()">알림 켜기</button>') +
+    '<div style="margin-top:14px;"><b>② 휴대폰 푸시 (무료 · 홈페이지를 안 열어도 와요)</b><br>' +
+    '<span style="font-size:12px;color:var(--muted);">휴대폰에 <b>ntfy</b> 앱(무료)을 설치 → <b>＋</b> 눌러 아래 주제 이름으로 구독하면, 학부모 신청이 들어올 때마다 바로 알림이 와요. 알림에는 학생 이름이 들어가지 않아요.</span></div>' +
+    '<div class="flex mt8" style="gap:6px;flex-wrap:wrap;"><input id="pp-c-ntfy" value="' + _ppE(c.ntfy || '') + '" placeholder="주제 이름 (영문·숫자)" style="max-width:260px;">' +
+    '<button class="btn btn-ghost btn-sm" onclick="document.getElementById(\'pp-c-ntfy\').value=\'luce-\'+Math.random().toString(36).slice(2,10)+Math.random().toString(36).slice(2,6)">🎲 만들기</button>' +
+    '<button class="btn btn-ghost btn-sm" onclick="ppSaveCfg(1)">저장</button><button class="btn btn-ghost btn-sm" onclick="ppTestNtfy()">테스트 알림</button></div></div></div>';
+}
+function ppSaveCfg(onlyN) {
+  var g = function(id) { var e = document.getElementById(id); return e ? e.value : ''; };
+  var c = _ppCfg();
+  if (!onlyN) {
+    c.wkFrom = g('pp-c-wkFrom'); c.wkTo = g('pp-c-wkTo'); c.cap = parseInt(g('pp-c-cap')) || 8; c.minDur = parseInt(g('pp-c-minDur')) || 120;
+    c.ttDays = Array.from(document.querySelectorAll('.pp-c-tt:checked')).map(function(x) { return x.value; });
+    c.ttFrom = g('pp-c-ttFrom'); c.ttTo = g('pp-c-ttTo');
+    c.leadH = Math.max(0, parseInt(g('pp-c-leadH')) || 0); c.ahead = parseInt(g('pp-c-ahead')) || 28; c.back = parseInt(g('pp-c-back')) || 60;
+    if (_ppMin(c.wkTo) - _ppMin(c.wkFrom) < c.minDur) { toast('⚠️ 보강 받는 시간이 최소 보강 시간보다 짧아요'); return; }
+  }
+  var n = g('pp-c-ntfy').trim();
+  if (n && !/^[A-Za-z0-9_-]{6,64}$/.test(n)) { toast('⚠️ 주제 이름은 영문·숫자 6자 이상으로 해주세요'); return; }
+  c.ntfy = n;
+  fbDb.ref('parent_pub/cal/cfg').set(c).then(function() { if (document.activeElement) document.activeElement.blur(); toast('⚙️ 저장했어요'); });
+}
+function ppAskNotify() { Notification.requestPermission().then(function() { renderParentTab(); }); }
+function ppTestNtfy() {
+  var t = (document.getElementById('pp-c-ntfy').value || '').trim(); if (!t) { toast('⚠️ 주제 이름을 먼저 정해주세요'); return; }
+  fetch('https://ntfy.sh/', { method: 'POST', body: JSON.stringify({ topic: t, title: '루체수학 학부모 앱', message: '테스트 알림이에요 ✅', tags: ['bell'] }) })
+    .then(function(r) { toast(r.ok ? '📨 보냈어요. 휴대폰을 확인해 보세요' : '⚠️ 보내지 못했어요'); }).catch(function() { toast('⚠️ 보내지 못했어요'); });
+}
+
+// ── 학생 등록·수정 창에 로그인 번호 ───────────────────
+var _ppOrigAdd = openAddModal;
+openAddModal = function() { _ppOrigAdd(); document.getElementById('f-pins').value = ''; };
+var _ppOrigEdit = openEditModal;
+openEditModal = function(id) { _ppOrigEdit(id); var s = students.find(function(x) { return x.id === id; }); document.getElementById('f-pins').value = s ? _ppPins(s).join(', ') : ''; };
+var _ppOrigSave = saveStudent;
+saveStudent = function() {
+  var editId = parseInt(document.getElementById('f-edit-id').value);
+  var before = students.length ? Math.max.apply(null, students.map(function(x) { return x.id; })) : 0;
+  var pins = _ppParsePins(document.getElementById('f-pins').value);
+  _ppOrigSave();
+  var s = editId ? students.find(function(x) { return x.id === editId; }) : students.find(function(x) { return x.id === before + 1; });
+  if (!s || !document.getElementById('modal-form').classList.contains('hidden')) return;   // 저장 실패
+  if (JSON.stringify(s.pins || []) !== JSON.stringify(pins)) { s.pins = pins; saveData(); }
+};
+var _ppOrigReg = startEnrollRegister;
+startEnrollRegister = function(id) {
+  _ppOrigReg(id);
+  var d = (_enrollList || []).find(function(x) { return x.id === id; }); if (!d) return;
+  var ps = ['m', 'f', 'o'].map(function(k) { var p = String((d[k] && d[k].phone) || '').replace(/\D/g, ''); return p.length >= 8 ? p.slice(-4) : ''; }).filter(Boolean);
+  var el = document.getElementById('f-pins'); if (el) el.value = ps.filter(function(x, i) { return ps.indexOf(x) === i; }).join(', ');
+};
+
+initParentSync();
 
 </script>
 </body>
