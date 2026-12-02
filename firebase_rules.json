@@ -1,0 +1,63 @@
+{
+  "rules": {
+    "luche": {
+      ".read": true,
+      ".write": true
+    },
+    "enroll_inbox": {
+      ".read": "auth != null && auth.token.email === 'time_fic@naver.com'",
+      "$id": {
+        ".write": "(!data.exists() && newData.exists()) || (auth != null && auth.token.email === 'time_fic@naver.com')",
+        ".validate": "data.exists() || (newData.hasChildren(['s', 'g', 'sig', 'consent', 'agree']) && newData.child('consent/pReq').val() === 'Y' && newData.child('status').val() === 'new')"
+      }
+    },
+    "academy_ledger": {
+      ".read": "auth != null && auth.token.email === 'time_fic@naver.com'",
+      ".write": "auth != null && auth.token.email === 'time_fic@naver.com'"
+    },
+    "parent_pub": {
+      ".read": "auth != null && auth.token.email === 'time_fic@naver.com'",
+      ".write": "auth != null && auth.token.email === 'time_fic@naver.com'",
+      "students": {
+        "$h": {
+          ".read": true
+        }
+      },
+      "cal": {
+        ".read": true
+      },
+      "hold": {
+        ".read": true,
+        "$ymd": {
+          "$rid": {
+            ".write": "!data.exists() && newData.hasChildren(['in', 'out'])"
+          }
+        }
+      }
+    },
+    "parent_req": {
+      ".read": "auth != null && auth.token.email === 'time_fic@naver.com'",
+      ".write": "auth != null && auth.token.email === 'time_fic@naver.com'",
+      "$h": {
+        ".read": "root.child('parent_pub/students/' + $h).exists()",
+        "$rid": {
+          ".write": "!data.exists() && newData.exists() && root.child('parent_pub/students/' + $h).exists()",
+          ".validate": "newData.hasChildren(['type', 'sid', 'at', 'status']) && (data.exists() || newData.child('status').val() === 'new')",
+          "cancel": {
+            ".write": "data.parent().exists() && !data.exists() && newData.isNumber()"
+          }
+        }
+      }
+    },
+    "push_tokens": {
+      ".read": "auth != null && auth.token.email === 'time_fic@naver.com'",
+      ".write": "auth != null && auth.token.email === 'time_fic@naver.com'",
+      "$h": {
+        "$tid": {
+          ".write": "root.child('parent_pub/students/' + $h).exists()",
+          ".validate": "!newData.exists() || (newData.hasChildren(['token', 'at']) && newData.child('token').isString() && newData.child('token').val().length < 4096)"
+        }
+      }
+    }
+  }
+}
