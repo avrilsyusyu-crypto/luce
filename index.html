@@ -1739,7 +1739,7 @@ try {
 var SYNC_KEYS = [
   'luche_students_v2','luche_att_v1','luche_wonbi_v1',
   'luche_holidays_v1','luche_makeup_v1','luche_fb_tmpl_v1',
-  'luche_grades_v1','luche_pay_hist_v1','luche_checkin_v1'
+  'luche_grades_v1','luche_pay_hist_v1','luche_checkin_v1','luche_fbsent_v1'
 ];
 
 var fbWriteLock = false;
@@ -4257,6 +4257,9 @@ function parseMemo() {
 
   var results = [];
   var NL = '\n';
+  // 학생 이름(성 포함·이름만) 목록 — "휘"처럼 한 글자 이름도 이름 줄로 인식
+  var _known = {};
+  students.forEach(function(st) { if (st.withdrawn) return; _known[st.name] = 1; if (st.name.length >= 2) _known[st.name.slice(1)] = 1; });
 
   // 이름 추출 헬퍼 — "이름(학년)", "### 이름(학년)", "이름" 모두 처리
   function extractName(str) {
@@ -4264,7 +4267,7 @@ function parseMemo() {
     s = s.replace(/^#{1,4}\s*/, '');       // ### 제거
     s = s.replace(/\([^)]*\)/g, '');       // (초6) 등 제거
     s = s.replace(/[^가-힣]/g, ''); // 한글만
-    return s.length >= 2 && s.length <= 6 ? s : null;
+    return (s.length >= 2 && s.length <= 6) || _known[s] ? s : null;
   }
 
   // 형식 B: 이름/ 내용 —— 구분자
@@ -4287,7 +4290,7 @@ function parseMemo() {
       var line = lines[i].trim();
 
       // 이름 줄 판별: 한글 단독 OR ### 헤더 OR "이름(학년)" 형태
-      var isNameLine = /^[가-힣]{2,6}$/.test(line)
+      var isNameLine = !!_known[line] || /^[가-힣]{2,6}$/.test(line)
         || /^#{1,4}\s*[가-힣]{2,6}/.test(line)
         || /^[가-힣]{2,6}\([^)]+\)$/.test(line);
 
@@ -4304,7 +4307,7 @@ function parseMemo() {
         while (j < lines.length) {
           var l = lines[j].trim();
           // 다음 이름 줄이면 종료
-          var nextName = /^[가-힣]{2,6}$/.test(l)
+          var nextName = !!_known[l] || /^[가-힣]{2,6}$/.test(l)
             || /^#{1,4}\s*[가-힣]{2,6}/.test(l)
             || /^[가-힣]{2,6}\([^)]+\)$/.test(l);
           if (nextName && j > i + 1) break;
@@ -6369,6 +6372,7 @@ var ALL_KEYS = [
   'luche_grades_v1',
   'luche_pay_hist_v1',
   'luche_checkin_v1',
+  'luche_fbsent_v1',
   'luche_auth_v1'
 ];
 
@@ -7436,7 +7440,7 @@ window.addEventListener('load', function() {
 //   parent_req/{키}/{신청ID}  : 학부모 신청 (결석/보강) → 여기서 자동 반영
 // ═══════════════════════════════════════════════════════════════
 var PP_CFG_DEFAULT = { wkFrom:'15:00', wkTo:'22:00', cap:8, ttDays:['화','목'], ttFrom:'16:00', ttTo:'19:00', minDur:120, leadH:2, ahead:31, ntfy:'' };
-var PP_KEYS = ['luche_students_v2','luche_att_v1','luche_makeup_v1','luche_holidays_v1','luche_wonbi_v1','luche_grades_v1','luche_checkin_v1'];
+var PP_KEYS = ['luche_students_v2','luche_att_v1','luche_makeup_v1','luche_holidays_v1','luche_wonbi_v1','luche_grades_v1','luche_checkin_v1','luche_fbsent_v1'];
 var _ppCal = {}, _ppReqs = [], _ppT = null, _ppReqRef = null, _ppCalRef = null, _ppBusy = {}, _ppPubAt = 0, _ppSub = 'req';
 
 function ppAppUrl() { return location.href.replace(/[#?].*$/, '').replace(/[^\/]*$/, '') + 'parent.html'; }
@@ -7511,7 +7515,9 @@ async function publishParent() {
     var per = (s.periods || []).filter(function(x) { return x.to >= _ppAdd(t, -31); });
     var ckAll = ckLoad(), ck = {};
     Object.keys(ckAll).forEach(function(d) { if (d >= _ppAdd(t, -40) && ckAll[d][s.id]) ck[d] = ckAll[d][s.id]; });
-    var pub = JSON.parse(JSON.stringify({ ck: ck, sid: s.id, name: s.name, school: s.school || '', grade: s.grade || '', days: s.days || {}, daysHist: s.daysHist || null, periods: per, over: ov, att: a, mk: mk, fee: fee, comp: comp }));
+    var fbAll = fbSentLoad(), fbs = {};
+    Object.keys(fbAll).forEach(function(d) { if (d >= _ppAdd(t, -45) && fbAll[d][s.id]) fbs[d] = { msg: fbAll[d][s.id].msg, at: fbAll[d][s.id].at }; });
+    var pub = JSON.parse(JSON.stringify({ fb: fbs, ck: ck, sid: s.id, name: s.name, school: s.school || '', grade: s.grade || '', days: s.days || {}, daysHist: s.daysHist || null, periods: per, over: ov, att: a, mk: mk, fee: fee, comp: comp }));
     for (var j = 0; j < pins.length; j++) map[await _ppKey(s.name, pins[j])] = pub;
   }
   var hol = {};
@@ -8148,6 +8154,80 @@ function kioskExit() {
 if (KIOSK) {
   var _kStart = function() { if (!checkLoginState()) { setTimeout(_kStart, 800); return; } if (!_kEl('kiosk')) kioskInit(); };
   _kStart();
+}
+
+
+// ═══════════════════════════════════════════════════════════════
+// 📱 피드백 문자 → 학부모 앱으로 한 번에 보내기
+//   luche_fbsent_v1 = {날짜: {학생id: {msg, at}}} → 학부모 앱 첫 화면 "선생님 피드백"
+// ═══════════════════════════════════════════════════════════════
+function fbSentLoad() { try { return JSON.parse(localStorage.getItem('luche_fbsent_v1') || '{}'); } catch(e) { return {}; } }
+function fbSentSave(d) { localStorage.setItem('luche_fbsent_v1', JSON.stringify(d)); }
+function _fbYmd() { var e = document.getElementById('fb-today-date'); return (e && e.value) || toLocalDateStr(new Date()); }
+// 메모의 이름(예: "시윤") → 학생 찾기. 그날 수업한 학생을 먼저 봄
+function fbMatch(name, ymd) {
+  var act = students.filter(function(s) { return !s.withdrawn; });
+  var day = getFbStudentsForDate(ymd).map(function(x) { return x.s.id; });
+  var hit = function(s) { return s.name === name || s.name.slice(1) === name || (name.length >= 2 && s.name.endsWith(name)); };
+  var c = act.filter(hit);
+  var d = c.filter(function(s) { return day.indexOf(s.id) >= 0; });
+  return d.length === 1 ? d[0] : c.length === 1 ? c[0] : null;
+}
+var _origRenderFbResults = renderFbResults;
+renderFbResults = function(items, cid) {
+  _origRenderFbResults(items, cid);
+  var box = document.getElementById(cid); if (!box) return;
+  var ymd = _fbYmd(), sent = fbSentLoad()[ymd] || {};
+  var head = box.querySelector('.card > div');
+  if (head) head.lastElementChild.insertAdjacentHTML('beforebegin',
+    '<div class="flex" style="gap:6px;align-items:center;margin-left:auto;margin-right:6px;"><span style="font-size:12px;color:var(--muted);">' + ymd.slice(5).replace('-', '/') + ' 피드백</span>' +
+    '<button class="btn btn-primary btn-sm" onclick="fbSendAll(\'' + cid + '\')">📱 학부모 앱으로 모두 보내기</button></div>');
+  var opts = students.filter(function(s) { return !s.withdrawn; }).sort(function(a, b) { return a.name.localeCompare(b.name, 'ko'); });
+  box.querySelectorAll('.fb-msg-card').forEach(function(card, i) {
+    var it = items[i]; if (!it) return;
+    var m = fbMatch(it.name, ymd), mb = card.querySelector('.fb-msg-box');
+    mb.setAttribute('contenteditable', 'true'); mb.title = '눌러서 고칠 수 있어요';
+    mb.style.outline = 'none'; mb.style.borderRadius = '8px'; mb.style.padding = '4px 6px'; mb.style.background = 'rgba(255,255,255,0.02)';
+    var sel = '<select class="fb-to" data-i="' + i + '" style="width:auto;font-size:12px;padding:4px 8px;" onchange="fbCardState(this.closest(\'.fb-msg-card\'))"><option value="">학생 선택</option>' +
+      opts.map(function(s) { return '<option value="' + s.id + '"' + (m && m.id === s.id ? ' selected' : '') + '>' + _ppE(s.name) + ' (' + _ppE(s.grade) + ')</option>'; }).join('') + '</select>';
+    var row = card.querySelector('.flex.mt8');
+    row.insertAdjacentHTML('afterbegin', sel);
+    row.insertAdjacentHTML('beforeend', '<button class="btn btn-ghost btn-sm" onclick="fbSendOne(this.closest(\'.fb-msg-card\'))">📱 앱으로 보내기</button><span class="fb-st" style="font-size:11px;margin-left:4px;"></span>');
+    fbCardState(card);
+  });
+};
+function fbCardState(card) {
+  var sid = parseInt(card.querySelector('.fb-to').value), st = card.querySelector('.fb-st');
+  var s = students.find(function(x) { return x.id === sid; }), sent = (fbSentLoad()[_fbYmd()] || {})[sid];
+  if (!s) { st.innerHTML = '<span style="color:var(--orange);">학생을 골라주세요</span>'; return; }
+  if (!_ppPins(s).length) { st.innerHTML = '<span style="color:var(--red);">앱 로그인 번호 없음 · 카톡으로 보내주세요</span>'; return; }
+  st.innerHTML = sent ? '<span style="color:var(--green);font-weight:700;">✅ 보냄 ' + new Date(sent.at).toTimeString().slice(0, 5) + '</span>' : '<span style="color:var(--muted);">아직 안 보냄</span>';
+}
+function _fbPut(card, d, ymd) {
+  var sid = parseInt(card.querySelector('.fb-to').value), s = students.find(function(x) { return x.id === sid; });
+  if (!s || !_ppPins(s).length) return false;
+  var msg = card.querySelector('.fb-msg-box').innerText.trim(); if (!msg) return false;
+  d[ymd] = d[ymd] || {}; d[ymd][sid] = { msg: msg.slice(0, 3000), at: Date.now() };
+  return true;
+}
+function _fbPrune(d) { var lim = _ppAdd(toLocalDateStr(new Date()), -90); Object.keys(d).forEach(function(k) { if (k < lim) delete d[k]; }); }
+function fbSendOne(card) {
+  var d = fbSentLoad(), ymd = _fbYmd();
+  if (!_fbPut(card, d, ymd)) { fbCardState(card); toast('⚠️ 보낼 수 없어요 — 학생과 로그인 번호를 확인해 주세요'); return; }
+  _fbPrune(d); fbSentSave(d); fbCardState(card); toast('📱 학부모 앱으로 보냈어요');
+}
+function fbSendAll(cid) {
+  var cards = Array.from(document.querySelectorAll('#' + cid + ' .fb-msg-card')), ymd = _fbYmd(), d = fbSentLoad();
+  var ok = 0, skip = [], dup = 0;
+  cards.forEach(function(c) {
+    var sid = parseInt(c.querySelector('.fb-to').value);
+    if ((d[ymd] || {})[sid]) dup++;
+    if (_fbPut(c, d, ymd)) ok++; else skip.push(c.querySelector('.fb-name').textContent.replace('👤', '').trim());
+  });
+  if (!ok) { toast('⚠️ 보낼 수 있는 피드백이 없어요'); return; }
+  if (dup && !confirm(ymd.slice(5).replace('-', '/') + ' 피드백을 이미 보낸 학생이 ' + dup + '명 있어요. 새 내용으로 다시 보낼까요?')) return;
+  _fbPrune(d); fbSentSave(d); cards.forEach(fbCardState);
+  toast('📱 ' + ok + '명에게 보냈어요' + (skip.length ? ' · 못 보낸 학생: ' + skip.join(', ') + ' (카톡으로 보내주세요)' : ''));
 }
 
 initParentSync();
