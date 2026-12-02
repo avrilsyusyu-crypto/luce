@@ -648,7 +648,8 @@ function viewSet(){
     ${S.kids.map(k => `<button class="pick ${k.h===S.cur?"on":""}" onclick="switchKid('${k.h}')"><span class="r"></span><b>${esc(k.name)}</b></button>`).join("")}
     <button class="btn ghost" onclick="addKid()">＋ 다른 자녀 추가</button>
   </div>
-  <div class="card"><h3>📱 홈 화면에 앱으로 추가</h3>
+  <div class="card"><h3>📱 홈 화면에 앱으로 추가 <span class="pill p-new" style="vertical-align:2px">권장</span></h3>
+    <div class="sumbox small" style="margin-bottom:10px;line-height:1.7">🔔 앞으로 <b>등원·하원 출결 알림</b>을 이 앱으로 보내드릴 예정이에요. 알림을 받으시려면 미리 <b>홈 화면에 추가</b>해 주세요.<br><span class="muted">아이폰은 홈 화면에 추가한 앱에서만 알림을 받을 수 있어요.</span></div>
     <div class="small" style="line-height:1.8">아이폰: 사파리 아래 <b>공유 버튼</b> → <b>홈 화면에 추가</b><br>갤럭시: 크롬 오른쪽 위 <b>⋮</b> → <b>홈 화면에 추가</b></div>
   </div>
   <div class="card"><h3>📋 전체 신청 내역</h3>${reqList().length ? reqList().map(reqItem).join("") : `<div class="empty">아직 신청 내역이 없어요</div>`}</div>
