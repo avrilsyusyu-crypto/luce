@@ -178,6 +178,7 @@ const FB_CONFIG = {
   projectId: "luce-math-1"
 };
 const CFG_DEFAULT = { moveLeadMin:60, wkFrom:"15:00", wkTo:"22:00", cap:8, ttDays:["화","목"], ttFrom:"16:00", ttTo:"19:00", minDur:120, leadH:2, ahead:31 };
+const PARENT_MIN = 15 * 60;   // 학부모가 고를 수 있는 가장 이른 시간 (평일)
 const DOW = ["일","월","화","수","목","금","토"];
 const ATT = { present:"출석", absent:"결석", extend:"연장보충", makeup:"보충", early:"조퇴" };
 const REASONS = ["아파요(병결)","학교 행사·시험","가족 일정","여행","기타"];
@@ -469,7 +470,7 @@ function moveStarts(y){
   const c = cfg(), cur = classOn(y); if (!cur) return [];
   const dur = toMin(cur.out) - toMin(cur.in), W = dayWindow(y);
   if (W.closed) return [];
-  const from = Math.min(W.from, toMin(cur.in)), to = Math.max(W.to, toMin(cur.out)), dw = dowOf(y);
+  const from = W.from, to = Math.max(W.to, toMin(cur.out)), dw = dowOf(y);
   const assist = mm => (c.ttDays || []).includes(dw) && mm >= toMin(c.ttFrom) && mm + 30 <= toMin(c.ttTo);
   const mine = mm => mm >= toMin(cur.in) && mm < toMin(cur.out);          // 지금 내 자리는 빼고 계산
   const busy = []; const m = makeupOn(y); if (m && m.in) busy.push([toMin(m.in), toMin(m.out)]);
@@ -546,7 +547,7 @@ function dayWindow(ymd){
   if (holidayOf(ymd)) return { closed:"휴무" };
   if (dw === "일") { const s = (cal.sundays || {})[ymd]; return s ? { from:toMin(s.from), to:toMin(s.to), cap:+s.cap || c.cap, sun:true } : { closed:"닫힘" }; }
   if (dw === "토") return { closed:"닫힘" };
-  return { from:toMin(c.wkFrom), to:toMin(c.wkTo), cap:+c.cap };
+  return { from:Math.max(toMin(c.wkFrom), PARENT_MIN), to:toMin(c.wkTo), cap:+c.cap };   // 평일 15시 이전은 학원에서만 지정
 }
 function startsFor(ymd, dur){
   const c = cfg(), W = dayWindow(ymd); if (W.closed) return [];
