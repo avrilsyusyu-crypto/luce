@@ -571,7 +571,7 @@ input::placeholder { color: var(--muted); }
     <button class="tab-btn" onclick="switchTab('enroll', this)">📝 입학원서 <span id="enroll-badge" style="display:none;background:var(--red);color:#fff;border-radius:10px;padding:0 6px;font-size:11px;margin-left:2px;"></span></button>
     <button class="tab-btn" onclick="switchTab('parent', this)">📱 학부모 앱 <span id="pp-badge" style="display:none;background:var(--red);color:#fff;border-radius:10px;padding:0 6px;font-size:11px;margin-left:2px;"></span></button>
     <button class="tab-btn" onclick="switchTab('wonbi', this)">💰 원비</button>
-    <button class="tab-btn" onclick="switchTab('ledger', this)">📒 가계부</button>
+    <button class="tab-btn" onclick="switchTab('ledger', this)">📒 회계</button>
     <button class="tab-btn" onclick="switchTab('grades', this)">🏆 성적 관리</button>
     <button class="tab-btn" onclick="switchTab('export', this)">📊 데이터 내보내기</button>
   </div>
@@ -1344,7 +1344,7 @@ input::placeholder { color: var(--muted); }
     </div>
   </div>
 
-  <!-- ══ TAB: 가계부 (학원 수입·지출) ══════════════════ -->
+  <!-- ══ TAB: 회계 (학원 수입·지출) ══════════════════ -->
   <div id="tab-ledger" class="tab-content">
     <div id="ledger-root"></div>
   </div>
@@ -6781,7 +6781,7 @@ openDetailModal = function(id) {
   }
 };
 
-// 탭 전환 시 입학원서 탭 그리기 / 가계부는 처음 열 때 불러오기
+// 탭 전환 시 입학원서 탭 그리기 / 회계는 처음 열 때 불러오기
 var _origSwitchTab = switchTab;
 switchTab = function(name, btn) {
   _origSwitchTab(name, btn);
@@ -6792,7 +6792,7 @@ switchTab = function(name, btn) {
 window.addEventListener('load', function() { setTimeout(initEnrollSync, 300); });
 
 // ═══════════════════════════════════════════════
-// 학원 가계부 자동 기록 (원비·특강 납부 → academy_ledger 수입)
+// 학원 회계 자동 기록 (원비·특강 납부 → academy_ledger 수입)
 // ═══════════════════════════════════════════════
 var LEDGER_BASE = 'academy_ledger';
 var LEDGER_QUEUE_KEY = 'luche_ledger_queue';   // 로그인 전·오프라인일 때 이 기기에 잠시 보관
@@ -6814,13 +6814,13 @@ function ledgerOp(op) {
   if (!_ledgerReady()) {
     var q = _ledgerQ().filter(function(x) { return !(x.id === op.id && x.key === op.key); });
     q.push(op); _ledgerQSave(q);
-    toast('📒 가계부 반영 대기 — 입학원서 탭에서 원장 로그인하면 자동 반영돼요');
+    toast('📒 회계 반영 대기 — 입학원서 탭에서 원장 로그인하면 자동 반영돼요');
     return;
   }
   _ledgerRun(op).catch(function(e) {
-    console.warn('가계부 기록 실패', e);
+    console.warn('회계 기록 실패', e);
     var q = _ledgerQ(); q.push(op); _ledgerQSave(q);
-    toast('⚠️ 가계부 기록 실패 — 다음 접속 때 다시 시도해요');
+    toast('⚠️ 회계 기록 실패 — 다음 접속 때 다시 시도해요');
   });
 }
 function flushLedgerQueue() {
@@ -6828,7 +6828,7 @@ function flushLedgerQueue() {
   var q = _ledgerQ(); if (!q.length) return;
   _ledgerQSave([]);
   q.reduce(function(p, op) { return p.then(function() { return _ledgerRun(op); }).catch(function() { var qq = _ledgerQ(); qq.push(op); _ledgerQSave(qq); }); }, Promise.resolve())
-    .then(function() { toast('📒 대기 중이던 ' + q.length + '건을 가계부에 반영했어요'); });
+    .then(function() { toast('📒 대기 중이던 ' + q.length + '건을 회계에 반영했어요'); });
 }
 (function() { // 로그인되면 대기열 비우기
   var tryHook = function() { var au = _eAuth(); if (!au) return setTimeout(tryHook, 500); au.onAuthStateChanged(function(u) { if (u) setTimeout(flushLedgerQueue, 800); }); };
@@ -6837,7 +6837,7 @@ function flushLedgerQueue() {
 })();
 
 // ═══════════════════════════════════════════════
-// 📒 가계부 탭 (학생 현황 화면 안에서 바로 보기·입력)
+// 📒 회계 탭 (학생 현황 화면 안에서 바로 보기·입력)
 //   데이터 위치: academy_ledger/settings, academy_ledger/months/YYYY-MM  (ledger.html과 같음)
 // ═══════════════════════════════════════════════
 var LG_DEFAULT_CATS = [
@@ -6895,7 +6895,7 @@ function ledgerStop() {
   try { fbDb.ref(LEDGER_BASE + '/settings').off(); fbDb.ref(LEDGER_BASE + '/months').off(); } catch(e) {}
   LG.started = LG.sLoaded = LG.mLoaded = false;
 }
-(function() { // 로그인 상태에 따라 가계부 연결
+(function() { // 로그인 상태에 따라 회계 연결
   var hook = function() { var au = _eAuth(); if (!au) return setTimeout(hook, 500); au.onAuthStateChanged(function(u) { if (u) ledgerStart(); else ledgerStop(); renderLedgerTab(); }); };
   window.addEventListener('load', function() { setTimeout(hook, 450); });
 })();
@@ -6931,7 +6931,7 @@ function renderLedgerTab() {
   var root = document.getElementById('ledger-root');
   if (!root || !document.getElementById('tab-ledger').classList.contains('active')) return;
   var au = _eAuth();
-  if (!au || !fbDb) { root.innerHTML = '<div class="card" style="color:var(--muted);font-size:13px;">Firebase에 연결되지 않아 가계부를 불러올 수 없어요. 인터넷 연결을 확인해 주세요.</div>'; return; }
+  if (!au || !fbDb) { root.innerHTML = '<div class="card" style="color:var(--muted);font-size:13px;">Firebase에 연결되지 않아 회계를 불러올 수 없어요. 인터넷 연결을 확인해 주세요.</div>'; return; }
   if (!au.currentUser) {
     root.innerHTML = '<div class="card" style="max-width:380px;"><div class="card-title"><span class="dot"></span> 원장 계정 로그인</div>' +
       '<div style="font-size:12px;color:var(--muted);margin-bottom:12px;line-height:1.7;">학원 수입·지출 내역이라 원장 계정으로만 볼 수 있어요. 입학원서 탭과 같은 계정이에요.</div>' +
@@ -6941,7 +6941,7 @@ function renderLedgerTab() {
     return;
   }
   ledgerStart();
-  if (!LG.sLoaded || !LG.mLoaded) { root.innerHTML = '<div class="card" style="text-align:center;color:var(--muted);padding:30px;">가계부 불러오는 중…</div>'; return; }
+  if (!LG.sLoaded || !LG.mLoaded) { root.innerHTML = '<div class="card" style="text-align:center;color:var(--muted);padding:30px;">회계 불러오는 중…</div>'; return; }
 
   var key = LG.month, today = toLocalDateStr(new Date());
   if (!LG.selDay || LG.selDay.slice(0, 7) !== key) LG.selDay = today.slice(0, 7) === key ? today : key + '-01';
@@ -6952,7 +6952,7 @@ function renderLedgerTab() {
 
   // ── 상단: 월 선택 + 요약
   var html = '<div class="card"><div class="flex" style="justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px;">' +
-    '<div class="card-title" style="margin-bottom:0;"><span class="dot"></span> 학원 가계부</div>' +
+    '<div class="card-title" style="margin-bottom:0;"><span class="dot"></span> 학원 회계</div>' +
     '<div class="flex" style="gap:6px;"><button class="btn btn-ghost btn-sm" onclick="ledgerShiftMonth(-1)">◀</button>' +
     '<input type="month" id="lg-month" value="' + key + '" onchange="LG.month=this.value;renderLedgerTab()" style="width:150px;">' +
     '<button class="btn btn-ghost btn-sm" onclick="ledgerShiftMonth(1)">▶</button><button class="btn btn-ghost btn-sm" onclick="LG.month=\'' + today.slice(0, 7) + '\';LG.selDay=\'' + today + '\';renderLedgerTab()">이번 달</button></div></div>' +
@@ -7266,7 +7266,7 @@ function ledgerImportTuition() {
     .then(function() { toast('📥 원비 납부 ' + n + '건을 가져왔어요'); });
 }
 
-// 원비 납부 표시 ↔ 가계부
+// 원비 납부 표시 ↔ 회계
 var _origSetWonbiField = setWonbiField;
 setWonbiField = function(mo, sid, field, val) {
   var prev = field === 'paid' ? (getPayHistory(sid).find(function(r) { return r.mo === mo; }) || null) : null;
@@ -7284,7 +7284,7 @@ setWonbiField = function(mo, sid, field, val) {
   }
 };
 
-// 특강 납부 표시 ↔ 가계부
+// 특강 납부 표시 ↔ 회계
 var _origToggleSpecialPaid = toggleSpecialPaid;
 toggleSpecialPaid = function(sid) {
   var before = (loadSpecialData().enrolled || {})[sid] || {};
@@ -7707,7 +7707,7 @@ function ppSetPins(sid, v) {
   var s = students.find(function(x) { return x.id === sid; }); if (!s) return;
   var p = _ppParsePins(v); s.pins = p; saveData();
   toast(p.length ? '🔑 ' + s.name + ' 로그인 번호: ' + p.join(', ') : '🔑 ' + s.name + ' 로그인 번호를 지웠어요');
-  setTimeout(function() { if (document.activeElement && document.activeElement.tagName === 'INPUT') return; renderParentTab(); }, 50);
+  setTimeout(function() { var a = document.activeElement; if (a && a.closest && a.closest('#pp-body')) a.blur(); renderParentTab(); }, 50);
 }
 function ppBulkPins() {
   var txt = (document.getElementById('pp-bulk') || {}).value || '';
@@ -7750,8 +7750,9 @@ function ppBulkPins() {
   var missing = act.filter(function(s) { return !_ppPins(s).length; }).map(function(s) { return s.name; });
   var msg = '✅ ' + done.length + '명 적용' + (same.length ? ' · 이미 있음 ' + same.length + '명' : '') +
     (skip.length ? '\n⏭ 건너뜀(퇴원·명단에 없음): ' + skip.join(', ') : '') + (missing.length ? '\n⚠️ 아직 번호 없는 재원생: ' + missing.join(', ') : '\n🎉 재원생 모두 번호가 있어요');
-  alert(msg);
+  if (document.activeElement) document.activeElement.blur();
   renderParentTab();
+  alert(msg);
 }
 function ppFillFromEnroll() {
   var n = 0; students.forEach(function(s) { if (s.withdrawn || _ppPins(s).length) return; var e = _ppEnrollPins(s); if (e.length) { s.pins = e; n++; } });
