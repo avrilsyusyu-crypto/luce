@@ -122,6 +122,18 @@ textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px
 .empty{text-align:center;color:var(--muted);padding:18px 0;font-size:14px;line-height:1.7}
 .sumbox{background:var(--light);border-radius:14px;padding:12px 14px;line-height:1.75;font-size:15px}
 .hidden{display:none!important}
+.holban{background:linear-gradient(135deg,#FFE9D6,#FFD3B0);border:1px solid #F6BE93;border-radius:18px;padding:10px 14px;margin-bottom:14px;color:#6A3510}
+.holban .hb{display:flex;gap:12px;align-items:center;padding:6px 0}
+.holban .hb+.hb{border-top:1px dashed rgba(160,80,20,.25)}
+.holban .dd{flex:0 0 auto;background:#E2702F;color:#fff;font-weight:800;border-radius:10px;padding:6px 9px;font-size:14px;min-width:54px;text-align:center}
+.linkbtn{display:block;margin-top:6px;border:none;background:none;padding:0;color:var(--accent);font-weight:700;font-size:13px;text-decoration:underline}
+details.rule{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;font-size:14px;line-height:1.65}
+details.rule summary{font-weight:700;cursor:pointer}
+details.rule p{margin:6px 0;color:#4A4438}
+details.rule .rh{font-weight:700;margin-top:10px;color:var(--accent)}
+.rtable{width:100%;border-collapse:collapse;font-size:13px;margin:6px 0}
+.rtable th,.rtable td{border:1px solid var(--line);padding:6px;text-align:center}
+.rtable th{background:var(--light)}
 /* 🏆 경시대회 */
 .award{position:relative;overflow:hidden;border-radius:22px;padding:22px 18px 18px;margin-bottom:14px;color:#3a2a00;text-align:center;box-shadow:0 8px 24px rgba(160,120,0,.18)}
 .award .lbl{font-size:13px;font-weight:700;opacity:.8;letter-spacing:.3px}
@@ -160,7 +172,7 @@ const FB_CONFIG = {
   databaseURL: "https://luce-math-1-default-rtdb.asia-southeast1.firebasedatabase.app",
   projectId: "luce-math-1"
 };
-const CFG_DEFAULT = { wkFrom:"15:00", wkTo:"22:00", cap:8, ttDays:["화","목"], ttFrom:"16:00", ttTo:"19:00", minDur:120, leadH:2, ahead:31 };
+const CFG_DEFAULT = { moveLeadMin:60, wkFrom:"15:00", wkTo:"22:00", cap:8, ttDays:["화","목"], ttFrom:"16:00", ttTo:"19:00", minDur:120, leadH:2, ahead:31 };
 const DOW = ["일","월","화","수","목","금","토"];
 const ATT = { present:"출석", absent:"결석", extend:"연장보충", makeup:"보충", early:"조퇴" };
 const REASONS = ["아파요(병결)","학교 행사·시험","가족 일정","여행","기타"];
@@ -200,11 +212,19 @@ let offs = [];
 
 const cfg = () => Object.assign({}, CFG_DEFAULT, cal.cfg || {});
 
-function daysOn(s, ymd){
+function daysRegular(s, ymd){
   const h = s && s.daysHist;
   if (!h || !h.length) return (s && s.days) || {};
   let cur = null; for (const x of h) if (x.from <= ymd) cur = x;
   return (cur ? cur.days : h[0].days) || {};
+}
+const periodOn = (s, ymd) => ((s && s.periods) || []).find(p => p && p.from <= ymd && ymd <= p.to) || null;
+// 그날 시간표 = 기간 시간표(방학 특강 등) > 정규 시간표, 그 위에 그날만 바뀐 시간
+function daysOn(s, ymd, noOver){
+  const p = periodOn(s, ymd); let base = p ? (p.days || {}) : daysRegular(s, ymd);
+  const o = !noOver && s && s.over && s.over[ymd];
+  if (o) { base = Object.assign({}, base); const dw = dowOf(ymd); if (o.in && o.out) base[dw] = { in:o.in, out:o.out }; else delete base[dw]; }
+  return base;
 }
 function holidayOf(ymd){ return (cal.holidays || {})[ymd] || null; }
 function classOn(ymd){ const d = daysOn(me, ymd)[dowOf(ymd)]; return d && !holidayOf(ymd) ? d : null; }
@@ -350,7 +370,11 @@ function viewHome(){
   const notices = Object.entries(cal.notices || {}).map(([id, n]) => ({ id, ...n }))
     .filter(n => !n.until || n.until >= t).sort((a,b) => (b.pin?1:0)-(a.pin?1:0) || (b.at||0)-(a.at||0));
   const upHol = Object.entries(cal.holidays || {}).filter(([d]) => d >= t && d <= addDays(t, 30)).sort();
+  const soon = upHol.filter(([d]) => d <= addDays(t, 21));
+  const todayMv = moveState(t);
   return `
+  ${soon.length ? `<div class="holban">${soon.map(([d, l]) => { const n = Math.round((dOf(d) - dOf(t)) / 864e5), mine = daysOn(me, d, true)[dowOf(d)];
+      return `<div class="hb"><span class="dd">${n === 0 ? "오늘" : "D-" + n}</span><div><b>${mdShort(d)} ${esc(l)}${/휴무|휴원/.test(l) ? "" : " · 학원 휴무"}</b>${mine ? `<div class="small">이 날 ${esc(me.name)} 수업(${mine.in})은 쉬어요</div>` : ""}</div></div>`; }).join("")}</div>` : ""}
   <div class="card">
     <div class="muted small">다음 수업</div>
     ${nc ? `<div class="big" style="margin-top:4px">${md(nc.ymd)}</div><div style="margin-top:2px">${nc.in} ~ ${nc.out} ${nc.mk?'<span class="pill p-ok" style="background:var(--blue-l);color:var(--blue)">보강</span>':""}</div>`
@@ -360,6 +384,7 @@ function viewHome(){
       <div><b style="color:var(--red)">${cnt("absent")}</b><span>이번 달 결석</span></div>
       <div><b style="color:var(--blue)">${need.length}</b><span>보강 필요</span></div>
     </div>
+    ${nc && nc.ymd === t && !nc.mk ? (todayMv.ok ? `<button class="btn ghost" style="margin-top:12px" onclick="openMove('${t}')">⏰ 오늘 수업 시간 변경하기</button>` : todayMv.late ? `<div class="sumbox small" style="margin-top:12px">⏰ 오늘 시간 변경은 마감됐어요 (수업 ${cfg().moveLeadMin}분 전까지) · 늦게 오면 <b>지각</b>으로 처리돼요</div>` : todayMv.pend ? `<div class="sumbox small" style="margin-top:12px">⏰ 오늘 시간 변경 신청 접수 중 → <b>${todayMv.pend.in} ~ ${todayMv.pend.out}</b></div>` : "") : ""}
     ${need.length ? `<button class="btn" style="margin-top:12px" onclick="go('mk')">🔁 보강 신청하기</button>` : ""}
   </div>
   ${notices.length || upHol.length ? `<div class="card"><h3>📢 학원 공지</h3>
@@ -374,7 +399,10 @@ function dayInfo(y){
   const att = (me.att||{})[y], hol = holidayOf(y), c = classOn(y), m = makeupOn(y);
   const pendAb = reqList().find(r => r.type === "absent" && r.date === y && active(r));
   const pendMk = reqList().find(r => r.type === "makeup" && r.mdate === y && r.status === "new" && !r.cancel);
-  return { att, hol, c, m, pendAb, pendMk };
+  const pendMv = reqList().find(r => r.type === "move" && r.date === y && r.status === "new" && !r.cancel);
+  const moved = me.over && me.over[y] && me.over[y].in ? me.over[y] : null;
+  const reg = moved ? daysOn(me, y, true)[dowOf(y)] : null;
+  return { att, hol, c, m, pendAb, pendMk, pendMv, moved, reg };
 }
 function calendarHTML(){
   const [Y, M] = calMonth.split("-").map(Number);
@@ -388,7 +416,8 @@ function calendarHTML(){
     else if (I.att && ATT[I.att]) { cls += " cls"; tag = `<span class="t ${I.att==="absent"?"t-absent":I.att==="makeup"||I.att==="extend"?"t-mk":"t-present"}">${ATT[I.att]}</span>`; }
     else if (I.pendAb) { cls += " cls"; tag = `<span class="t t-absent">결석신청</span>`; }
     else if (I.m || I.pendMk) { cls += " cls"; tag = `<span class="t t-mk">보강${I.pendMk&&!I.m?"신청":""}</span>`; }
-    else if (I.c) { cls += " cls"; tag = `<span class="t t-cls">${I.c.in}</span>`; }
+    else if (I.pendMv) { cls += " cls"; tag = `<span class="t t-mk">${I.pendMv.in}?</span>`; }
+    else if (I.c) { cls += " cls"; tag = `<span class="t ${I.moved ? "t-mk" : "t-cls"}">${I.c.in}</span>`; }
     if (y === t) cls += " today"; if (y === selDay) cls += " sel";
     cells += `<button class="${cls}" onclick="pickDay('${y}')"><span>${d}</span>${tag}</button>`;
   }
@@ -401,15 +430,79 @@ function pickDay(y){ selDay = selDay === y ? null : y; render(); }
 function dayDetail(y){
   const I = dayInfo(y), t = today(); const lines = [];
   if (I.hol) lines.push(`🏖 학원 휴무 · ${esc(I.hol)}`);
-  if (I.c) lines.push(`📘 정규 수업 ${I.c.in} ~ ${I.c.out}`);
+  if (I.c) lines.push(I.moved ? `⏰ 시간 변경 <b>${I.c.in} ~ ${I.c.out}</b> <span class="muted small">(원래 ${I.reg ? I.reg.in + " ~ " + I.reg.out : ""})</span>` : `📘 ${periodOn(me, y) ? esc(periodOn(me, y).label) : "정규 수업"} ${I.c.in} ~ ${I.c.out}`);
+  if (I.pendMv) lines.push(`⏰ 시간 변경 신청 접수 중 → ${I.pendMv.in} ~ ${I.pendMv.out}`);
   if (I.m) lines.push(`🔁 보강 ${I.m.in ? I.m.in + " ~ " + I.m.out : "(시간 조율 중)"}${I.m.orig ? ` · ${mdShort(I.m.orig)} 결석분` : ""}`);
   if (I.att && ATT[I.att]) lines.push(`✅ 출결: <b>${ATT[I.att]}</b>`);
   if (I.pendAb) lines.push(`🙋 결석 신청 ${I.pendAb.status==="applied"?"접수 완료":"접수 중"}`);
   if (I.pendMk) lines.push(`🔁 보강 신청 접수 중 ${I.pendMk.in} ~ ${I.pendMk.out}`);
   if (!lines.length) lines.push(`<span class="muted">수업이 없는 날이에요</span>`);
   const canAb = y >= t && (I.c || I.m) && !I.pendAb && I.att !== "absent";
+  const mv = moveState(y);
   return `<div class="card"><h3>${md(y)}</h3><div style="line-height:1.9">${lines.join("<br>")}</div>
-    ${canAb ? `<button class="btn ghost" style="margin-top:12px" onclick="ab.date='${y}';go('ab')">이 날 결석 신청</button>` : ""}</div>`;
+    ${mv.ok ? `<button class="btn ghost" style="margin-top:12px" onclick="openMove('${y}')">⏰ 이 날 수업 시간 변경</button>` : mv.late ? `<div class="sumbox small" style="margin-top:12px">⏰ 시간 변경은 수업 ${cfg().moveLeadMin}분 전까지예요. 지금 오시면 <b>지각</b>으로 처리돼요.</div>` : ""}
+    ${canAb ? `<button class="btn ghost" style="margin-top:8px" onclick="ab.date='${y}';go('ab')">이 날 결석 신청</button>` : ""}</div>`;
+}
+
+/* ---------------- 수업 시간 변경 (당일 포함, 수업 1시간 전 마감) ---------------- */
+let mv = { date:null, start:null };
+function moveState(y){
+  const I = dayInfo(y), t = today();
+  if (!I.c || y < t || I.att === "absent" || I.pendAb || (I.att && I.att !== "absent")) return { ok:false };
+  if (I.pendMv) return { ok:false, pend:I.pendMv };
+  if (y === t && toMin(I.c.in) - cfg().moveLeadMin <= nowMin()) return { ok:false, late:true };
+  return { ok:true, c:I.c };
+}
+function moveStarts(y){
+  const c = cfg(), cur = classOn(y); if (!cur) return [];
+  const dur = toMin(cur.out) - toMin(cur.in), W = dayWindow(y);
+  if (W.closed) return [];
+  const from = Math.min(W.from, toMin(cur.in)), to = Math.max(W.to, toMin(cur.out)), dw = dowOf(y);
+  const assist = mm => (c.ttDays || []).includes(dw) && mm >= toMin(c.ttFrom) && mm + 30 <= toMin(c.ttTo);
+  const mine = mm => mm >= toMin(cur.in) && mm < toMin(cur.out);          // 지금 내 자리는 빼고 계산
+  const busy = []; const m = makeupOn(y); if (m && m.in) busy.push([toMin(m.in), toMin(m.out)]);
+  const out = [];
+  for (let s = from; s + dur <= to; s += 30){
+    if (s === toMin(cur.in)) continue;
+    if (y === today() && s < nowMin() + c.moveLeadMin) continue;
+    if (busy.some(([a, b]) => s < b && a < s + dur)) continue;
+    let ok = true;
+    for (let x = s; x < s + dur; x += 30) if (!assist(x) && cntAt(y, x) - (mine(x) ? 1 : 0) + 1 > W.cap) { ok = false; break; }
+    if (ok) out.push(s);
+  }
+  return out;
+}
+function openMove(y){ mv = { date:y, start:null }; moveSheet(); }
+function moveSheet(){
+  const y = mv.date, cur = classOn(y); if (!cur) return;
+  const dur = toMin(cur.out) - toMin(cur.in), st = moveStarts(y);
+  const early = st.filter(s => s < toMin(cur.in)), late = st.filter(s => s > toMin(cur.in));
+  const chip = s => `<button class="chip ${mv.start===s?"on":""}" onclick="mv.start=${s};moveSheet()">${fromMin(s)} ~ ${fromMin(s+dur)}</button>`;
+  sheet(`<h3 style="margin:0 0 4px">⏰ 수업 시간 변경</h3>
+    <div class="muted small" style="margin-bottom:12px">${md(y)} · 지금 <b>${cur.in} ~ ${cur.out}</b> (수업 시간 길이는 그대로예요)</div>
+    ${st.length ? `${early.length ? `<div class="step">더 일찍</div><div class="chips" style="margin-bottom:10px">${early.map(chip).join("")}</div>` : ""}
+      ${late.length ? `<div class="step">더 늦게</div><div class="chips">${late.map(chip).join("")}</div>` : ""}`
+      : `<div class="empty">바꿀 수 있는 시간이 없어요 (자리가 꽉 찼어요)<br>학원으로 연락 주세요.</div>`}
+    <div class="muted small" style="margin-top:12px;line-height:1.6">수업 <b>${cfg().moveLeadMin}분 전</b>까지 신청할 수 있어요. 그 뒤에 늦게 오면 <b>지각</b>으로 처리돼요.</div>
+    ${mv.start != null ? `<div class="sumbox" style="margin-top:12px">${md(y)}<br>${cur.in} ~ ${cur.out} 👉 <b>${fromMin(mv.start)} ~ ${fromMin(mv.start+dur)}</b></div>` : ""}
+    <button class="btn" style="margin-top:12px" id="mvGo" ${mv.start != null ? "" : "disabled"} onclick="submitMove()">시간 변경 신청</button>
+    <button class="btn ghost" style="margin-top:8px" onclick="closeSheet()">닫기</button>`);
+}
+async function submitMove(){
+  const y = mv.date, cur = classOn(y), s0 = mv.start;
+  if (!moveState(y).ok || !moveStarts(y).includes(s0)) { toast("마감됐거나 자리가 찼어요. 다시 골라주세요"); mv.start = null; moveSheet(); return; }
+  const b = $("#mvGo"); b.disabled = true; b.textContent = "신청 중…";
+  const dur = toMin(cur.out) - toMin(cur.in);
+  const id = db.ref("parent_req/" + S.cur).push().key;
+  const r = { type:"move", sid:me.sid, name:me.name, date:y, fromIn:cur.in, fromOut:cur.out, in:fromMin(s0), out:fromMin(s0+dur), at:Date.now(), status:"new" };
+  const up = {}; up[`parent_req/${S.cur}/${id}`] = r; up[`parent_pub/hold/${y}/${id}`] = { in:r.in, out:r.out };
+  try {
+    await db.ref().update(up); ping("⏰ 수업 시간 변경 신청이 1건 들어왔어요");
+    sheet(`<div style="text-align:center;padding:10px 0 4px"><div style="font-size:44px">✅</div><div class="big" style="margin:8px 0">시간 변경 신청 완료</div>
+      <div class="muted" style="line-height:1.7">${md(y)}<br>${r.fromIn} ~ ${r.fromOut} → <b>${r.in} ~ ${r.out}</b><br>선생님께 바로 전달됐어요.</div></div>
+      <button class="btn" style="margin-top:16px" onclick="closeSheet()">확인</button>`);
+    mv = { date:null, start:null }; render();
+  } catch(e) { console.error(e); toast("신청하지 못했어요. 인터넷 연결을 확인해 주세요"); b.disabled = false; b.textContent = "시간 변경 신청"; }
 }
 
 /* ---------------- 보강 ---------------- */
@@ -502,7 +595,8 @@ function viewMakeup(){
   if (!mk.orig && need.length === 1) mk.orig = need[0];
   const exp = absencesExpired();
   let body = `<div class="card"><h3>🔁 보강 신청</h3>
-    <div class="sumbox small" style="margin-bottom:12px;line-height:1.7">📌 보강은 <b>결석한 달 안에서만</b> 할 수 있어요 (지나면 소멸)<br>📌 수업 시작 <b>${c.leadH}시간 전</b>까지 신청 · 확정된 보강은 변경이 어려워요</div>`;
+    <div class="sumbox small" style="margin-bottom:12px;line-height:1.7">📌 보강은 <b>결석한 달 안에서만</b> 할 수 있어요 (지나면 소멸)<br>📌 소멸된 보강은 <b>다음 달 이월·환불이 되지 않아요</b><br>📌 수업 시작 <b>${c.leadH}시간 전</b>까지 신청 · 확정된 보강은 변경이 어려워요
+      <button class="linkbtn" onclick="showRules()">환불 규정·보강 규정 자세히 보기 ›</button></div>`;
   if (!need.length) {
     body += `<div class="empty">보강이 필요한 결석이 없어요 😊<br>결석이 생기면 여기서 보강 날짜를 잡을 수 있어요.</div></div>`;
   } else {
@@ -618,8 +712,8 @@ async function submitAbsent(){
 /* ---------------- 신청 내역 공통 ---------------- */
 function reqItem(r){
   const st = r.cancel && r.status !== "canceled" ? ["취소 요청됨","p-cancel"] : ({ new:["접수 중","p-new"], applied:["확정","p-ok"], rejected:["반려","p-no"], canceled:["취소됨","p-cancel"] }[r.status] || ["접수 중","p-new"]);
-  const what = r.type === "makeup" ? `${md(r.mdate)} ${r.in} ~ ${r.out}` : `${md(r.date)} 결석`;
-  const sub = r.type === "makeup" ? `${mdShort(r.orig)} 결석분 보강` : `${esc(r.reason||"")}${r.memo ? " · " + esc(r.memo) : ""}`;
+  const what = r.type === "makeup" ? `${md(r.mdate)} ${r.in} ~ ${r.out}` : r.type === "move" ? `${md(r.date)} ⏰ ${r.in} ~ ${r.out}` : `${md(r.date)} 결석`;
+  const sub = r.type === "makeup" ? `${mdShort(r.orig)} 결석분 보강` : r.type === "move" ? `수업 시간 변경 (원래 ${r.fromIn} ~ ${r.fromOut})` : `${esc(r.reason||"")}${r.memo ? " · " + esc(r.memo) : ""}`;
   const d = r.type === "makeup" ? r.mdate : r.date;
   const canCancel = !r.cancel && d >= today() && (r.status === "new" || (r.status === "applied" && r.type === "absent"));
   const fixedMk = r.type === "makeup" && r.status === "applied" && !r.cancel && d >= today();
@@ -644,6 +738,9 @@ function viewSet(){
     ${up ? `<div class="sumbox small" style="margin-top:10px">📌 ${md(up.from)}부터 시간표가 바뀌어요<br>${["월","화","수","목","금","토","일"].filter(x => up.days[x]).map(x => `${x} ${up.days[x].in} ~ ${up.days[x].out}`).join(", ")}</div>` : ""}
   </div>
   ${feeCard()}
+  ${periodCard()}
+  <div class="card"><h3>📜 규정 안내</h3><div class="small muted" style="line-height:1.7;margin-bottom:10px">교습비 환불 기준과 결석·보강 운영 규정이에요.</div>
+    <button class="btn ghost" onclick="showRules()">환불 규정·보강 규정 보기</button></div>
   <div class="card"><h3>👨‍👩‍👧 자녀</h3>
     ${S.kids.map(k => `<button class="pick ${k.h===S.cur?"on":""}" onclick="switchKid('${k.h}')"><span class="r"></span><b>${esc(k.name)}</b></button>`).join("")}
     <button class="btn ghost" onclick="addKid()">＋ 다른 자녀 추가</button>
@@ -685,6 +782,14 @@ function awardCard(){
     ${pick.length > 1 ? `<div class="others">${pick.slice(1).map(x => `${(AWARD[x.award]||{m:"📝"}).m} <b>${esc(x.name)}</b> ${esc((AWARD[x.award]||{t:"참가"}).t)}${x.score!==""&&x.score!=null?` · ${esc(x.score)}점`:""}`).join("<br>")}</div>` : ""}
   </div>`;
 }
+function periodCard(){
+  const t = today(), ps = (me.periods || []).filter(p => p.to >= t);
+  if (!ps.length) return "";
+  return ps.map(p => `<div class="card" style="border-color:#BFD6F5;background:#F4F8FF"><h3>❄️ ${esc(p.label || "기간 시간표")}</h3>
+    <div class="small muted">${md(p.from)} ~ ${md(p.to)} ${p.from <= t ? '<span class="pill p-ok">진행 중</span>' : ""}</div>
+    <div style="line-height:1.9;margin-top:6px">${DOW.slice(1).concat("일").filter(x => p.days && p.days[x]).map(x => `${x} ${p.days[x].in} ~ ${p.days[x].out}`).join("<br>") || "수업 없음"}</div>
+    <div class="small muted" style="margin-top:6px">이 기간에는 위 시간표로 수업하고, 끝나면 원래 시간표로 돌아가요.</div></div>`).join("");
+}
 const won = n => (+n || 0).toLocaleString("ko-KR") + "원";
 function feeCard(){
   const f = me.fee; if (!f || !f.mo) return "";
@@ -697,6 +802,7 @@ function feeCard(){
   return `<div class="card"><h3>💳 ${m}월 수업 안내 <span class="muted small" style="font-weight:400">(예상)</span></h3>
     <div style="line-height:1.8">${m}월 수업 <b>${f.sessions}회</b>${f.baseSess && f.sessions !== f.baseSess ? ` <span class="muted small">(기본 ${f.baseSess}회)</span>` : ""}
     ${f.days ? `<div class="muted small">${esc(f.days)}</div>` : ""}
+    ${f.periods && f.periods.length ? `<div class="small" style="color:var(--blue)">❄️ ${f.periods.map(p => esc(p.label)).join(", ")} 기간 시간표·특강비는 별도 안내예요</div>` : ""}
     ${f.closed && f.closed.length ? `<div class="muted small">휴무로 빠지는 수업: ${f.closed.map(x => `${mdShort(x.d)} ${esc(x.l)}`).join(", ")}</div>` : ""}</div>
     <div style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px">${rows.map(([a,b]) => `<div class="row" style="justify-content:space-between;padding:3px 0"><span class="muted">${a}</span><span>${b}</span></div>`).join("")}
     <div class="row" style="justify-content:space-between;padding:8px 0 0;border-top:1px dashed var(--line);margin-top:6px"><b>예상 원비</b><b style="font-size:19px;color:var(--accent)">${won(f.total)}</b></div></div>
@@ -705,6 +811,23 @@ function feeCard(){
 function switchKid(h){ saveDraft(); S.cur = h; saveS(); tab = "home"; calMonth = null; selDay = null; ab = { date:null, reason:null, memo:"" }; mk = { orig:null, date:null, dur:cfg().minDur, start:null }; start(); }
 function addKid(){ unsub(); me = null; renderLogin(); }
 function logout(){ if (!confirm(`${me.name} 로그아웃할까요?`)) return; S.kids = S.kids.filter(k => k.h !== S.cur); S.cur = S.kids[0]?.h || null; saveS(); unsub(); me = null; tab = "home"; S.cur ? start() : renderLogin(); }
+
+const RULES = {"refund": ["① 위 반환기준은 교습기간이 1개월 이내인 경우로서 학습자가 본인의 의사로 수강을 중단하는 경우에 적용하며, 기타 반환 사유에 대해서는 관련 법령에 따른 교습비 반환기준을 적용합니다.", "② 위 표의 총 교습시간은 교습기간(1개월) 중의 총 교습시간을 말하며, 반환 금액은 반환 사유가 발생한 날까지 경과된 교습시간을 기준으로 산정합니다.", "③ 월 중간에 등록한 경우 총 교습시간은 등록 후 첫 수업일부터 해당 교습기간 종료일까지의 교습시간을 말합니다.", "④ 교습비는 선불이며, 납부기한은 매월 {DAY}일까지입니다."], "rules": [["제1조. 보강수업의 기본 원칙", ["① 본원은 학생의 학습 공백을 최소화하고 학습의 연속성을 유지하기 위하여 본 운영 규정 및 학원의 수업 일정이 허용하는 범위 내에서 결석에 따른 보강수업을 제공하는 것을 원칙으로 합니다.", "② 보강수업은 결석으로 인한 학습 결손을 보완하기 위한 제도로, 정규수업 시간표를 자유롭게 변경하기 위한 제도가 아닙니다.", "③ 학생 개인 사정으로 인한 지각 및 조퇴에 대해서는 별도의 보강수업을 제공하지 않는 것을 원칙으로 합니다."]], ["제2조. 결석 및 사전 통보", ["① 개인 일정, 가족행사, 여행 등 사전에 예정된 결석은 반드시 학원에 미리 알려주시기 바랍니다.", "② 질병 및 기타 불가피한 사유로 인한 결석은 가능한 한 수업 시작 전까지 학원에 알려주시기 바랍니다.", "③ 결석이 예정된 경우 결석 예정일과 사유를 명확하게 전달하여야 하며, 보강 희망 일정의 전달만으로는 결석 통보 및 보강 일정 확정으로 간주하지 않습니다.", "④ 사전 연락 없이 무단으로 결석한 경우 보강수업이 제공되지 않을 수 있습니다."]], ["제3조. 보강수업의 유효기간", ["① 보강수업은 결석일로부터 가급적 빠른 시일 내에 진행하는 것을 원칙으로 합니다.", "② 미실시 보강이 누적될 경우 학생별 출결 및 보강 이력 관리에 어려움이 발생하므로, 모든 보강수업은 결석이 발생한 해당 월 내에 진행하는 것을 원칙으로 합니다.", "③ 학원에서 보강 가능 일정을 안내하였으나 학생 개인 사정으로 해당 월 내에 진행하지 못한 보강은 월 종료와 함께 소멸됩니다.", "④ 학생 개인 사정으로 진행하지 못한 보강은 다음 달로 이월하거나 누적하여 사용할 수 없습니다. 다만 학원 측 사정으로 보강 기회를 제공하지 못한 경우에는 별도로 협의합니다."]], ["제4조. 보강수업 일정 및 시간", ["① 보강 일정은 학생 및 학부모의 희망 일정을 최대한 고려하되, 최종적으로 학원의 수업 운영 상황에 따라 결정합니다.", "② 다만 본원의 정규수업 일정, 시간대별 수강 인원 및 학생별 학습 관리 등을 고려하여 학원에서 안내하는 보강 가능 요일 및 시간에 한하여 진행합니다.", "③ 학원에서 안내한 보강 가능 시간에 학생 개인 사정으로 등원이 어려운 경우, 별도의 추가 보강 일정은 보장되지 않습니다.", "④ 보강수업은 학원과 사전에 협의하여 확정된 일정에만 진행할 수 있으며, 협의되지 않은 임의 등원 및 수업 일정 변경은 불가합니다."]], ["제5조. 정규수업 우선의 원칙", ["① 보강수업은 기존 정규수업 학생들의 학습권과 수업의 질을 침해하지 않는 범위에서 진행합니다.", "② 해당 시간대의 수강 인원이 많거나 기존 학생들의 학습 지도에 지장이 발생할 우려가 있는 경우 보강수업 배정이 불가합니다.", "③ 여러 차례의 결석에 따른 보강수업을 특정 요일 또는 주차에 집중하여 진행하는 것은 원칙적으로 불가합니다.", "④ 반복적인 정규수업 일정 변경이 필요한 경우 보강수업이 아닌 정규수업 시간표 변경을 별도로 협의하여야 합니다."]], ["제6조. 보강수업의 변경 및 재결석", ["① 사전에 협의하여 확정된 보강수업 일정은 준수하여야 하며, 일정 변경은 원칙적으로 불가합니다. 다만 불가피한 사유가 있는 경우에 한하여 학원의 수업 일정에 따라 재협의할 수 있습니다.", "② 확정된 보강수업에 학생 개인 사정으로 불참하는 경우 해당 보강은 소멸되며, 추가 보강은 제공되지 않습니다."]], ["제7조. 기타 사항", ["① 입원, 장기 질병 등 불가피한 사유로 인한 장기 결석은 학원과 별도로 협의합니다.", "② 학원 측 사정으로 인한 휴강 또는 보강 미실시는 학생 개인 사정으로 인한 결석과 구분하여 처리합니다.", "③ 교습비 반환에 관한 사항은 관련 법령에서 정한 기준(본 원서 5항)을 따릅니다."]]]};
+function showRules(){
+  sheet(`<h3 style="margin:0 0 10px">📜 환불 규정 · 보강 규정</h3>
+    <details open class="rule"><summary>💳 교습비 반환기준</summary>
+      <div class="muted small" style="margin:6px 0">「학원의 설립·운영 및 과외교습에 관한 법률 시행령」 제18조 제3항 관련</div>
+      <table class="rtable"><tr><th>수업 시작 전</th><td colspan="2">이미 낸 교습비 전액 반환</td></tr>
+        <tr><th rowspan="3">수업 시작 후</th><td>총 교습시간 1/3 경과 전</td><td>2/3 반환</td></tr>
+        <tr><td>총 교습시간 1/2 경과 전</td><td>1/2 반환</td></tr><tr><td>총 교습시간 1/2 경과 후</td><td>반환 없음</td></tr></table>
+      ${RULES.refund.map(t => `<p>${esc(t.replace("매월 {DAY}일까지", "학원이 안내한 날까지"))}</p>`).join("")}
+      <div class="sumbox small" style="margin-top:8px">결석으로 진행하지 못한 수업은 환불 대상이 아니며, 결석한 달 안에 보강으로 진행돼요. 기간이 지난 보강은 소멸되어 <b>이월·환불되지 않아요</b>. (학원 사정으로 보강 기회를 드리지 못한 경우는 별도 협의)</div>
+    </details>
+    <details class="rule"><summary>🔁 결석 및 보강수업 운영 규정</summary>
+      ${RULES.rules.map(([h, ps]) => `<div class="rh">${esc(h)}</div>${ps.map(t => `<p>${esc(t)}</p>`).join("")}`).join("")}
+    </details>
+    <button class="btn" style="margin-top:14px" onclick="closeSheet()">닫기</button>`);
+}
 
 /* ---------------- 시트·알림 ---------------- */
 function sheet(html){ closeSheet(); const bg = document.createElement("div"); bg.className = "sheet-bg"; bg.id = "sheet"; bg.innerHTML = `<div class="sheet">${html}</div>`; bg.onclick = e => { if (e.target === bg) closeSheet(); }; document.body.appendChild(bg); }
