@@ -6645,6 +6645,9 @@ function renderEnrollList() {
       : g === 'consult' ? '<span class="tag tag-purple">상담만</span>'
       : d.status === 'seen' ? '<span class="tag tag-blue">확인함</span>' : '<span class="tag tag-orange">신규</span>';
     var memo = d.consultMemo ? '<div style="font-size:11px;color:var(--muted);margin-top:2px;">💬 ' + _eEsc(d.consultMemo) + '</div>' : '';
+    var lv = d.level || {};
+    if (lv.score !== undefined && lv.score !== '' && lv.score !== null) memo += '<div style="font-size:11px;color:var(--accent);font-weight:700;margin-top:3px;">📝 레테 ' + _eEsc(lv.score) + '/' + _eEsc(lv.total || 100) + (lv.grade ? ' · ' + _eEsc(lv.grade) : '') + (lv.rec ? ' · ' + _eEsc(lv.rec) : '') + '</div>';
+    else if (lv.date) memo += '<div style="font-size:11px;color:var(--orange);font-weight:700;margin-top:3px;">📝 레테 예정 ' + _eEsc(lv.date.slice(5).replace('-', '/')) + '</div>';
     var noteTxt = (d.memo || '').trim();
     if (noteTxt) memo += '<div style="font-size:11px;color:var(--text);margin-top:3px;max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;" onclick="toggleEnrollNote(\'' + d.id + '\')" title="' + _eEsc(noteTxt) + '">📝 ' + _eEsc(noteTxt.split('\n')[0]) + '</div>';
     var noteOpen = !!_enrollNoteOpen[d.id];
