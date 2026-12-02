@@ -7395,8 +7395,8 @@ window.addEventListener('load', function() {
 //   parent_pub/hold/{날짜}/{신청ID} : 처리 전 보강 신청이 자리를 잡아두는 곳
 //   parent_req/{키}/{신청ID}  : 학부모 신청 (결석/보강) → 여기서 자동 반영
 // ═══════════════════════════════════════════════════════════════
-var PP_CFG_DEFAULT = { wkFrom:'15:00', wkTo:'22:00', cap:8, ttDays:['화','목'], ttFrom:'16:00', ttTo:'19:00', minDur:120, leadH:3, ahead:28, back:60, ntfy:'' };
-var PP_KEYS = ['luche_students_v2','luche_att_v1','luche_makeup_v1','luche_holidays_v1'];
+var PP_CFG_DEFAULT = { wkFrom:'15:00', wkTo:'22:00', cap:8, ttDays:['화','목'], ttFrom:'16:00', ttTo:'19:00', minDur:120, leadH:2, ahead:31, ntfy:'' };
+var PP_KEYS = ['luche_students_v2','luche_att_v1','luche_makeup_v1','luche_holidays_v1','luche_wonbi_v1'];
 var _ppCal = {}, _ppReqs = [], _ppT = null, _ppReqRef = null, _ppCalRef = null, _ppBusy = {}, _ppPubAt = 0, _ppSub = 'req';
 
 function ppAppUrl() { return location.href.replace(/[#?].*$/, '').replace(/[^\/]*$/, '') + 'parent.html'; }
@@ -7427,6 +7427,25 @@ function _ppHolName(ymd) {
   try { return getKrHolidayName(ymd) || null; } catch(e) { return null; }
 }
 
+// 다음 달 예상 원비 (원비 탭과 같은 계산: 달력상 수업 횟수 × 1회 단가 - 할인 + 교재비)
+function _ppFee(s, mo) {
+  var y = +mo.slice(0, 4), m = +mo.slice(5, 7), n = new Date(y, m, 0).getDate(), DW = ['일','월','화','수','목','금','토'];
+  var cnt = 0, closed = [];
+  for (var d = 1; d <= n; d++) {
+    var ymd = mo + '-' + String(d).padStart(2, '0'), dw = DW[new Date(ymd + 'T00:00:00').getDay()];
+    if (!daysOn(s, ymd)[dw]) continue;
+    if (isSchoolClosed(ymd)) { closed.push({ d: ymd, l: _ppHolName(ymd) || '휴무' }); continue; }
+    cnt++;
+  }
+  var unit = getUnitPrice(s), disc = getDiscount(s) || 0;
+  var wd = loadWonbiData(), rec = wd[mo] && wd[mo][s.id];
+  var tb = rec && rec.textbook ? +rec.textbook : (+s.textbook || 0);
+  var dd = daysOn(s, mo + '-15');
+  return { mo: mo, sessions: cnt, baseSess: getBaseSessions(s), unit: unit, discount: disc, textbook: tb,
+    total: Math.max(0, cnt * unit - disc + tb), closed: closed,
+    days: DAYS_ALL.filter(function(k) { return dd[k]; }).map(function(k) { return k + ' ' + dd[k].in + '~' + dd[k].out; }).join(', ') };
+}
+
 // ── 공개 데이터 올리기 ─────────────────────────────
 function schedulePublish(ms) { clearTimeout(_ppT); _ppT = setTimeout(publishParent, ms == null ? 2500 : ms); }
 async function publishParent() {
@@ -7440,7 +7459,9 @@ async function publishParent() {
     var a = {}, mk = {};
     Object.keys(att).forEach(function(d) { if (d >= from && att[d] && att[d][s.id]) a[d] = att[d][s.id]; });
     Object.keys(ms).forEach(function(d) { var e = ms[d] && ms[d][s.id]; if (e && d >= from) mk[d] = { orig: e.origDate || '', in: e.in || '', out: e.out || '' }; });
-    var pub = JSON.parse(JSON.stringify({ sid: s.id, name: s.name, school: s.school || '', grade: s.grade || '', days: s.days || {}, daysHist: s.daysHist || null, att: a, mk: mk }));
+    var nm = new Date(); nm.setDate(1); nm.setMonth(nm.getMonth() + 1);
+    var fee = null; try { fee = _ppFee(s, nm.getFullYear() + '-' + String(nm.getMonth() + 1).padStart(2, '0')); } catch(e) { console.warn('예상 원비 계산 실패', e); }
+    var pub = JSON.parse(JSON.stringify({ sid: s.id, name: s.name, school: s.school || '', grade: s.grade || '', days: s.days || {}, daysHist: s.daysHist || null, att: a, mk: mk, fee: fee }));
     for (var j = 0; j < pins.length; j++) map[await _ppKey(s.name, pins[j])] = pub;
   }
   var hol = {};
@@ -7773,7 +7794,7 @@ function _ppViewCfg() {
     '<div class="field"><label>끝</label><select id="pp-c-ttTo">' + _ppTimeOpts(c.ttTo, '14:00', '22:00') + '</select></div></div>' +
     '<div class="grid2 mt8"><div class="field"><label>신청 마감 (수업 몇 시간 전까지)</label><input type="number" id="pp-c-leadH" value="' + c.leadH + '" min="0" max="72"></div>' +
     '<div class="field"><label>며칠 뒤까지 신청 받기</label><input type="number" id="pp-c-ahead" value="' + c.ahead + '" min="7" max="60"></div></div>' +
-    '<div class="field mt8"><label>보강 신청 가능한 결석 (며칠 전 결석까지)</label><input type="number" id="pp-c-back" value="' + c.back + '" min="7" max="180" style="max-width:160px;"></div>' +
+    '<div style="font-size:12px;color:var(--muted);margin-top:8px;line-height:1.7;">📌 보강 규정에 따라 보강은 <b>결석한 달 안에서만</b> 신청할 수 있어요. 지난달 결석은 앱에서 "소멸"로 보여요. 신청 마감 시간은 결석 신청에도 똑같이 적용돼요.</div>' +
     '<button class="btn btn-primary mt12" onclick="ppSaveCfg()">규칙 저장</button></div>' +
 
     '<div class="card" style="max-width:720px;"><div class="card-title"><span class="dot"></span> 🔔 신청 알림 받기</div>' +
@@ -7793,7 +7814,7 @@ function ppSaveCfg(onlyN) {
     c.wkFrom = g('pp-c-wkFrom'); c.wkTo = g('pp-c-wkTo'); c.cap = parseInt(g('pp-c-cap')) || 8; c.minDur = parseInt(g('pp-c-minDur')) || 120;
     c.ttDays = Array.from(document.querySelectorAll('.pp-c-tt:checked')).map(function(x) { return x.value; });
     c.ttFrom = g('pp-c-ttFrom'); c.ttTo = g('pp-c-ttTo');
-    c.leadH = Math.max(0, parseInt(g('pp-c-leadH')) || 0); c.ahead = parseInt(g('pp-c-ahead')) || 28; c.back = parseInt(g('pp-c-back')) || 60;
+    c.leadH = Math.max(0, parseInt(g('pp-c-leadH')) || 0); c.ahead = parseInt(g('pp-c-ahead')) || 31; delete c.back;
     if (_ppMin(c.wkTo) - _ppMin(c.wkFrom) < c.minDur) { toast('⚠️ 보강 받는 시간이 최소 보강 시간보다 짧아요'); return; }
   }
   var n = g('pp-c-ntfy').trim();
