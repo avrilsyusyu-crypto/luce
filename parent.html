@@ -403,7 +403,8 @@ function viewHome(){
     ${notices.map(n => `<div class="notice">${n.pin?"📌 ":""}<span class="tt">${esc(n.title)}</span>${n.body?`<div class="bd">${esc(n.body)}</div>`:""}</div>`).join("")}
     ${upHol.length ? `<div class="notice" style="background:var(--gray-l)"><div class="tt">🏖 다가오는 휴무</div><div class="bd">${upHol.map(([d,l]) => `${mdShort(d)} ${esc(l)}`).join("\n")}</div></div>` : ""}
   </div>` : ""}
-  <div class="card">${calendarHTML()}</div>
+  <div class="card">${calendarHTML()}
+    <div class="sumbox small" style="margin-top:12px;line-height:1.7">💡 <b>같은 날 시간만</b> 바꿀 때는 날짜를 눌러 <b>⏰ 시간 변경</b>을,<br><b>다른 요일로</b> 바꿀 때는 <b>결석 신청</b> 후 <b>보강 신청</b>을 해주세요.</div></div>
   ${selDay ? dayDetail(selDay) : ""}
   <div class="muted small" style="text-align:center">출결은 수업 후 선생님이 입력하면 반영돼요${cal.pubAt ? ` · ${new Date(cal.pubAt).toLocaleString("ko-KR",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})} 기준` : ""}</div>`;
 }
@@ -497,6 +498,7 @@ function moveSheet(){
       ${late.length ? `<div class="step">더 늦게</div><div class="chips">${late.map(chip).join("")}</div>` : ""}`
       : `<div class="empty">바꿀 수 있는 시간이 없어요 (자리가 꽉 찼어요)<br>학원으로 연락 주세요.</div>`}
     <div class="muted small" style="margin-top:12px;line-height:1.6">수업 <b>${cfg().moveLeadMin}분 전</b>까지 신청할 수 있어요. 그 뒤에 늦게 오면 <b>지각</b>으로 처리돼요.</div>
+    <div class="sumbox small" style="margin-top:10px;line-height:1.6">📅 <b>다른 요일로 바꾸고 싶다면</b> 이 날을 <b>결석 신청</b>한 뒤, <b>보강</b> 탭에서 원하는 날짜로 보강을 신청해 주세요.</div>
     ${mv.start != null ? `<div class="sumbox" style="margin-top:12px">${md(y)}<br>${cur.in} ~ ${cur.out} 👉 <b>${fromMin(mv.start)} ~ ${fromMin(mv.start+dur)}</b></div>` : ""}
     <button class="btn" style="margin-top:12px" id="mvGo" ${mv.start != null ? "" : "disabled"} onclick="submitMove()">시간 변경 신청</button>
     <button class="btn ghost" style="margin-top:8px" onclick="closeSheet()">닫기</button>`);
