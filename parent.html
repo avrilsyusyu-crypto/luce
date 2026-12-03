@@ -238,6 +238,7 @@ let offs = [];
 const cfg = () => Object.assign({}, CFG_DEFAULT, cal.cfg || {});
 
 function daysRegular(s, ymd){
+  if (s && s.start && ymd && ymd < s.start) return {};   // 수업 시작일 전
   const h = s && s.daysHist;
   if (!h || !h.length) return (s && s.days) || {};
   let cur = null; for (const x of h) if (x.from <= ymd) cur = x;
@@ -246,6 +247,7 @@ function daysRegular(s, ymd){
 const periodOn = (s, ymd) => ((s && s.periods) || []).find(p => p && p.from <= ymd && ymd <= p.to) || null;
 // 그날 시간표 = 기간 시간표(방학 특강 등) > 정규 시간표, 그 위에 그날만 바뀐 시간
 function daysOn(s, ymd, noOver){
+  if (s && s.start && ymd && ymd < s.start) return {};
   const p = periodOn(s, ymd); let base = p ? (p.days || {}) : daysRegular(s, ymd);
   const o = !noOver && s && s.over && s.over[ymd];
   if (o) { base = Object.assign({}, base); const dw = dowOf(ymd); if (o.in && o.out) base[dw] = { in:o.in, out:o.out }; else delete base[dw]; }
@@ -865,6 +867,7 @@ function feeCard(){
     ...(f.textbook ? [["교재비", won(f.textbook)]] : [])
   ];
   return `<div class="card"><h3>💳 ${m}월 수업 안내 <span class="muted small" style="font-weight:400">(예상)</span></h3>
+    ${f.start ? `<div style="color:var(--green);font-weight:700;margin-bottom:4px">🆕 ${mdShort(f.start)} 첫 수업부터 계산했어요</div>` : ""}
     <div style="line-height:1.8">${m}월 수업 <b>${f.sessions}회</b>${f.baseSess && f.sessions !== f.baseSess ? ` <span class="muted small">(기본 ${f.baseSess}회)</span>` : ""}
     ${f.days ? `<div class="muted small">${esc(f.days)}</div>` : ""}
     ${f.periods && f.periods.length ? `<div class="small" style="color:var(--blue)">❄️ ${f.periods.map(p => esc(p.label)).join(", ")} 기간 시간표·특강비는 별도 안내예요</div>` : ""}
