@@ -1739,7 +1739,7 @@ try {
 var SYNC_KEYS = [
   'luche_students_v2','luche_att_v1','luche_wonbi_v1',
   'luche_holidays_v1','luche_makeup_v1','luche_fb_tmpl_v1',
-  'luche_grades_v1','luche_pay_hist_v1','luche_checkin_v1','luche_fbsent_v1'
+  'luche_grades_v1','luche_pay_hist_v1','luche_checkin_v1','luche_fbsent_v1','luche_fbdraft_v1'
 ];
 
 var fbWriteLock = false;
@@ -6373,6 +6373,7 @@ var ALL_KEYS = [
   'luche_pay_hist_v1',
   'luche_checkin_v1',
   'luche_fbsent_v1',
+  'luche_fbdraft_v1',
   'luche_auth_v1'
 ];
 
@@ -8173,6 +8174,8 @@ if (KIOSK) {
 // ═══════════════════════════════════════════════════════════════
 function fbSentLoad() { try { return JSON.parse(localStorage.getItem('luche_fbsent_v1') || '{}'); } catch(e) { return {}; } }
 function fbSentSave(d) { localStorage.setItem('luche_fbsent_v1', JSON.stringify(d)); }
+var _origSwitchAttSub = switchAttSub;
+switchAttSub = function(n) { _origSwitchAttSub(n); if (n === 'fb') setTimeout(fbAutoBar, 0); };
 function _fbYmd() { var e = document.getElementById('fb-today-date'); return (e && e.value) || toLocalDateStr(new Date()); }
 // 메모의 이름(예: "시윤") → 학생 찾기. 그날 수업한 학생을 먼저 봄
 function fbMatch(name, ymd) {
@@ -8203,15 +8206,67 @@ renderFbResults = function(items, cid) {
     var row = card.querySelector('.flex.mt8');
     row.insertAdjacentHTML('afterbegin', sel);
     row.insertAdjacentHTML('beforeend', '<button class="btn btn-ghost btn-sm" onclick="fbSendOne(this.closest(\'.fb-msg-card\'))">📱 앱으로 보내기</button><span class="fb-st" style="font-size:11px;margin-left:4px;"></span>');
-    fbCardState(card);
+    mb.addEventListener('input', function() { fbDraftDebounced(cid); });
+    card.querySelector('.fb-to').addEventListener('change', function() { fbDraftDebounced(cid); });
   });
+  fbDraftFromCards(cid);
+  box.querySelectorAll('.fb-msg-card').forEach(fbCardState);
 };
+// ── ⏰ 자동 전송 대기 (오후 9:45에 서버가 안 보낸 것만 보냄) ──
+//   luche_fbdraft_v1 = {_auto: true|false, 날짜: {학생id: {msg, at, name, skip?}}}
+function fbDraftLoad() { try { return JSON.parse(localStorage.getItem('luche_fbdraft_v1') || '{}'); } catch(e) { return {}; } }
+function fbDraftSave(d) {
+  var lim = _ppAdd(toLocalDateStr(new Date()), -14);
+  Object.keys(d).forEach(function(k) { if (k !== '_auto' && k < lim) delete d[k]; });
+  localStorage.setItem('luche_fbdraft_v1', JSON.stringify(d));
+}
+var _fbDraftT = null;
+function fbDraftFromCards(cid) {
+  var box = document.getElementById(cid || 'fb-memo-results'); if (!box) return;
+  var ymd = _fbYmd(), d = fbDraftLoad(), day = d[ymd] || {}, next = {};
+  box.querySelectorAll('.fb-msg-card').forEach(function(c) {
+    var sid = parseInt((c.querySelector('.fb-to') || {}).value); if (!sid) return;
+    var msg = c.querySelector('.fb-msg-box').innerText.trim(); if (!msg) return;
+    var s = students.find(function(x) { return x.id === sid; });
+    var old = day[sid] || {};
+    next[sid] = { msg: msg.slice(0, 3000), at: old.msg === msg ? (old.at || Date.now()) : Date.now(), name: s ? s.name : '', skip: !!old.skip };
+  });
+  // 이번 목록에 없는 학생의 대기분은 그대로 둠 (다른 메모로 만든 것일 수 있어서)
+  Object.keys(day).forEach(function(k) { if (!next[k]) next[k] = day[k]; });
+  d[ymd] = next; if (d._auto === undefined) d._auto = true;
+  fbDraftSave(d); fbAutoBar();
+}
+function fbDraftDebounced(cid) { clearTimeout(_fbDraftT); _fbDraftT = setTimeout(function() { fbDraftFromCards(cid); document.querySelectorAll('#' + (cid || 'fb-memo-results') + ' .fb-msg-card').forEach(fbCardState); }, 700); }
+function fbToggleSkip(card) {
+  var sid = parseInt(card.querySelector('.fb-to').value), ymd = _fbYmd(), d = fbDraftLoad();
+  if (!d[ymd] || !d[ymd][sid]) fbDraftFromCards();
+  d = fbDraftLoad(); if (!d[ymd] || !d[ymd][sid]) return;
+  d[ymd][sid].skip = !d[ymd][sid].skip; fbDraftSave(d); fbCardState(card);
+}
+function fbSetAuto(on) { var d = fbDraftLoad(); d._auto = !!on; fbDraftSave(d); toast(on ? '⏰ 오후 9:45 자동 전송을 켰어요' : '⏰ 자동 전송을 껐어요'); }
+// 피드백 탭 위쪽: 오늘 자동 전송 대기 목록
+function fbAutoBar() {
+  var host = document.getElementById('fb-auto-bar');
+  if (!host) { var anchor = document.getElementById('fb-memo-results'); if (!anchor) return; host = document.createElement('div'); host.id = 'fb-auto-bar'; anchor.parentNode.insertBefore(host, anchor); }
+  var t = toLocalDateStr(new Date()), d = fbDraftLoad(), sent = fbSentLoad()[t] || {}, day = d[t] || {};
+  var wait = Object.keys(day).filter(function(sid) { var s = students.find(function(x) { return x.id === +sid; }); return !sent[sid] && !day[sid].skip && s && !s.withdrawn && _ppPins(s).length; });
+  var past = new Date().getHours() * 60 + new Date().getMinutes() >= 21 * 60 + 45;
+  host.innerHTML = '<div class="card" style="padding:12px 16px;margin-bottom:12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;">' +
+    '<label style="display:flex;gap:6px;align-items:center;font-size:13px;font-weight:700;cursor:pointer;"><input type="checkbox" style="width:auto;" ' + (d._auto !== false ? 'checked' : '') + ' onchange="fbSetAuto(this.checked);fbAutoBar()"> ⏰ 오후 9:45에 안 보낸 피드백 자동 전송</label>' +
+    '<span style="font-size:12px;color:var(--muted);">' + (d._auto === false ? '꺼져 있어요' : past ? '오늘 자동 전송 시간이 지났어요 · 남은 건 직접 보내주세요' : wait.length ? '오늘 대기 ' + wait.length + '명: ' + wait.map(function(sid) { return _ppE(day[sid].name || ''); }).join(', ') : '오늘 대기 중인 피드백이 없어요') + '</span></div>';
+}
 function fbCardState(card) {
   var sid = parseInt(card.querySelector('.fb-to').value), st = card.querySelector('.fb-st');
   var s = students.find(function(x) { return x.id === sid; }), sent = (fbSentLoad()[_fbYmd()] || {})[sid];
   if (!s) { st.innerHTML = '<span style="color:var(--orange);">학생을 골라주세요</span>'; return; }
   if (!_ppPins(s).length) { st.innerHTML = '<span style="color:var(--red);">앱 로그인 번호 없음 · 카톡으로 보내주세요</span>'; return; }
-  st.innerHTML = sent ? '<span style="color:var(--green);font-weight:700;">✅ 보냄 ' + new Date(sent.at).toTimeString().slice(0, 5) + '</span>' : '<span style="color:var(--muted);">아직 안 보냄</span>';
+  if (sent) { st.innerHTML = '<span style="color:var(--green);font-weight:700;">✅ 보냄 ' + new Date(sent.at).toTimeString().slice(0, 5) + (sent.auto ? ' (자동)' : '') + '</span>'; return; }
+  var ymd = _fbYmd(), dr = (fbDraftLoad()[ymd] || {})[sid], auto = fbDraftLoad()._auto !== false;
+  var today = ymd === toLocalDateStr(new Date()), past = new Date().getHours() * 60 + new Date().getMinutes() >= 21 * 60 + 45;
+  if (!auto || !today || past) { st.innerHTML = '<span style="color:var(--muted);">아직 안 보냄</span>'; return; }
+  st.innerHTML = dr && dr.skip
+    ? '<span style="color:var(--muted);">자동 전송 제외</span> <a style="cursor:pointer;color:var(--accent);" onclick="fbToggleSkip(this.closest(\'.fb-msg-card\'))">다시 포함</a>'
+    : '<span style="color:var(--accent);font-weight:700;">⏰ 21:45 자동 전송 예정</span> <a style="cursor:pointer;color:var(--muted);" onclick="fbToggleSkip(this.closest(\'.fb-msg-card\'))">제외</a>';
 }
 function _fbPut(card, d, ymd) {
   var sid = parseInt(card.querySelector('.fb-to').value), s = students.find(function(x) { return x.id === sid; });
@@ -8224,7 +8279,7 @@ function _fbPrune(d) { var lim = _ppAdd(toLocalDateStr(new Date()), -90); Object
 function fbSendOne(card) {
   var d = fbSentLoad(), ymd = _fbYmd();
   if (!_fbPut(card, d, ymd)) { fbCardState(card); toast('⚠️ 보낼 수 없어요 — 학생과 로그인 번호를 확인해 주세요'); return; }
-  _fbPrune(d); fbSentSave(d); fbCardState(card); toast('📱 학부모 앱으로 보냈어요');
+  _fbPrune(d); fbSentSave(d); fbCardState(card); fbAutoBar(); toast('📱 학부모 앱으로 보냈어요');
 }
 function fbSendAll(cid) {
   var cards = Array.from(document.querySelectorAll('#' + cid + ' .fb-msg-card')), ymd = _fbYmd(), d = fbSentLoad();
@@ -8236,7 +8291,7 @@ function fbSendAll(cid) {
   });
   if (!ok) { toast('⚠️ 보낼 수 있는 피드백이 없어요'); return; }
   if (dup && !confirm(ymd.slice(5).replace('-', '/') + ' 피드백을 이미 보낸 학생이 ' + dup + '명 있어요. 새 내용으로 다시 보낼까요?')) return;
-  _fbPrune(d); fbSentSave(d); cards.forEach(fbCardState);
+  _fbPrune(d); fbSentSave(d); cards.forEach(fbCardState); fbAutoBar();
   toast('📱 ' + ok + '명에게 보냈어요' + (skip.length ? ' · 못 보낸 학생: ' + skip.join(', ') + ' (카톡으로 보내주세요)' : ''));
 }
 
