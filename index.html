@@ -291,6 +291,8 @@ input::placeholder { color: var(--muted); }
 /* ── MODAL ─────────────────────────────────────────────── */
 .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.75); display: flex; align-items: center; justify-content: center; z-index: 999; backdrop-filter: blur(4px); padding: 16px; }
 .modal-overlay.hidden { display: none; }
+#st-modal .form-label { display:block; font-size:12px; font-weight:700; color:var(--muted); margin-bottom:4px; }
+#st-modal select { padding:6px 8px; }
 .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 28px; width: 100%; max-width: 540px; max-height: 92vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,0.6); }
 .modal-title { font-size: 18px; font-weight: 700; margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; }
 .modal-close { background: none; border: none; color: var(--muted); font-size: 20px; cursor: pointer; line-height: 1; }
@@ -573,6 +575,7 @@ input::placeholder { color: var(--muted); }
     <button class="tab-btn" onclick="switchTab('parent', this)">📱 학부모 앱 <span id="pp-badge" style="display:none;background:var(--red);color:#fff;border-radius:10px;padding:0 6px;font-size:11px;margin-left:2px;"></span></button>
     <button class="tab-btn" onclick="switchTab('wonbi', this)">💰 원비</button>
     <button class="tab-btn" onclick="switchTab('ledger', this)">📒 회계</button>
+    <button class="tab-btn" onclick="switchTab('staff', this)">👩‍🏫 선생님 급여</button>
     <button class="tab-btn" onclick="switchTab('grades', this)">🏆 성적 관리</button>
     <button class="tab-btn" onclick="switchTab('export', this)">📊 데이터 내보내기</button>
   </div>
@@ -1351,6 +1354,11 @@ input::placeholder { color: var(--muted); }
     <div id="ledger-root"></div>
   </div>
 
+  <!-- ══ TAB: 선생님 출퇴근·급여 ══════════════════ -->
+  <div id="tab-staff" class="tab-content">
+    <div id="staff-root"></div>
+  </div>
+
   <!-- ══ TAB: 입학원서 (아이패드 전자 원서 연동) ══════════════════ -->
   <div id="tab-enroll" class="tab-content">
     <div class="flex" style="justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:10px;">
@@ -1740,7 +1748,7 @@ try {
 var SYNC_KEYS = [
   'luche_students_v2','luche_att_v1','luche_wonbi_v1',
   'luche_holidays_v1','luche_makeup_v1','luche_fb_tmpl_v1',
-  'luche_grades_v1','luche_pay_hist_v1','luche_checkin_v1','luche_fbsent_v1','luche_fbdraft_v1'
+  'luche_grades_v1','luche_pay_hist_v1','luche_checkin_v1','luche_fbsent_v1','luche_fbdraft_v1','luche_staff_v1'
 ];
 
 var fbWriteLock = false;
@@ -1765,6 +1773,7 @@ function fbStartListeners() {
         if (typeof loadData === 'function') { loadData(); renderAll(); }
         if (typeof schedulePublish === 'function' && PP_KEYS.indexOf(key) >= 0) schedulePublish();   // 다른 기기(키오스크 등) 변경도 학부모 앱에 반영
         if (typeof oaOnData === 'function') oaOnData(key);
+        if (key === 'luche_staff_v1' && typeof stRender === 'function' && _curTabIs('staff')) stRender();
         if (key === 'luche_checkin_v1' || key === 'luche_att_v1') { if (typeof renderAttendance === 'function') try { renderAttendance(); } catch(e) {} }
       } else {
         // Firebase에 데이터 없음 → localStorage에 있으면 Firebase로 업로드
@@ -2087,6 +2096,7 @@ function switchTab(name, btn) {
   if (name === 'student') { renderStudentTable(); }
   if (name === 'grades')  { initGradeTab(); }
   if (name === 'parent')  { renderParentTab(); }
+  if (name === 'staff')   { stRender(); }
 }
 
 function switchAttSub(name) {
@@ -6376,6 +6386,7 @@ var ALL_KEYS = [
   'luche_checkin_v1',
   'luche_fbsent_v1',
   'luche_fbdraft_v1',
+  'luche_staff_v1',
   'luche_auth_v1'
 ];
 
@@ -8128,6 +8139,8 @@ function kKey(k) {
 function kSubmit() {
   var pin = _kPin; _kPin = ''; _kDots();
   if (!_fbReady) { _kEl('k-msg').textContent = '잠시만요, 데이터를 불러오는 중이에요'; return; }
+  var tch = stLoad().staff.find(function(t) { return t.active !== false && t.pin === pin; });
+  if (tch) return kStaff(tch.id);
   var list = students.filter(function(s) { return !s.withdrawn && _ppPins(s).indexOf(pin) >= 0; });
   if (!list.length) { _kBeep(300); _kEl('k-msg').textContent = '등록되지 않은 번호예요. 선생님께 말씀해 주세요'; return; }
   if (list.length === 1) return kDo(list[0].id);
@@ -8310,6 +8323,273 @@ function fbSendAll(cid) {
   toast('📱 ' + ok + '명에게 보냈어요' + (skip.length ? ' · 못 보낸 학생: ' + skip.join(', ') + ' (카톡으로 보내주세요)' : ''));
 }
 
+
+
+// ═══════════════════════════════════════════════════════════════
+// 👩‍🏫 선생님 출퇴근 · 급여
+//   luche_staff_v1 = {
+//     staff: [{id, name, pin, wages:[{from, w}], days:{화:{in,out}}, start, active, basis:'sched'|'actual', deduct:'none'|'3.3', memo}],
+//     log:   {날짜: {선생님id: {in, out, absent, extra, memo, src}}},
+//     pay:   {'YYYY-MM': {선생님id: {at, amount, memo}}}
+//   }
+//   출근·퇴근: 키오스크에서 선생님 번호 입력 (학부모 알림 없음) 또는 여기서 직접 입력
+// ═══════════════════════════════════════════════════════════════
+var _stYm = toLocalDateStr(new Date()).slice(0, 7), _stSel = null;
+var ST_DOW = ['일', '월', '화', '수', '목', '금', '토'];
+function stLoad() {
+  var d; try { d = JSON.parse(localStorage.getItem('luche_staff_v1') || 'null'); } catch(e) { d = null; }
+  d = d || {}; d.staff = d.staff || []; d.log = d.log || {}; d.pay = d.pay || {};
+  return d;
+}
+function stSave(d) {
+  var lim = _ppAdd(toLocalDateStr(new Date()), -800);
+  Object.keys(d.log).forEach(function(k) { if (k < lim) delete d.log[k]; });
+  localStorage.setItem('luche_staff_v1', JSON.stringify(d));
+}
+function _stWon(n) { return (Math.round(n) || 0).toLocaleString('ko-KR') + '원'; }
+function _stHM(m) { m = Math.max(0, Math.round(m)); return Math.floor(m / 60) + '시간' + (m % 60 ? ' ' + (m % 60) + '분' : ''); }
+function _stWage(t, ymd) {
+  var w = 0; (t.wages || []).slice().sort(function(a, b) { return a.from < b.from ? -1 : 1; }).forEach(function(x) { if (!x.from || x.from <= ymd) w = x.w; });
+  if (!w && t.wages && t.wages.length) w = t.wages[0].w;
+  return +w || 0;
+}
+function _stLastDay(ym) { var a = ym.split('-').map(Number); return new Date(a[0], a[1], 0).getDate(); }
+function _stPayDay(ym) { return ym + '-' + String(_stLastDay(ym)).padStart(2, '0'); }
+// 하루 인정 근무시간(분)
+//   예정 기준(sched): 예정 시작~끝 안에서만 인정 (일찍 와도 시작부터, 늦게 오거나 일찍 가면 그만큼 빠짐). '추가 근무 인정'이면 실제 시간
+//   실제 기준(actual): 출근~퇴근 실제 시간
+function _stDayMin(t, sc, lg) {
+  if (!lg || lg.absent || !lg.in || !lg.out) return 0;
+  var i = _ppMin(lg.in), o = _ppMin(lg.out);
+  if (o <= i) return 0;
+  if (t.basis === 'actual' || lg.extra || !sc) return o - i;
+  return Math.max(0, Math.min(o, _ppMin(sc.out)) - Math.max(i, _ppMin(sc.in)));
+}
+function _stSched(t, ymd) {
+  if (t.start && ymd < t.start) return null;
+  if (isSchoolClosed(ymd)) return null;
+  var d = (t.days || {})[ST_DOW[new Date(ymd + 'T00:00:00').getDay()]];
+  return d && d.in && d.out ? d : null;
+}
+// 한 달 계산
+function stMonth(t, ym, d) {
+  d = d || stLoad();
+  var last = _stLastDay(ym), today = toLocalDateStr(new Date()), rows = [], tot = { min: 0, pay: 0, days: 0, missing: 0, absent: 0 };
+  for (var i = 1; i <= last; i++) {
+    var ymd = ym + '-' + String(i).padStart(2, '0'), sc = _stSched(t, ymd), lg = (d.log[ymd] || {})[t.id];
+    if (!sc && !lg) continue;
+    var min = _stDayMin(t, sc, lg), w = _stWage(t, ymd), amt = Math.round(min * w / 60);
+    var st = lg && lg.absent ? 'absent' : lg && lg.in && lg.out ? 'done' : lg && lg.in ? 'working' : ymd < today ? 'missing' : ymd === today ? 'today' : 'plan';
+    rows.push({ ymd: ymd, sc: sc, lg: lg || null, min: min, wage: w, amt: amt, st: st });
+    tot.min += min; tot.pay += amt;
+    if (min > 0) tot.days++;
+    if (st === 'missing') tot.missing++;
+    if (st === 'absent') tot.absent++;
+  }
+  tot.ded = t.deduct === '3.3' ? Math.floor(tot.pay * 0.03 / 10) * 10 + Math.floor(tot.pay * 0.003 / 10) * 10 : 0;
+  tot.net = tot.pay - tot.ded;
+  return { rows: rows, tot: tot };
+}
+function _stWeekMin(t) { var m = 0; Object.keys(t.days || {}).forEach(function(k) { var x = t.days[k]; if (x && x.in && x.out) m += _ppMin(x.out) - _ppMin(x.in); }); return m; }
+
+// ── 화면 ──
+function stRender() {
+  var root = document.getElementById('staff-root'); if (!root) return;
+  var act = document.activeElement; if (act && root.contains(act) && /INPUT|TEXTAREA|SELECT/.test(act.tagName)) return;
+  var d = stLoad(), list = d.staff.filter(function(t) { return t.active !== false; });
+  if (!_stSel || !d.staff.find(function(t) { return t.id === _stSel; })) _stSel = list.length ? list[0].id : (d.staff[0] || {}).id || null;
+  var a = _stYm.split('-').map(Number);
+  var h = '<div class="flex" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">' +
+    '<div class="flex" style="gap:6px;align-items:center;"><button class="btn btn-ghost btn-sm" onclick="stMove(-1)">◀</button><b style="font-size:17px;min-width:110px;text-align:center;">' + a[0] + '년 ' + a[1] + '월</b><button class="btn btn-ghost btn-sm" onclick="stMove(1)">▶</button>' +
+    (_stYm !== toLocalDateStr(new Date()).slice(0, 7) ? '<button class="btn btn-ghost btn-sm" onclick="_stYm=toLocalDateStr(new Date()).slice(0,7);stRender()">이번 달</button>' : '') + '</div>' +
+    '<div class="flex" style="gap:6px;flex-wrap:wrap;">' + d.staff.map(function(t) {
+      return '<button class="btn btn-sm ' + (t.id === _stSel ? 'btn-primary' : 'btn-ghost') + '" onclick="_stSel=' + t.id + ';stRender()">' + _ppE(t.name) + (t.active === false ? ' (퇴사)' : '') + '</button>';
+    }).join('') + '<button class="btn btn-ghost btn-sm" onclick="stEditStaff()">＋ 선생님 등록</button></div></div>';
+  var t = d.staff.find(function(x) { return x.id === _stSel; });
+  if (!t) { root.innerHTML = h + '<div class="card" style="text-align:center;padding:40px;color:var(--muted);font-size:14px;line-height:1.8;">등록된 선생님이 없어요.<br><b>＋ 선생님 등록</b>을 눌러 시급과 근무 요일을 넣어주세요.</div>'; return; }
+  var m = stMonth(t, _stYm, d), pay = (d.pay[_stYm] || {})[t.id], payDay = _stPayDay(_stYm);
+  var days = ST_DOW.filter(function(k) { return t.days && t.days[k] && t.days[k].in; }).map(function(k) { return k + ' ' + t.days[k].in + '~' + t.days[k].out; }).join(', ') || '정해진 요일 없음';
+  var wk = _stWeekMin(t);
+  h += '<div class="card" style="margin-bottom:12px;"><div class="flex" style="justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;">' +
+    '<div><div style="font-size:18px;font-weight:800;">' + _ppE(t.name) + ' 선생님</div>' +
+    '<div style="font-size:13px;color:var(--muted);margin-top:4px;line-height:1.7;">시급 <b style="color:var(--text)">' + _stWon(_stWage(t, payDay)) + '</b> · ' + _ppE(days) + '<br>출결번호 ' + (t.pin ? '<b style="color:var(--text)">' + _ppE(t.pin) + '</b> (키오스크에서 출근·퇴근)' : '없음') +
+    ' · 계산: ' + (t.basis === 'actual' ? '실제 출퇴근 시간' : '정해진 시간 기준') + (t.deduct === '3.3' ? ' · 3.3% 공제' : '') + '</div>' +
+    (wk >= 15 * 60 ? '<div style="font-size:12px;color:var(--orange);margin-top:4px;">⚠️ 주 ' + _stHM(wk) + ' 근무 — 주 15시간 이상이면 주휴수당 대상이에요</div>' : '') + '</div>' +
+    '<button class="btn btn-ghost btn-sm" onclick="stEditStaff(' + t.id + ')">✏️ 정보 수정</button></div>' +
+    '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:14px;">' +
+    [['근무일', m.tot.days + '일'], ['근무 시간', _stHM(m.tot.min)], ['급여', _stWon(m.tot.pay)]].concat(m.tot.ded ? [['3.3% 공제', '-' + _stWon(m.tot.ded)], ['실지급액', _stWon(m.tot.net)]] : [])
+      .map(function(x, i, arr) { var big = i === arr.length - 1; return '<div style="background:var(--surface2);border-radius:12px;padding:12px;"><div style="font-size:12px;color:var(--muted);">' + x[0] + '</div><div style="font-size:' + (big ? 22 : 18) + 'px;font-weight:800;' + (big ? 'color:var(--accent);' : '') + '">' + x[1] + '</div></div>'; }).join('') + '</div>' +
+    (m.tot.missing ? '<div style="margin-top:10px;font-size:13px;color:var(--red);font-weight:700;">⚠️ 출퇴근 기록이 없는 날이 ' + m.tot.missing + '일 있어요 — 아래 표에서 확인해주세요</div>' : '') +
+    '<div class="flex" style="gap:8px;margin-top:14px;flex-wrap:wrap;align-items:center;">' +
+    (pay ? '<span style="font-size:14px;font-weight:700;color:var(--green);">✅ ' + _ppMd(pay.at) + ' 이체 완료 · ' + _stWon(pay.amount) + '</span>' + (pay.amount !== m.tot.net ? ' <span style="font-size:12px;color:var(--orange);">(지금 계산 ' + _stWon(m.tot.net) + '와 달라요)</span>' : '') + '<button class="btn btn-ghost btn-sm" onclick="stUnpay(' + t.id + ')">취소</button>'
+      : '<button class="btn btn-primary btn-sm" onclick="stPay(' + t.id + ')">💸 이체 완료 표시</button><span style="font-size:12px;color:var(--muted);">지급일 ' + _ppMd(payDay) + ' (말일)</span>') +
+    '<button class="btn btn-ghost btn-sm" onclick="stSlip(' + t.id + ')">🧾 임금명세서</button><button class="btn btn-ghost btn-sm" onclick="stEditDay(' + t.id + ')">＋ 근무 추가</button></div></div>';
+  // 일자별 표
+  var stTag = { done: '', working: '<span class="tag tag-green">근무 중</span>', missing: '<span class="tag tag-red">기록 없음</span>', absent: '<span class="tag tag-gray">결근</span>', today: '<span class="tag tag-yellow">오늘</span>', plan: '<span class="tag tag-gray">예정</span>' };
+  h += '<div class="card" style="padding:0;overflow:auto;"><table class="stu-table" style="width:100%;"><thead><tr><th>날짜</th><th>정해진 시간</th><th>출근</th><th>퇴근</th><th>인정 시간</th><th>금액</th><th>메모</th><th></th></tr></thead><tbody>' +
+    (m.rows.length ? m.rows.map(function(x) {
+      var lg = x.lg || {}, late = x.sc && lg.in && _ppMin(lg.in) > _ppMin(x.sc.in) ? _ppMin(lg.in) - _ppMin(x.sc.in) : 0, early = x.sc && lg.out && _ppMin(lg.out) < _ppMin(x.sc.out) ? _ppMin(x.sc.out) - _ppMin(lg.out) : 0;
+      return '<tr style="' + (x.st === 'missing' ? 'background:rgba(229,72,77,0.06);' : x.st === 'plan' ? 'opacity:.55;' : '') + '">' +
+        '<td style="white-space:nowrap;"><b>' + _ppMd(x.ymd) + '</b> ' + (stTag[x.st] || '') + '</td>' +
+        '<td style="font-size:13px;color:var(--muted);">' + (x.sc ? x.sc.in + '~' + x.sc.out : '추가 근무') + '</td>' +
+        '<td>' + (lg.in || '-') + (late ? ' <span style="font-size:11px;color:var(--orange);">' + late + '분 늦음</span>' : '') + '</td>' +
+        '<td>' + (lg.out || '-') + (early ? ' <span style="font-size:11px;color:var(--orange);">' + early + '분 일찍</span>' : '') + '</td>' +
+        '<td>' + (x.min ? _stHM(x.min) : '-') + (lg.extra ? ' <span class="tag tag-blue">추가 인정</span>' : '') + '</td>' +
+        '<td style="font-weight:700;">' + (x.amt ? _stWon(x.amt) : '-') + '</td>' +
+        '<td style="font-size:12px;color:var(--muted);max-width:180px;">' + _ppE(lg.memo || '') + (lg.src === 'kiosk' ? ' <span title="키오스크 기록">🖥</span>' : '') + '</td>' +
+        '<td style="white-space:nowrap;">' + (x.st === 'missing' && x.sc ? '<button class="btn btn-ghost btn-sm" onclick="stQuick(' + t.id + ',\'' + x.ymd + '\',\'ok\')">정해진 대로 근무</button> <button class="btn btn-ghost btn-sm" onclick="stQuick(' + t.id + ',\'' + x.ymd + '\',\'absent\')">결근</button> ' : '') +
+          '<button class="btn btn-ghost btn-sm" onclick="stEditDay(' + t.id + ',\'' + x.ymd + '\')">수정</button></td></tr>';
+    }).join('') : '<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:24px;">이 달에는 근무 일정이 없어요</td></tr>') + '</tbody></table></div>' +
+    '<div style="font-size:12px;color:var(--muted);margin-top:8px;line-height:1.7;">' + (t.basis === 'actual' ? '실제 출근~퇴근 시간으로 계산해요.' : '정해진 시간 안에서만 계산해요 — 일찍 와도 시작 시간부터, 늦게 오거나 일찍 가면 그만큼 빠져요. 더 일하신 날은 <b>수정 → 추가 근무 인정</b>을 체크하면 실제 시간으로 계산돼요.') + ' 휴원일은 근무 일정에서 빠져요.</div>';
+  root.innerHTML = h;
+}
+function stMove(n) { var a = _stYm.split('-').map(Number), dt = new Date(a[0], a[1] - 1 + n, 1); _stYm = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0'); stRender(); }
+
+// ── 모달 (선생님 정보 / 하루 근무) ──
+function _stModal(html) {
+  var o = document.getElementById('st-modal'); if (o) o.remove();
+  o = document.createElement('div'); o.id = 'st-modal'; o.className = 'modal-overlay';
+  o.innerHTML = '<div class="modal" style="max-width:460px;">' + html + '</div>';
+  o.addEventListener('click', function(e) { if (e.target === o) o.remove(); });
+  document.body.appendChild(o);
+}
+function _stClose() { var o = document.getElementById('st-modal'); if (o) o.remove(); stRender(); }
+function _stTimeSel(id, v) {
+  var o = '<option value="">-</option>';
+  for (var m = 9 * 60; m <= 23 * 60; m += 10) { var t = String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); o += '<option' + (t === v ? ' selected' : '') + '>' + t + '</option>'; }
+  if (v && o.indexOf('>' + v + '<') < 0) o += '<option selected>' + v + '</option>';
+  return '<select id="' + id + '" style="width:auto;">' + o + '</select>';
+}
+function stEditStaff(id) {
+  var d = stLoad(), t = d.staff.find(function(x) { return x.id === id; }) || { days: {}, wages: [], basis: 'sched', deduct: 'none', active: true };
+  var cur = t.id ? _stWage(t, toLocalDateStr(new Date())) : '';
+  var dayRows = ['월', '화', '수', '목', '금', '토', '일'].map(function(k) {
+    var x = (t.days || {})[k] || {};
+    return '<div class="flex" style="gap:8px;align-items:center;margin-top:6px;"><label style="width:46px;display:flex;gap:4px;align-items:center;cursor:pointer;"><input type="checkbox" id="st-d-' + k + '" style="width:auto;" ' + (x.in ? 'checked' : '') + '> ' + k + '</label>' + _stTimeSel('st-i-' + k, x.in || '16:00') + ' ~ ' + _stTimeSel('st-o-' + k, x.out || '19:00') + '</div>';
+  }).join('');
+  _stModal('<div class="modal-title">' + (t.id ? '✏️ 선생님 정보 수정' : '👩‍🏫 선생님 등록') + '<button class="modal-close" onclick="_stClose()">✕</button></div>' +
+    '<label class="form-label">이름</label><input id="st-name" value="' + _ppE(t.name || '') + '" placeholder="예: 김OO">' +
+    '<div class="flex" style="gap:10px;margin-top:10px;"><div style="flex:1;"><label class="form-label">시급 (원)</label><input id="st-wage" type="number" inputmode="numeric" value="' + (cur || 11000) + '"></div>' +
+    '<div style="flex:1;"><label class="form-label">' + (t.id ? '바뀐 시급 적용일' : '근무 시작일') + '</label><input id="st-from" type="date" value="' + (t.id ? toLocalDateStr(new Date()).slice(0, 8) + '01' : toLocalDateStr(new Date()).slice(0, 8) + '01') + '"></div></div>' +
+    (t.id ? '<div style="font-size:11px;color:var(--muted);margin-top:4px;">시급을 바꾸면 적용일부터 새 시급으로 계산하고, 그 전 날짜는 예전 시급 그대로예요</div>' : '') +
+    '<label class="form-label" style="margin-top:12px;">근무 요일·시간</label>' + dayRows +
+    '<label class="form-label" style="margin-top:12px;">출결번호 (4자리 · 키오스크에서 출근·퇴근)</label><input id="st-pin" inputmode="numeric" maxlength="4" value="' + _ppE(t.pin || '') + '" placeholder="학생 번호와 겹치지 않게">' +
+    '<label class="form-label" style="margin-top:12px;">급여 계산 방식</label><select id="st-basis"><option value="sched"' + (t.basis !== 'actual' ? ' selected' : '') + '>정해진 시간 기준 (늦거나 일찍 가면 차감)</option><option value="actual"' + (t.basis === 'actual' ? ' selected' : '') + '>실제 출퇴근 시간 그대로</option></select>' +
+    '<label class="form-label" style="margin-top:12px;">공제</label><select id="st-ded"><option value="none"' + (t.deduct !== '3.3' ? ' selected' : '') + '>없음 (계산한 금액 그대로 지급)</option><option value="3.3"' + (t.deduct === '3.3' ? ' selected' : '') + '>3.3% 원천징수 (사업소득)</option></select>' +
+    '<label class="form-label" style="margin-top:12px;">메모</label><input id="st-memo" value="' + _ppE(t.memo || '') + '" placeholder="담당 반, 연락처 등">' +
+    (t.id ? '<label style="display:flex;gap:6px;align-items:center;margin-top:12px;font-size:13px;cursor:pointer;"><input type="checkbox" id="st-off" style="width:auto;" ' + (t.active === false ? 'checked' : '') + '> 퇴사 (기록은 남기고 목록·키오스크에서 빠짐)</label>' : '') +
+    '<div id="st-err" style="color:var(--red);font-size:13px;min-height:18px;margin-top:8px;"></div>' +
+    '<button class="btn btn-primary" style="width:100%;margin-top:4px;" onclick="stSaveStaff(' + (t.id || 0) + ')">저장</button>');
+}
+function stSaveStaff(id) {
+  var g = function(x) { return document.getElementById(x); }, err = g('st-err');
+  var name = g('st-name').value.trim(), w = parseInt(g('st-wage').value, 10), from = g('st-from').value, pin = g('st-pin').value.trim();
+  if (!name) { err.textContent = '이름을 넣어주세요'; return; }
+  if (!(w > 0)) { err.textContent = '시급을 숫자로 넣어주세요'; return; }
+  if (pin && !/^\d{4}$/.test(pin)) { err.textContent = '출결번호는 숫자 4자리예요'; return; }
+  var d = stLoad();
+  if (pin) {
+    var s1 = students.find(function(s) { return !s.withdrawn && _ppPins(s).indexOf(pin) >= 0; });
+    if (s1) { err.textContent = '학생 ' + s1.name + '의 번호와 같아요. 다른 번호로 해주세요'; return; }
+    var t1 = d.staff.find(function(x) { return x.id !== id && x.active !== false && x.pin === pin; });
+    if (t1) { err.textContent = t1.name + ' 선생님 번호와 같아요'; return; }
+  }
+  var days = {};
+  ['월', '화', '수', '목', '금', '토', '일'].forEach(function(k) {
+    if (!g('st-d-' + k).checked) return;
+    var a = g('st-i-' + k).value, b = g('st-o-' + k).value;
+    if (a && b && _ppMin(b) > _ppMin(a)) days[k] = { in: a, out: b };
+  });
+  var t = d.staff.find(function(x) { return x.id === id; });
+  if (!t) { t = { id: Date.now(), wages: [], start: from || '' }; d.staff.push(t); }
+  t.name = name; t.pin = pin; t.days = days; t.basis = g('st-basis').value; t.deduct = g('st-ded').value; t.memo = g('st-memo').value.trim();
+  if (g('st-off')) t.active = !g('st-off').checked; else t.active = true;
+  if (!t.wages.length || _stWage(t, from || '9999') !== w) {
+    t.wages = t.wages.filter(function(x) { return x.from !== (from || ''); });
+    t.wages.push({ from: t.wages.length ? (from || toLocalDateStr(new Date())) : '', w: w });
+  }
+  stSave(d); _stSel = t.id; _stClose(); toast('👩‍🏫 ' + name + ' 선생님 정보를 저장했어요');
+}
+function stEditDay(id, ymd) {
+  var d = stLoad(), t = d.staff.find(function(x) { return x.id === id; }); if (!t) return;
+  ymd = ymd || toLocalDateStr(new Date());
+  var lg = (d.log[ymd] || {})[id] || {}, sc = _stSched(t, ymd);
+  _stModal('<div class="modal-title">🕘 ' + _ppE(t.name) + ' 선생님 근무<button class="modal-close" onclick="_stClose()">✕</button></div>' +
+    '<label class="form-label">날짜</label><input id="sd-date" type="date" value="' + ymd + '" onchange="stEditDay(' + id + ',this.value)">' +
+    '<div style="font-size:12px;color:var(--muted);margin-top:4px;">정해진 시간: ' + (sc ? sc.in + '~' + sc.out : '없음 (추가 근무)') + '</div>' +
+    '<div class="flex" style="gap:10px;margin-top:12px;align-items:center;"><div><label class="form-label">출근</label>' + _stTimeSel('sd-in', lg.in || (sc ? sc.in : '')) + '</div><div><label class="form-label">퇴근</label>' + _stTimeSel('sd-out', lg.out || (sc ? sc.out : '')) + '</div></div>' +
+    '<label style="display:flex;gap:6px;align-items:center;margin-top:12px;font-size:13px;cursor:pointer;"><input type="checkbox" id="sd-extra" style="width:auto;" ' + (lg.extra ? 'checked' : '') + '> 추가 근무 인정 (정해진 시간 밖도 실제 시간으로 계산)</label>' +
+    '<label style="display:flex;gap:6px;align-items:center;margin-top:8px;font-size:13px;cursor:pointer;"><input type="checkbox" id="sd-abs" style="width:auto;" ' + (lg.absent ? 'checked' : '') + '> 결근 (0원)</label>' +
+    '<label class="form-label" style="margin-top:12px;">메모</label><input id="sd-memo" value="' + _ppE(lg.memo || '') + '" placeholder="예: 시험대비로 30분 연장">' +
+    '<div class="flex" style="gap:8px;margin-top:16px;"><button class="btn btn-primary" style="flex:1;" onclick="stSaveDay(' + id + ')">저장</button>' +
+    ((d.log[ymd] || {})[id] ? '<button class="btn btn-ghost" onclick="stDelDay(' + id + ',\'' + ymd + '\')">기록 지우기</button>' : '') + '</div>');
+}
+function stSaveDay(id) {
+  var g = function(x) { return document.getElementById(x); }, ymd = g('sd-date').value; if (!ymd) return;
+  var d = stLoad(), a = g('sd-in').value, b = g('sd-out').value, abs = g('sd-abs').checked;
+  if (!abs && a && b && _ppMin(b) <= _ppMin(a)) { toast('⚠️ 퇴근이 출근보다 늦어야 해요'); return; }
+  var old = (d.log[ymd] || {})[id] || {};
+  d.log[ymd] = d.log[ymd] || {};
+  d.log[ymd][id] = abs ? { absent: true, memo: g('sd-memo').value.trim(), src: 'manual' } : { in: a, out: b, extra: g('sd-extra').checked, memo: g('sd-memo').value.trim(), src: old.src === 'kiosk' && old.in === a && old.out === b ? 'kiosk' : 'manual' };
+  if (!abs && !a && !b) delete d.log[ymd][id];
+  if (ymd.slice(0, 7) !== _stYm) _stYm = ymd.slice(0, 7);
+  stSave(d); _stClose(); toast('저장했어요');
+}
+function stDelDay(id, ymd) { var d = stLoad(); if (d.log[ymd]) delete d.log[ymd][id]; stSave(d); _stClose(); }
+function stQuick(id, ymd, how) {
+  var d = stLoad(), t = d.staff.find(function(x) { return x.id === id; }), sc = t && _stSched(t, ymd); if (!t) return;
+  d.log[ymd] = d.log[ymd] || {};
+  d.log[ymd][id] = how === 'absent' ? { absent: true, src: 'manual' } : { in: sc.in, out: sc.out, src: 'manual', memo: '정해진 대로 근무' };
+  stSave(d); stRender();
+}
+function stPay(id) {
+  var d = stLoad(), t = d.staff.find(function(x) { return x.id === id; }); if (!t) return;
+  var m = stMonth(t, _stYm, d);
+  if (m.tot.missing && !confirm('출퇴근 기록이 없는 날이 ' + m.tot.missing + '일 있어요. 그래도 이체 완료로 표시할까요?')) return;
+  var v = prompt(t.name + ' 선생님 ' + _stYm.replace('-', '년 ') + '월 급여\n\n이체한 금액 (원)', String(m.tot.net)); if (v === null) return;
+  var amt = parseInt(String(v).replace(/[^0-9]/g, ''), 10); if (!(amt >= 0)) return;
+  var today = toLocalDateStr(new Date());
+  d.pay[_stYm] = d.pay[_stYm] || {}; d.pay[_stYm][id] = { at: today, amount: amt };
+  stSave(d); stRender(); toast('💸 이체 완료로 표시했어요');
+}
+function stUnpay(id) { if (!confirm('이체 완료 표시를 취소할까요?')) return; var d = stLoad(); if (d.pay[_stYm]) delete d.pay[_stYm][id]; stSave(d); stRender(); }
+// 🧾 임금명세서 (인쇄·PDF 저장)
+function stSlip(id) {
+  var d = stLoad(), t = d.staff.find(function(x) { return x.id === id; }); if (!t) return;
+  var m = stMonth(t, _stYm, d), a = _stYm.split('-'), pay = (d.pay[_stYm] || {})[id], payDay = pay ? pay.at : _stPayDay(_stYm);
+  var wages = {}; m.rows.forEach(function(x) { if (x.min) { wages[x.wage] = wages[x.wage] || { min: 0, amt: 0 }; wages[x.wage].min += x.min; wages[x.wage].amt += x.amt; } });
+  var calc = Object.keys(wages).map(function(w) { return _stHM(wages[w].min) + ' × 시급 ' + _stWon(+w) + ' = ' + _stWon(wages[w].amt); }).join('<br>') || '-';
+  var rows = m.rows.filter(function(x) { return x.min; }).map(function(x) { return '<tr><td>' + _ppMd(x.ymd) + '</td><td>' + x.lg.in + ' ~ ' + x.lg.out + '</td><td>' + _stHM(x.min) + '</td><td style="text-align:right">' + _stWon(x.amt) + '</td></tr>'; }).join('');
+  var w = window.open('', '_blank'); if (!w) { toast('⚠️ 팝업이 막혀 있어요'); return; }
+  w.document.write('<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>임금명세서 ' + _ppE(t.name) + ' ' + _stYm + '</title><style>body{font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;max-width:640px;margin:30px auto;color:#222;padding:0 16px}h1{text-align:center;font-size:24px;letter-spacing:6px}table{width:100%;border-collapse:collapse;margin-top:12px;font-size:14px}td,th{border:1px solid #bbb;padding:8px 10px}th{background:#f3f3f3;width:30%;text-align:left}.big{font-size:18px;font-weight:800}.btn{margin:20px auto;display:block;padding:10px 24px;font-size:15px}@media print{.btn{display:none}}</style></head><body>' +
+    '<h1>임 금 명 세 서</h1><div style="text-align:center;color:#666">' + a[0] + '년 ' + (+a[1]) + '월분</div>' +
+    '<table><tr><th>성명</th><td>' + _ppE(t.name) + '</td></tr><tr><th>사업장</th><td>루체수학</td></tr><tr><th>근로 기간</th><td>' + _stYm + '-01 ~ ' + _stPayDay(_stYm) + '</td></tr><tr><th>지급일</th><td>' + payDay + '</td></tr></table>' +
+    '<table><tr><th>근로일수</th><td>' + m.tot.days + '일</td></tr><tr><th>총 근로시간</th><td>' + _stHM(m.tot.min) + '</td></tr><tr><th>시간급</th><td>' + calc + '</td></tr></table>' +
+    '<table><tr><th>기본급(시간급)</th><td style="text-align:right">' + _stWon(m.tot.pay) + '</td></tr>' +
+    (m.tot.ded ? '<tr><th>소득세 (3%)</th><td style="text-align:right">-' + _stWon(Math.floor(m.tot.pay * 0.03 / 10) * 10) + '</td></tr><tr><th>지방소득세 (0.3%)</th><td style="text-align:right">-' + _stWon(Math.floor(m.tot.pay * 0.003 / 10) * 10) + '</td></tr>' : '<tr><th>공제</th><td style="text-align:right">0원</td></tr>') +
+    '<tr><th class="big">실지급액</th><td class="big" style="text-align:right">' + _stWon(m.tot.net) + '</td></tr></table>' +
+    '<h3 style="margin-top:26px;font-size:15px">근무 내역</h3><table><tr><th style="width:auto">날짜</th><th style="width:auto">근무 시간</th><th style="width:auto">인정 시간</th><th style="width:auto;text-align:right">금액</th></tr>' + (rows || '<tr><td colspan="4">-</td></tr>') + '</table>' +
+    '<button class="btn" onclick="print()">🖨 인쇄 / PDF로 저장</button></body></html>');
+  w.document.close();
+}
+// 🖥 키오스크: 선생님 번호 → 출근 / 퇴근
+function kStaff(id, force) {
+  var d = stLoad(), t = d.staff.find(function(x) { return x.id === id; }); if (!t) return;
+  var ymd = toLocalDateStr(new Date()), now = _ckNow(), n = _ppE(t.name) + ' 선생님';
+  d.log[ymd] = d.log[ymd] || {}; var lg = d.log[ymd][id] || {};
+  if (lg.absent) lg = {};
+  if (!lg.in) {
+    lg.in = now; lg.src = 'kiosk'; d.log[ymd][id] = lg; stSave(d); _kBeep(988);
+    var sc = _stSched(t, ymd);
+    return _kShow('in', '👩‍🏫', n, '출근 ' + now, sc ? '오늘 ' + sc.in + ' ~ ' + sc.out + ' · 잘 부탁드려요!' : '오늘도 잘 부탁드려요!');
+  }
+  if (!lg.out) {
+    if (_ppMin(now) - _ppMin(lg.in) < 5 && !force) return _kShow('warn', '⏱', n, '방금 ' + lg.in + '에 출근했어요', '지금 퇴근할까요?', '<button onclick="kStaff(' + id + ',true)">퇴근하기</button><button onclick="kHide()" style="background:rgba(255,255,255,.35);color:#fff">아니요</button>', 10000);
+    lg.out = now; d.log[ymd][id] = lg; stSave(d); _kBeep(660);
+    return _kShow('out', '👋', n, '퇴근 ' + now, '오늘 ' + _stHM(_ppMin(lg.out) - _ppMin(lg.in)) + ' 근무 · 수고하셨어요!');
+  }
+  _kShow('warn', '✅', n, '오늘은 이미 퇴근했어요', '출근 ' + lg.in + ' · 퇴근 ' + lg.out + ' · 고칠 게 있으면 원장님께 말씀해 주세요');
+}
 
 // ═══════════════════════════════════════════════════════════════
 // 📱 원장 앱 (index.html?app) — 휴대폰 홈 화면에 추가해서 쓰는 원장님 전용 화면
