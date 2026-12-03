@@ -7454,7 +7454,7 @@ window.addEventListener('load', function() {
 //   parent_req/{키}/{신청ID}  : 학부모 신청 (결석/보강) → 여기서 자동 반영
 // ═══════════════════════════════════════════════════════════════
 var PP_CFG_DEFAULT = { wkFrom:'15:00', wkTo:'22:00', cap:8, ttDays:['화','목'], ttFrom:'16:00', ttTo:'19:00', minDur:120, leadH:2, ahead:31, ntfy:'' };
-var PP_KEYS = ['luche_students_v2','luche_att_v1','luche_makeup_v1','luche_holidays_v1','luche_wonbi_v1','luche_grades_v1','luche_checkin_v1','luche_fbsent_v1'];
+var PP_KEYS = ['luche_students_v2','luche_att_v1','luche_makeup_v1','luche_holidays_v1','luche_wonbi_v1','luche_grades_v1','luche_checkin_v1','luche_fbsent_v1','luche_staff_v1'];
 var _ppCal = {}, _ppReqs = [], _ppT = null, _ppReqRef = null, _ppCalRef = null, _ppBusy = {}, _ppPubAt = 0, _ppSub = 'req';
 
 function ppAppUrl() { return location.href.replace(/[#?].*$/, '').replace(/[^\/]*$/, '') + 'parent.html'; }
@@ -7547,7 +7547,7 @@ async function publishParent() {
     Object.keys(ms[ymd] || {}).forEach(function(sid) { var e = ms[ymd][sid]; if (e && e.in && e.out) add(e.in, e.out); });
     if (Object.keys(cnt).length) load[ymd] = cnt;
   }
-  var up = { 'parent_pub/students': map, 'parent_pub/cal/holidays': hol, 'parent_pub/cal/load': load, 'parent_pub/cal/pubAt': firebase.database.ServerValue.TIMESTAMP };
+  var up = { 'parent_pub/students': map, 'parent_pub/cal/holidays': hol, 'parent_pub/cal/load': load, 'parent_pub/cal/mkOff': stMkOff(), 'parent_pub/cal/pubAt': firebase.database.ServerValue.TIMESTAMP };
   try { await fbDb.ref().update(up); _ppPubAt = Date.now(); if (_curTabIs('parent')) _ppRenderHead(); }
   catch(e) { console.warn('학부모 앱 데이터 올리기 실패:', e); }
   // 원장 알림용 오늘~모레 예정표 (결석 제외, 보강 포함) → 서버가 미등원·하원 체크 없음 확인
@@ -7619,13 +7619,15 @@ function _ppProcess() {
     var applyNow = !r.cancel && r.status === 'new';
     if (!cancelNow && !applyNow) return;
     _ppBusy[path] = true;
-    var next = cancelNow ? 'canceled' : (stu ? 'applied' : 'rejected');
+    var blocked = applyNow && r.type === 'makeup' && stMkOff()[r.mdate];
+    var next = cancelNow ? 'canceled' : (stu && !blocked ? 'applied' : 'rejected');
     fbDb.ref(path + '/status').transaction(function(cur) { return cur === r.status ? next : undefined; }).then(function(res) {
       if (!res.committed) return;
       if (cancelNow) { if (r.status === 'applied') _ppRevert(r); }
-      else if (stu) _ppApply(r);
+      else if (stu && !blocked) _ppApply(r);
       var up = {}; up[path + '/doneAt'] = firebase.database.ServerValue.TIMESTAMP; up[path + '/seen'] = false;
       if (!stu && !cancelNow) up[path + '/note'] = '학생 정보를 찾을 수 없어요. 학원으로 연락 주세요';
+      if (blocked) up[path + '/note'] = '이 날은 선생님 사정으로 보강을 받지 않아요. 다른 날로 신청해 주세요';
       if (r.type === 'makeup') up['parent_pub/hold/' + r.mdate + '/' + r.id] = null;
       if (r.type === 'move') up['parent_pub/hold/' + r.date + '/' + r.id] = null;
       return fbDb.ref().update(up).then(function() {
@@ -8390,6 +8392,18 @@ function stMonth(t, ym, d) {
   tot.net = tot.pay - tot.ded;
   return { rows: rows, tot: tot };
 }
+// 🚫 보강 막는 날: 오늘 이후, 선생님이 '못 오는 날(결근)'로 등록되고 '보강 막기'가 켜진 날
+function stMkOff() {
+  var d = stLoad(), t0 = toLocalDateStr(new Date()), out = {};
+  Object.keys(d.log).forEach(function(ymd) {
+    if (ymd < t0) return;
+    Object.keys(d.log[ymd] || {}).forEach(function(id) {
+      var lg = d.log[ymd][id], t = d.staff.find(function(x) { return String(x.id) === String(id); });
+      if (lg && lg.absent && lg.blockMk !== false && t) out[ymd] = (out[ymd] ? out[ymd] + ', ' : '') + t.name;
+    });
+  });
+  return out;
+}
 function _stWeekMin(t) { var m = 0; Object.keys(t.days || {}).forEach(function(k) { var x = t.days[k]; if (x && x.in && x.out) m += _ppMin(x.out) - _ppMin(x.in); }); return m; }
 
 // ── 화면 ──
@@ -8423,7 +8437,8 @@ function stRender() {
     '<div class="flex" style="gap:8px;margin-top:14px;flex-wrap:wrap;align-items:center;">' +
     (pay ? '<span style="font-size:14px;font-weight:700;color:var(--green);">✅ ' + _ppMd(pay.at) + ' 이체 완료 · ' + _stWon(pay.amount) + '</span>' + (pay.amount !== m.tot.net ? ' <span style="font-size:12px;color:var(--orange);">(지금 계산 ' + _stWon(m.tot.net) + '와 달라요)</span>' : '') + '<button class="btn btn-ghost btn-sm" onclick="stUnpay(' + t.id + ')">취소</button>'
       : '<button class="btn btn-primary btn-sm" onclick="stPay(' + t.id + ')">💸 이체 완료 표시</button><span style="font-size:12px;color:var(--muted);">지급일 ' + _ppMd(payDay) + ' (말일)</span>') +
-    '<button class="btn btn-ghost btn-sm" onclick="stSlip(' + t.id + ')">🧾 임금명세서</button><button class="btn btn-ghost btn-sm" onclick="stEditDay(' + t.id + ')">＋ 근무 추가</button></div></div>';
+    '<button class="btn btn-ghost btn-sm" onclick="stSlip(' + t.id + ')">🧾 임금명세서</button><button class="btn btn-ghost btn-sm" onclick="stEditDay(' + t.id + ')">＋ 근무 추가</button>' +
+    '<button class="btn btn-ghost btn-sm" style="color:var(--red);" onclick="stEditDay(' + t.id + ',_stNextWork(' + t.id + '),\'off\')">🚫 못 오는 날 등록</button></div>' + _stOffList(t, d) + '</div>';
   // 일자별 표
   var stTag = { done: '', working: '<span class="tag tag-green">근무 중</span>', missing: '<span class="tag tag-red">기록 없음</span>', absent: '<span class="tag tag-gray">결근</span>', today: '<span class="tag tag-yellow">오늘</span>', plan: '<span class="tag tag-gray">예정</span>' };
   h += '<div class="card" style="padding:0;overflow:auto;"><table class="stu-table" style="width:100%;"><thead><tr><th>날짜</th><th>정해진 시간</th><th>출근</th><th>퇴근</th><th>인정 시간</th><th>금액</th><th>메모</th><th></th></tr></thead><tbody>' +
@@ -8442,6 +8457,18 @@ function stRender() {
     }).join('') : '<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:24px;">이 달에는 근무 일정이 없어요</td></tr>') + '</tbody></table></div>' +
     '<div style="font-size:12px;color:var(--muted);margin-top:8px;line-height:1.7;">' + (t.basis === 'actual' ? '실제 출근~퇴근 시간으로 계산해요.' : '정해진 시간 안에서만 계산해요 — 일찍 와도 시작 시간부터, 늦게 오거나 일찍 가면 그만큼 빠져요. 더 일하신 날은 <b>수정 → 추가 근무 인정</b>을 체크하면 실제 시간으로 계산돼요.') + ' 휴원일은 근무 일정에서 빠져요.</div>';
   root.innerHTML = h;
+}
+function _stNextWork(id) {
+  var d = stLoad(), t = d.staff.find(function(x) { return x.id === id; }), y = toLocalDateStr(new Date());
+  for (var i = 0; i < 60 && t; i++) { var z = _ppAdd(y, i); if (_stSched(t, z)) return z; }
+  return y;
+}
+function _stOffList(t, d) {
+  var t0 = toLocalDateStr(new Date()), a = Object.keys(d.log).filter(function(y) { var lg = (d.log[y] || {})[t.id]; return y >= t0 && lg && lg.absent; }).sort();
+  if (!a.length) return '';
+  return '<div style="margin-top:12px;padding:10px 12px;background:rgba(229,72,77,0.06);border-radius:10px;font-size:13px;line-height:1.8;"><b>다가오는 못 오는 날</b> · ' + a.map(function(y) {
+    var lg = d.log[y][t.id]; return '<a style="cursor:pointer;text-decoration:underline;" onclick="stEditDay(' + t.id + ',\'' + y + '\')">' + _ppMd(y) + '</a>' + (lg.blockMk !== false ? ' 🚫보강 막음' : '');
+  }).join(' · ') + '</div>';
 }
 function stMove(n) { var a = _stYm.split('-').map(Number), dt = new Date(a[0], a[1] - 1 + n, 1); _stYm = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0'); stRender(); }
 
@@ -8510,16 +8537,17 @@ function stSaveStaff(id) {
   }
   stSave(d); _stSel = t.id; _stClose(); toast('👩‍🏫 ' + name + ' 선생님 정보를 저장했어요');
 }
-function stEditDay(id, ymd) {
+function stEditDay(id, ymd, pre) {
   var d = stLoad(), t = d.staff.find(function(x) { return x.id === id; }); if (!t) return;
   ymd = ymd || toLocalDateStr(new Date());
   var lg = (d.log[ymd] || {})[id] || {}, sc = _stSched(t, ymd);
-  _stModal('<div class="modal-title">🕘 ' + _ppE(t.name) + ' 선생님 근무<button class="modal-close" onclick="_stClose()">✕</button></div>' +
-    '<label class="form-label">날짜</label><input id="sd-date" type="date" value="' + ymd + '" onchange="stEditDay(' + id + ',this.value)">' +
+  _stModal('<div class="modal-title">' + (pre === 'off' ? '🚫 ' + _ppE(t.name) + ' 선생님 못 오는 날' : '🕘 ' + _ppE(t.name) + ' 선생님 근무') + '<button class="modal-close" onclick="_stClose()">✕</button></div>' +
+    '<label class="form-label">날짜</label><input id="sd-date" type="date" value="' + ymd + '" onchange="stEditDay(' + id + ',this.value,\'' + (pre || '') + '\')">' +
     '<div style="font-size:12px;color:var(--muted);margin-top:4px;">정해진 시간: ' + (sc ? sc.in + '~' + sc.out : '없음 (추가 근무)') + '</div>' +
     '<div class="flex" style="gap:10px;margin-top:12px;align-items:center;"><div><label class="form-label">출근</label>' + _stTimeSel('sd-in', lg.in || (sc ? sc.in : '')) + '</div><div><label class="form-label">퇴근</label>' + _stTimeSel('sd-out', lg.out || (sc ? sc.out : '')) + '</div></div>' +
     '<label style="display:flex;gap:6px;align-items:center;margin-top:12px;font-size:13px;cursor:pointer;"><input type="checkbox" id="sd-extra" style="width:auto;" ' + (lg.extra ? 'checked' : '') + '> 추가 근무 인정 (정해진 시간 밖도 실제 시간으로 계산)</label>' +
-    '<label style="display:flex;gap:6px;align-items:center;margin-top:8px;font-size:13px;cursor:pointer;"><input type="checkbox" id="sd-abs" style="width:auto;" ' + (lg.absent ? 'checked' : '') + '> 결근 (0원)</label>' +
+    '<label style="display:flex;gap:6px;align-items:center;margin-top:8px;font-size:13px;cursor:pointer;"><input type="checkbox" id="sd-abs" style="width:auto;" ' + (lg.absent || pre === 'off' ? 'checked' : '') + ' onchange="document.getElementById(\'sd-blk-w\').style.display=this.checked?\'flex\':\'none\'"> 못 오는 날 · 결근 (0원)</label>' +
+    '<label id="sd-blk-w" style="display:' + (lg.absent || pre === 'off' ? 'flex' : 'none') + ';gap:6px;align-items:center;margin:6px 0 0 22px;font-size:13px;cursor:pointer;color:var(--red);font-weight:700;"><input type="checkbox" id="sd-blk" style="width:auto;" ' + (lg.blockMk === false ? '' : 'checked') + '> 🚫 이 날 학부모 앱 보강 신청 막기</label>' +
     '<label class="form-label" style="margin-top:12px;">메모</label><input id="sd-memo" value="' + _ppE(lg.memo || '') + '" placeholder="예: 시험대비로 30분 연장">' +
     '<div class="flex" style="gap:8px;margin-top:16px;"><button class="btn btn-primary" style="flex:1;" onclick="stSaveDay(' + id + ')">저장</button>' +
     ((d.log[ymd] || {})[id] ? '<button class="btn btn-ghost" onclick="stDelDay(' + id + ',\'' + ymd + '\')">기록 지우기</button>' : '') + '</div>');
@@ -8530,16 +8558,22 @@ function stSaveDay(id) {
   if (!abs && a && b && _ppMin(b) <= _ppMin(a)) { toast('⚠️ 퇴근이 출근보다 늦어야 해요'); return; }
   var old = (d.log[ymd] || {})[id] || {};
   d.log[ymd] = d.log[ymd] || {};
-  d.log[ymd][id] = abs ? { absent: true, memo: g('sd-memo').value.trim(), src: 'manual' } : { in: a, out: b, extra: g('sd-extra').checked, memo: g('sd-memo').value.trim(), src: old.src === 'kiosk' && old.in === a && old.out === b ? 'kiosk' : 'manual' };
+  d.log[ymd][id] = abs ? { absent: true, blockMk: g('sd-blk').checked, memo: g('sd-memo').value.trim(), src: 'manual' } : { in: a, out: b, extra: g('sd-extra').checked, memo: g('sd-memo').value.trim(), src: old.src === 'kiosk' && old.in === a && old.out === b ? 'kiosk' : 'manual' };
   if (!abs && !a && !b) delete d.log[ymd][id];
   if (ymd.slice(0, 7) !== _stYm) _stYm = ymd.slice(0, 7);
-  stSave(d); _stClose(); toast('저장했어요');
+  var blk = abs && g('sd-blk').checked && ymd >= toLocalDateStr(new Date());
+  stSave(d); _stClose();
+  if (blk) {
+    var ms = loadMakeupSchedule()[ymd] || {}, who = Object.keys(ms).map(function(sid) { var s = students.find(function(x) { return x.id === +sid; }); return s ? s.name + ' ' + (ms[sid].in || '') + '~' + (ms[sid].out || '') : null; }).filter(Boolean);
+    toast('🚫 ' + _ppMd(ymd) + ' 보강 신청을 막았어요');
+    if (who.length) setTimeout(function() { alert('⚠️ ' + _ppMd(ymd) + '에 이미 잡힌 보강이 있어요\n\n' + who.join('\n') + '\n\n학부모님께 따로 연락해서 날짜를 바꿔주세요.'); }, 300);
+  } else toast('저장했어요');
 }
 function stDelDay(id, ymd) { var d = stLoad(); if (d.log[ymd]) delete d.log[ymd][id]; stSave(d); _stClose(); }
 function stQuick(id, ymd, how) {
   var d = stLoad(), t = d.staff.find(function(x) { return x.id === id; }), sc = t && _stSched(t, ymd); if (!t) return;
   d.log[ymd] = d.log[ymd] || {};
-  d.log[ymd][id] = how === 'absent' ? { absent: true, src: 'manual' } : { in: sc.in, out: sc.out, src: 'manual', memo: '정해진 대로 근무' };
+  d.log[ymd][id] = how === 'absent' ? { absent: true, blockMk: false, src: 'manual' } : { in: sc.in, out: sc.out, src: 'manual', memo: '정해진 대로 근무' };
   stSave(d); stRender();
 }
 function stPay(id) {
