@@ -202,6 +202,14 @@ input::placeholder { color: var(--muted); }
 .att-block .att-badge { font-size:9px; opacity:.85; white-space:nowrap; }
 
 .att-block.att-present { background:rgba(26,158,110,0.15);  color:#0e7a52; border:1px solid rgba(26,158,110,0.35); }
+/* 🏫 키오스크 등하원: 등원 = 초록 테두리(지금 학원에 있음), 하원 = 초록으로 채움 */
+.att-block.ck-in  { background:#fff !important; color:#0e7a52 !important; border:3px solid var(--green) !important; border-style:solid !important; box-shadow:0 0 0 2px rgba(26,158,110,0.15); }
+.att-block.ck-out { background:var(--green) !important; color:#fff !important; border:3px solid var(--green) !important; border-style:solid !important; }
+.att-block.ck-out .att-badge, .att-block.ck-out .att-name { color:#fff !important; }
+.ck-row-in  { box-shadow:inset 4px 0 0 var(--green); }
+.ck-row-out { box-shadow:inset 4px 0 0 var(--green); background:rgba(26,158,110,0.10) !important; }
+.ck-count { display:inline-flex; gap:6px; margin-left:8px; font-size:12px; font-weight:700; vertical-align:middle; }
+.ck-count span { padding:2px 8px; border-radius:10px; }
 .att-block.att-absent  { background:rgba(214,59,59,0.12);   color:#b02020; border:1px solid rgba(214,59,59,0.35); text-decoration:line-through; opacity:.8; }
 .att-block.att-makeup  { background:rgba(46,111,218,0.15);  color:#1a55b8; border:1px solid rgba(46,111,218,0.35); }
 .att-block.att-early   { background:rgba(224,122,42,0.15);  color:#b85e10; border:1px solid rgba(224,122,42,0.35); }
@@ -3360,7 +3368,7 @@ function renderAttendance() {
   const isRedDate = isRedDay(ymd);
   const dowLabel  = `<span style="${isRedDate ? 'color:var(--red)' : ''}">${dow}요일${holName ? ' · 🔴 '+holName : ''}</span>`;
   const mkTotal   = makeupItems.length + regMakeups.length;
-  const headCnt   = `${todayStudents.length}명` + (mkTotal ? ` <span style="color:var(--accent);font-size:12px;">+ 보충 ${mkTotal}명</span>` : '');
+  const headCnt   = `${todayStudents.length}명` + (mkTotal ? ` <span style="color:var(--accent);font-size:12px;">+ 보충 ${mkTotal}명</span>` : '') + _ckCountHtml(ymd, todayStudents, makeupItems, dayAtt);
   let html = `<thead><tr>
     <th class="day-col" style="min-width:68px;font-size:11px;">시간</th>
     <th style="text-align:left;padding-left:12px;">${dateStr} ${dowLabel} · ${headCnt}</th>
@@ -3395,10 +3403,11 @@ function renderAttendance() {
         const status = (mk && mk.regular && raw !== 'absent') ? 'makeup' : raw;
         const label  = mk ? (status === 'makeup' ? '보충' : '보충·' + ATT_LABELS[status]) : ATT_LABELS[status];
         const extra  = mk ? `onclick="openMakeupTimeModal('${ymd}',${s.id})" title="${s.name} 보충 ${mk.time.in}~${mk.time.out}${mk.origDate ? ' (' + mk.origDate.slice(5).replace('-','/') + ' 결석분)' : ''} · 눌러서 시간 변경"` : `title="${s.name} (${label})"`;
-        html += `<div class="att-block ${ATT_CLS[status]}" ${extra}
+        const ck = _ckOf(ymd, s.id);
+        html += `<div class="att-block ${ATT_CLS[status]}${ck.cls ? ' ' + ck.cls : ''}" ${extra}
           style="position:relative;inset:auto;width:58px;height:42px;${mk ? 'border-style:dashed;border-width:1.5px;' : ''}">
           <span class="att-name">${s.name}</span>
-          <span class="att-badge">${mk ? '📅 ' : ''}${label}</span>
+          <span class="att-badge">${ck.badge || ((mk ? '📅 ' : '') + label)}</span>
         </div>`;
       });
       html += `</div>`;
@@ -3450,7 +3459,8 @@ function renderAttendance() {
         : `<button onclick="openMakeupModal('${ymd}',${s.id})" title="보충 날짜 지정"
             style="padding:3px 6px;border-radius:6px;border:1px solid rgba(79,142,247,0.3);background:rgba(79,142,247,0.08);color:var(--accent);font-size:10px;cursor:pointer;${status==='absent'?'':'display:none'}">📅</button>`;
 
-    return `<div style="display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid rgba(42,47,62,0.4);transition:background .15s;${isMakeup?'background:rgba(79,142,247,0.04);':''}"
+    const ckr = _ckOf(ymd, s.id);
+    return `<div class="${ckr.cls ? 'ck-row-' + ckr.cls.slice(3) : ''}" style="display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid rgba(42,47,62,0.4);transition:background .15s;${isMakeup?'background:rgba(79,142,247,0.04);':''}"
       onmouseover="this.style.background='rgba(79,142,247,0.07)'" onmouseout="this.style.background='${isMakeup?'rgba(79,142,247,0.04)':''}'">
       <div style="flex:1;min-width:0;">
         <div style="font-weight:700;font-size:13px;">${s.name}${nameExtra}</div>
@@ -8069,6 +8079,27 @@ openAddModal = function() { _perOrigAdd(); _perSid = null; document.getElementBy
 function ckLoad() { try { return JSON.parse(localStorage.getItem('luche_checkin_v1') || '{}'); } catch(e) { return {}; } }
 function ckSave(d) { localStorage.setItem('luche_checkin_v1', JSON.stringify(d)); }
 function _ckNow() { var d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+// 등하원 상태 → 블록 모양
+function _ckOf(ymd, sid) {
+  var r = (ckLoad()[ymd] || {})[sid];
+  if (!r || !r.in) return { cls: '', badge: '' };
+  if (r.out) return { cls: 'ck-out', badge: '👋 ' + r.out };
+  return { cls: 'ck-in', badge: '🟢 ' + r.in };
+}
+// 지금 학원에 몇 명? (등원 후 하원 안 한 학생)
+function _ckCountHtml(ymd, regs, mks, dayAtt) {
+  var ids = {}; regs.forEach(function(s) { ids[s.id] = 1; }); mks.forEach(function(m) { ids[m.sid] = 1; });
+  var day = ckLoad()[ymd] || {}; Object.keys(day).forEach(function(k) { ids[k] = 1; });
+  var inN = 0, outN = 0, wait = 0;
+  Object.keys(ids).forEach(function(k) {
+    var r = day[k];
+    if (r && r.in && !r.out) inN++; else if (r && r.out) outN++; else if (dayAtt[k] !== 'absent') wait++;
+  });
+  if (!inN && !outN && ymd !== toLocalDateStr(new Date())) return '';
+  return '<span class="ck-count"><span style="background:#fff;border:2px solid var(--green);color:var(--green);">🟢 지금 학원 ' + inN + '명</span>' +
+    '<span style="background:var(--green);color:#fff;">👋 하원 ' + outN + '명</span>' +
+    (wait ? '<span style="background:var(--surface2);color:var(--muted);">⏳ 아직 ' + wait + '명</span>' : '') + '</span>';
+}
 function ckBadge(ymd, sid) {
   var r = (ckLoad()[ymd] || {})[sid]; if (!r || !r.in) return '';
   return '<div style="font-size:11px;margin-top:2px;"><span style="color:var(--green);font-weight:700;">🟢 등원 ' + r.in + '</span>' +
