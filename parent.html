@@ -995,15 +995,32 @@ async function savePushToken(token){
 async function enablePush(){
   const st = pushState();
   if (st === "needHome") { showHomeGuide(); return; }
-  if (st === "unsupported") { toast("이 휴대폰·브라우저는 알림을 지원하지 않아요"); return; }
+  if (st === "unsupported") { pushFail("unsupported", "이 휴대폰·브라우저는 웹 알림을 지원하지 않아요 (아이폰은 iOS 16.4 이상 + 홈 화면 앱)"); return; }
+  let step = "권한 요청";
   try {
     const perm = await Notification.requestPermission();
-    if (perm !== "granted") { toast("알림이 허용되지 않았어요"); render(); return; }
+    if (perm !== "granted") { pushFail("permission-" + perm, "알림 허용 창에서 '허용'을 누르지 않았거나, 휴대폰 설정에서 알림이 꺼져 있어요"); render(); return; }
     toast("알림을 켜는 중…");
-    const token = await getPushToken(); if (!token) throw new Error("no token");
+    step = "서비스 워커 등록";
+    const reg = await navigator.serviceWorker.register("firebase-messaging-sw.js");
+    await navigator.serviceWorker.ready;
+    step = "알림 주소(토큰) 받기";
+    const token = await firebase.messaging().getToken({ vapidKey: VAPID, serviceWorkerRegistration: reg });
+    if (!token) throw new Error("토큰이 비어 있어요");
+    step = "토큰 저장";
     await savePushToken(token);
     toast("🔔 이제 등·하원과 피드백을 알림으로 받아요"); render();
-  } catch(e) { console.error(e); toast("알림을 켜지 못했어요. 잠시 후 다시 해주세요"); render(); }
+  } catch(e) { console.error(e); pushFail(step, (e && (e.code ? e.code + " — " : "") + (e.message || e)) || "알 수 없는 오류"); render(); }
+}
+// 실패하면 원인을 화면에 보여줌 (원장님께 캡처해서 보내기 좋게)
+function pushFail(step, msg){
+  // 원장님 휴대폰에도 알림 (학생 정보 없이 단계·내용만)
+  try { const env = (isIOS ? "iOS" : /Android/.test(navigator.userAgent) ? "Android" : "기타") + (isStandalone() ? " 앱" : " 브라우저") + " · 권한 " + (window.Notification ? Notification.permission : "없음");
+    const k = S.kids && S.kids[0]; if (k) db.ref(`sys_err/${k.h}`).push({ step: String(step).slice(0, 90), msg: String(msg).slice(0, 400), env: env.slice(0, 90), at: Date.now() }).catch(() => {}); } catch(e) {}
+  sheet(`<h3 style="margin:0 0 8px">🔔 알림을 켜지 못했어요</h3>
+    <div class="small" style="line-height:1.7">이 화면을 캡처해서 학원에 보내주시면 확인해 드릴게요.</div>
+    <div class="sumbox small" style="margin-top:10px;word-break:break-all;line-height:1.6"><b>단계:</b> ${esc(step)}<br><b>내용:</b> ${esc(String(msg).slice(0, 400))}<br><b>환경:</b> ${esc((isIOS ? "iOS" : "기타") + " · 홈화면앱 " + (isStandalone() ? "예" : "아니요") + " · 권한 " + (window.Notification ? Notification.permission : "없음") + " · SW " + ("serviceWorker" in navigator) + " · Push " + ("PushManager" in window))}</div>
+    <button class="btn" style="margin-top:14px" onclick="closeSheet()">닫기</button>`);
 }
 async function disablePush(){
   const p = pushSaved(); if (!p) return;

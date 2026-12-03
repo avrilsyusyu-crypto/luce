@@ -1763,6 +1763,7 @@ function fbStartListeners() {
         fbWriteLock = false;
         if (typeof loadData === 'function') { loadData(); renderAll(); }
         if (typeof schedulePublish === 'function' && PP_KEYS.indexOf(key) >= 0) schedulePublish();   // 다른 기기(키오스크 등) 변경도 학부모 앱에 반영
+        if (typeof oaOnData === 'function') oaOnData(key);
         if (key === 'luche_checkin_v1' || key === 'luche_att_v1') { if (typeof renderAttendance === 'function') try { renderAttendance(); } catch(e) {} }
       } else {
         // Firebase에 데이터 없음 → localStorage에 있으면 Firebase로 업로드
@@ -7537,6 +7538,19 @@ async function publishParent() {
   var up = { 'parent_pub/students': map, 'parent_pub/cal/holidays': hol, 'parent_pub/cal/load': load, 'parent_pub/cal/pubAt': firebase.database.ServerValue.TIMESTAMP };
   try { await fbDb.ref().update(up); _ppPubAt = Date.now(); if (_curTabIs('parent')) _ppRenderHead(); }
   catch(e) { console.warn('학부모 앱 데이터 올리기 실패:', e); }
+  // 원장 알림용 오늘~모레 예정표 (결석 제외, 보강 포함) → 서버가 미등원·하원 체크 없음 확인
+  try {
+    var sch = {};
+    for (var q = 0; q <= 2; q++) {
+      var yy = _ppAdd(t, q);
+      students.forEach(function(st) {
+        if (st.withdrawn || (att[yy] && att[yy][st.id] === 'absent')) return;
+        var sc = _ckSched(st, yy); if (!sc || !sc.in || !sc.out) return;
+        (sch[yy] = sch[yy] || {})[st.id] = { name: st.name, in: sc.in, out: sc.out, mk: !!sc.mk };
+      });
+    }
+    await fbDb.ref('owner/sched').set(sch);
+  } catch(e) { console.warn('원장 예정표 올리기 실패 (규칙에 owner 추가 필요):', e); }
 }
 function _curTabIs(n) { var el = document.getElementById('tab-' + n); return !!(el && el.classList.contains('active')); }
 var _ppOrigSet = Storage.prototype.setItem;
@@ -8295,7 +8309,257 @@ function fbSendAll(cid) {
   toast('📱 ' + ok + '명에게 보냈어요' + (skip.length ? ' · 못 보낸 학생: ' + skip.join(', ') + ' (카톡으로 보내주세요)' : ''));
 }
 
+
+// ═══════════════════════════════════════════════════════════════
+// 📱 원장 앱 (index.html?app) — 휴대폰 홈 화면에 추가해서 쓰는 원장님 전용 화면
+//   신청함 / 오늘 등하원 / 피드백 / 설정(알림)
+//   알림: owner_tokens/{기기}  ·  설정: owner/cfg  ·  서버(luce-push)가 보냄
+// ═══════════════════════════════════════════════════════════════
+var OAPP = /[?&]app\b/.test(location.search);
+var OA_VAPID = 'BLddMVihrWkKUy0tV-X0u0ouKrkHj9_mhAZmA528woA-E1wHWscrPZv7Bukvu33Vi3cM4OHu3umHQNneec04V48';
+var OA_PUSH = 'luce_owner_push';
+var _oaTab = 'req', _oaCfg = {}, _oaCfgRef = null, _oaRT = null;
+var _oaIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function _oaStandalone() { return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; }
+function _oaEl(id) { return document.getElementById(id); }
+function _oaNowMin() { var d = new Date(); return d.getHours() * 60 + d.getMinutes(); }
+
+function oaStart() {
+  // 홈 화면 아이콘·이름 (아이폰은 '홈 화면에 추가' 할 때 읽음)
+  [['link', { rel: 'manifest', href: 'owner-manifest.json' }], ['link', { rel: 'apple-touch-icon', href: 'owner-apple-icon.png' }],
+   ['meta', { name: 'apple-mobile-web-app-capable', content: 'yes' }], ['meta', { name: 'apple-mobile-web-app-title', content: '루체 원장' }],
+   ['meta', { name: 'theme-color', content: '#2B3A55' }]].forEach(function(x) { var e = document.createElement(x[0]); Object.keys(x[1]).forEach(function(k) { e.setAttribute(k, x[1][k]); }); document.head.appendChild(e); });
+  document.title = '루체 원장';
+  var go = function() { if (!checkLoginState()) { setTimeout(go, 700); return; } if (!_oaEl('oapp')) oaInit(); };
+  go();
+}
+function oaInit() {
+  var css = document.createElement('style');
+  css.textContent = '#oapp{position:fixed;inset:0;z-index:4000;background:#F4F5F8;display:flex;flex-direction:column;font-family:inherit;color:#1F2633}' +
+    '#oapp .oh{background:#2B3A55;color:#fff;padding:calc(env(safe-area-inset-top,0px) + 12px) 16px 12px;display:flex;align-items:center;gap:8px}' +
+    '#oapp .oh b{font-size:18px}#oapp .oh span{font-size:12px;opacity:.75;margin-left:auto}' +
+    '#oapp .ob{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 12px 20px}' +
+    '#oapp .on{display:flex;background:#fff;border-top:1px solid #E3E6EC;padding-bottom:env(safe-area-inset-bottom,0px)}' +
+    '#oapp .on button{flex:1;border:none;background:none;padding:8px 0 7px;font-size:11px;color:#8A93A3;font-family:inherit;position:relative}' +
+    '#oapp .on button i{display:block;font-style:normal;font-size:21px;line-height:1.2}#oapp .on button.act{color:#2B3A55;font-weight:700}' +
+    '#oapp .on em{position:absolute;top:3px;left:55%;background:#E5484D;color:#fff;font-style:normal;font-size:10px;font-weight:700;border-radius:9px;padding:1px 6px}' +
+    '#oapp .oc{background:#fff;border-radius:14px;padding:12px 14px;margin-bottom:10px;box-shadow:0 1px 2px rgba(0,0,0,.04)}' +
+    '#oapp .oc.new{border-left:4px solid #E5484D}#oapp .ot{font-size:12px;color:#8A93A3}#oapp .os{font-size:13px;font-weight:700;margin:2px 0 8px;color:#5A6475}' +
+    '#oapp .tg{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:9px;margin-right:4px}' +
+    '#oapp .ob button.ob2{border:1px solid #D5DAE3;background:#fff;border-radius:10px;padding:7px 12px;font-size:13px;font-family:inherit;margin:6px 6px 0 0;color:#1F2633}' +
+    '#oapp .ob button.pri{background:#2B3A55;color:#fff;border-color:#2B3A55}' +
+    '#oapp .row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #F0F1F4}#oapp .row:last-child{border-bottom:none}' +
+    '#oapp .sw{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #F0F1F4;font-size:14px}#oapp .sw:last-child{border-bottom:none}' +
+    '#oapp .sw input[type=checkbox]{width:22px;height:22px}#oapp select{font-size:14px;padding:5px 8px;border-radius:8px;border:1px solid #D5DAE3;width:auto}' +
+    '#oapp input.oi{width:100%;font-size:16px;padding:11px;border:1px solid #D5DAE3;border-radius:10px;margin-top:8px;box-sizing:border-box}';
+  document.head.appendChild(css);
+  var a = document.createElement('div'); a.id = 'oapp';
+  a.innerHTML = '<div class="oh"><b>루체 원장</b><span id="oa-sub"></span></div><div class="ob" id="oa-body"></div><div class="on" id="oa-nav"></div>';
+  document.body.appendChild(a);
+  var au = _eAuth();
+  if (au) au.onAuthStateChanged(function(u) {
+    if (_oaCfgRef) { _oaCfgRef.off(); _oaCfgRef = null; }
+    if (u && fbDb) { _oaCfgRef = fbDb.ref('owner/cfg'); _oaCfgRef.on('value', function(sn) { _oaCfg = sn.val() || {}; if (_oaTab === 'set') oaRender(); }); oaPushRefresh(); }
+    oaRender();
+  });
+  setInterval(oaRender, 20000);
+  document.addEventListener('visibilitychange', function() { if (!document.hidden) oaRender(); });
+  oaRender();
+}
+// 다른 기기에서 데이터가 바뀌면 다시 그림
+function oaOnData(key) { if (OAPP && /checkin|att_v1|fbsent|fbdraft|makeup|students/.test(key)) { clearTimeout(_oaRT); _oaRT = setTimeout(oaRender, 300); } }
+var _oaOrigBadge = _ppBadge;
+_ppBadge = function() { _oaOrigBadge(); if (OAPP) { clearTimeout(_oaRT); _oaRT = setTimeout(oaRender, 200); } };
+function oaGo(t) { _oaTab = t; oaRender(); var b = _oaEl('oa-body'); if (b) b.scrollTop = 0; }
+
+function oaRender() {
+  var body = _oaEl('oa-body'); if (!body) return;
+  var act = document.activeElement; if (act && body.contains(act) && /INPUT|SELECT|TEXTAREA/.test(act.tagName)) return;
+  var au = _eAuth(), user = au && au.currentUser;
+  var newN = _ppReqs.filter(function(r) { return r.seen === false || r.status === 'new'; }).length;
+  var tabs = [['req', '📥', '신청함', newN], ['today', '🏫', '오늘', 0], ['fb', '💬', '피드백', 0], ['set', '⚙️', '설정', 0]];
+  _oaEl('oa-nav').innerHTML = tabs.map(function(x) { return '<button class="' + (_oaTab === x[0] ? 'act' : '') + '" onclick="oaGo(\'' + x[0] + '\')"><i>' + x[1] + '</i>' + x[2] + (x[3] ? '<em>' + x[3] + '</em>' : '') + '</button>'; }).join('');
+  var d = new Date(); _oaEl('oa-sub').textContent = (d.getMonth() + 1) + '/' + d.getDate() + '(' + '일월화수목금토'[d.getDay()] + ') ' + _ckNow();
+  if (!user) { body.innerHTML = _oaLoginView(); return; }
+  var y = body.scrollTop;
+  body.innerHTML = ({ req: _oaReqView, today: _oaTodayView, fb: _oaFbView, set: _oaSetView })[_oaTab]();
+  body.scrollTop = y;
+}
+function _oaLoginView() {
+  return '<div class="oc"><b style="font-size:16px">원장 계정 로그인</b><div class="ot" style="margin-top:4px;line-height:1.6">이 휴대폰에서 한 번만 하면 돼요.</div>' +
+    '<input class="oi" id="oa-em" type="email" placeholder="이메일" autocomplete="username"><input class="oi" id="oa-pw" type="password" placeholder="비밀번호" autocomplete="current-password">' +
+    '<div id="oa-err" style="color:#E5484D;font-size:13px;min-height:18px;margin-top:6px"></div><button class="ob2 pri" style="width:100%;padding:12px" onclick="oaLogin()">로그인</button></div>';
+}
+function oaLogin() {
+  var au = _eAuth(); if (!au) return;
+  au.signInWithEmailAndPassword(_oaEl('oa-em').value.trim(), _oaEl('oa-pw').value)
+    .then(function() { document.activeElement && document.activeElement.blur(); oaRender(); })
+    .catch(function() { _oaEl('oa-err').textContent = '이메일 또는 비밀번호가 맞지 않아요'; });
+}
+
+// ── 📥 신청함 ─────────────────────────────────
+function _oaReqView() {
+  if (!_ppReqs.length) return '<div class="oc ot" style="text-align:center;padding:30px">아직 학부모 신청이 없어요</div>';
+  var stMap = { new: ['처리 중', '#FFF4D6', '#9A6B00'], applied: ['반영됨', '#E3F6EA', '#1F7A44'], rejected: ['반려', '#FDE7E7', '#B42323'], canceled: ['학부모 취소', '#EEF0F3', '#5A6475'] };
+  var typ = { comment: ['💬 코멘트', '#EFE7FB', '#6B3FB5'], move: ['⏰ 시간변경', '#FFF4D6', '#9A6B00'], makeup: ['🔁 보강', '#E4EEFD', '#2457B5'], absent: ['🙋 결석', '#FDE7E7', '#B42323'] };
+  var tag = function(a, txt) { return '<span class="tg" style="background:' + a[1] + ';color:' + a[2] + '">' + (txt || a[0]) + '</span>'; };
+  var newN = _ppReqs.filter(function(r) { return r.seen === false; }).length;
+  var h = newN ? '<div style="text-align:right;margin:-2px 0 6px"><button class="ob2" onclick="ppSeenAll()">✔︎ 모두 확인 (' + newN + ')</button></div>' : '';
+  _ppReqs.slice(0, 60).forEach(function(r) {
+    var w = new Date(r.at || 0), isNew = r.seen === false;
+    var detail = r.type === 'comment' ? '<div class="ot">' + _ppMd(r.date) + ' 수업에 대해</div><div style="white-space:pre-wrap;line-height:1.6;font-size:14px;margin-top:2px">' + _ppE(r.text) + '</div>'
+      : r.type === 'move' ? '<b>' + _ppMd(r.date) + ' ' + _ppE(r.in) + '~' + _ppE(r.out) + '</b> <span class="ot">원래 ' + _ppE(r.fromIn) + '~' + _ppE(r.fromOut) + '</span>'
+      : r.type === 'makeup' ? '<b>' + _ppMd(r.mdate) + ' ' + _ppE(r.in) + '~' + _ppE(r.out) + '</b> <span class="ot">' + _ppMd(r.orig) + ' 결석분</span>'
+      : '<b>' + _ppMd(r.date) + '</b> <span class="ot">' + _ppE(r.reason || '') + (r.memo ? ' · ' + _ppE(r.memo) : '') + '</span>';
+    var st = stMap[r.status] || stMap.new;
+    var canRej = r.type !== 'comment' && (r.status === 'applied' || r.status === 'new');
+    h += '<div class="oc' + (isNew ? ' new' : '') + '"><div style="display:flex;align-items:center;gap:6px;margin-bottom:6px"><b style="font-size:15px">' + _ppE(r.name) + '</b>' + tag(typ[r.type] || typ.absent) +
+      (r.type === 'comment' ? tag(r.note ? stMap.applied : stMap.canceled, r.note ? '답장함' : '받음') : tag(st)) +
+      '<span class="ot" style="margin-left:auto">' + (w.getMonth() + 1) + '/' + w.getDate() + ' ' + String(w.getHours()).padStart(2, '0') + ':' + String(w.getMinutes()).padStart(2, '0') + '</span></div>' +
+      detail + (r.note ? '<div style="font-size:12px;color:#9A6B00;margin-top:4px">💬 ' + _ppE(r.note) + '</div>' : '') +
+      '<div>' + (r.type === 'comment' ? '<button class="ob2 pri" onclick="ppReply(\'' + r.h + '\',\'' + r.id + '\')">' + (r.note ? '답장 수정' : '↩︎ 답장') + '</button>' : '') +
+      (canRej ? '<button class="ob2" onclick="ppReject(\'' + r.h + '\',\'' + r.id + '\')">반려</button>' : '') +
+      (isNew ? '<button class="ob2" onclick="ppMarkSeen(\'' + r.h + '\',\'' + r.id + '\')">확인</button>' : '') + '</div></div>';
+  });
+  return h + '<div class="ot" style="text-align:center;margin-top:6px">결석·보강·시간변경은 들어오면 출석부에 자동 반영돼요. 안 되는 건 반려하면 되돌려져요.</div>';
+}
+
+// ── 🏫 오늘 등하원 ─────────────────────────────
+function _oaTodayList() {
+  var t = toLocalDateStr(new Date()), att = loadAttendance()[t] || {}, ck = ckLoad()[t] || {}, lateMin = +_oaCfg.late || 10, now = _oaNowMin();
+  var a = [];
+  students.forEach(function(s) {
+    if (s.withdrawn) return;
+    var sc = _ckSched(s, t); if (!sc || !sc.in) return;
+    var r = ck[s.id] || {}, absent = att[s.id] === 'absent', st, col;
+    if (absent) { st = '결석'; col = '#8A93A3'; }
+    else if (r.out) { st = '👋 하원 ' + r.out; col = '#2457B5'; }
+    else if (r.in) { st = '🟢 등원 ' + r.in + (r.late ? ' (' + r.late + '분 늦음)' : ''); col = '#1F7A44'; }
+    else if (now >= _ppMin(sc.in) + lateMin) { st = '⚠️ 미등원'; col = '#E5484D'; }
+    else { st = '예정'; col = '#8A93A3'; }
+    a.push({ s: s, sc: sc, r: r, absent: absent, st: st, col: col });
+  });
+  return a.sort(function(x, y) { return _ppMin(x.sc.in) - _ppMin(y.sc.in) || x.s.name.localeCompare(y.s.name, 'ko'); });
+}
+function _oaTodayView() {
+  var t = toLocalDateStr(new Date()), hol = _ppHolName(t), a = _oaTodayList();
+  var cnt = function(f) { return a.filter(f).length; };
+  var h = '<div class="oc" style="display:flex;justify-content:space-around;text-align:center">' +
+    [['예정', a.length - cnt(function(x) { return x.absent; }), '#1F2633'], ['등원', cnt(function(x) { return x.r.in; }), '#1F7A44'], ['미등원', cnt(function(x) { return x.st === '⚠️ 미등원'; }), '#E5484D'], ['결석', cnt(function(x) { return x.absent; }), '#8A93A3']]
+      .map(function(x) { return '<div><div style="font-size:22px;font-weight:800;color:' + x[2] + '">' + x[1] + '</div><div class="ot">' + x[0] + '</div></div>'; }).join('') + '</div>';
+  if (hol) h += '<div class="oc" style="background:#FFF4D6;color:#9A6B00;font-weight:700">🏖 오늘은 ' + _ppE(hol) + '</div>';
+  if (!a.length) return h + '<div class="oc ot" style="text-align:center;padding:24px">오늘 수업 예정 학생이 없어요</div>';
+  h += '<div class="oc" style="padding:4px 14px">' + a.map(function(x) {
+    var btn = x.absent || x.r.out ? '' : '<button class="ob2" style="margin:0" onclick="oaCk(' + x.s.id + ')">' + (x.r.in ? '하원' : '등원') + '</button>';
+    return '<div class="row"><div style="flex:1;min-width:0"><b>' + _ppE(x.s.name) + '</b> <span class="ot">' + _ppE(x.s.grade || '') + '</span>' +
+      '<div class="ot">' + x.sc.in + '~' + x.sc.out + (x.sc.mk ? ' · 보강' : '') + '</div></div><div style="font-size:13px;font-weight:700;color:' + x.col + ';text-align:right">' + x.st + '</div>' + btn + '</div>';
+  }).join('') + '</div>';
+  return h + '<div class="ot" style="text-align:center">키오스크를 못 누른 학생은 여기서 직접 등원·하원 처리할 수 있어요 (학부모님께도 알림이 가요)</div>';
+}
+function oaCk(sid) {
+  var s = students.find(function(x) { return x.id === sid; }); if (!s) return;
+  var r = (ckLoad()[toLocalDateStr(new Date())] || {})[sid] || {};
+  if (!confirm(s.name + ' 지금(' + _ckNow() + ') ' + (r.in ? '하원' : '등원') + ' 처리할까요?')) return;
+  var res = ckToggle(sid, true);
+  toast(res && res.mode === 'in' ? '🟢 ' + s.name + ' 등원 처리했어요' : res && res.mode === 'out' ? '👋 ' + s.name + ' 하원 처리했어요' : '이미 처리됐어요');
+  oaRender();
+}
+
+// ── 💬 오늘 피드백 ─────────────────────────────
+function _oaFbView() {
+  var t = toLocalDateStr(new Date()), dr = fbDraftLoad(), day = dr[t] || {}, sent = fbSentLoad()[t] || {}, auto = dr._auto !== false;
+  var past = _oaNowMin() >= 21 * 60 + 45;
+  var ids = Object.keys(Object.assign({}, day, sent));
+  var rows = ids.map(function(sid) {
+    var s = students.find(function(x) { return x.id === +sid; }), nm = s ? s.name : (day[sid] && day[sid].name) || '?';
+    var se = sent[sid], d = day[sid] || {}, noApp = s && !_ppPins(s).length;
+    var st = se ? ['✅ 보냄 ' + new Date(se.at).toTimeString().slice(0, 5) + (se.auto ? ' (자동)' : ''), '#1F7A44', 0]
+      : noApp ? ['카톡으로 보내주세요', '#E5484D', 0]
+      : d.skip ? ['자동 전송 제외', '#8A93A3', 1]
+      : auto && !past ? ['⏰ 21:45 자동 전송', '#2457B5', 1] : ['안 보냄', '#9A6B00', 0];
+    return { nm: nm, sid: sid, st: st, msg: (se && se.msg) || d.msg || '', ord: se ? 2 : 1 };
+  }).sort(function(a, b) { return a.ord - b.ord || a.nm.localeCompare(b.nm, 'ko'); });
+  var cm = _ppReqs.filter(function(r) { return r.type === 'comment' && !r.note && r.status !== 'canceled'; }).length;
+  var h = '<div class="oc"><div class="sw" style="padding:2px 0"><span>⏰ 오후 9:45 안 보낸 피드백 자동 전송</span><input type="checkbox" ' + (auto ? 'checked' : '') + ' onchange="fbSetAuto(this.checked);this.blur();oaRender()"></div></div>';
+  if (cm) h += '<div class="oc" style="background:#EFE7FB;color:#6B3FB5;font-weight:700" onclick="oaGo(\'req\')">💬 답장 안 한 학부모 코멘트 ' + cm + '개 → 신청함</div>';
+  if (!rows.length) return h + '<div class="oc ot" style="text-align:center;padding:24px;line-height:1.7">오늘 만든 피드백이 없어요<br>홈페이지 피드백 탭에서 <b>학생별 문자 생성</b>을 누르면 여기에 보여요</div>';
+  return h + rows.map(function(x) {
+    return '<div class="oc"><div style="display:flex;align-items:center;gap:8px"><b>' + _ppE(x.nm) + '</b><span style="font-size:12px;font-weight:700;color:' + x.st[1] + ';margin-left:auto">' + x.st[0] + '</span>' +
+      (x.st[2] ? '<button class="ob2" style="margin:0;padding:4px 10px;font-size:12px" onclick="oaFbSkip(\'' + x.sid + '\')">' + (x.st[0] === '자동 전송 제외' ? '다시 포함' : '제외') + '</button>' : '') + '</div>' +
+      '<div style="font-size:13px;color:#5A6475;margin-top:6px;line-height:1.55;max-height:4.7em;overflow:hidden;white-space:pre-wrap">' + _ppE(x.msg) + '</div></div>';
+  }).join('');
+}
+function oaFbSkip(sid) { var t = toLocalDateStr(new Date()), d = fbDraftLoad(); if (!d[t] || !d[t][sid]) return; d[t][sid].skip = !d[t][sid].skip; fbDraftSave(d); oaRender(); }
+
+// ── ⚙️ 설정 · 알림 ────────────────────────────
+function _oaPushSaved() { try { return JSON.parse(localStorage.getItem(OA_PUSH) || 'null'); } catch(e) { return null; } }
+function _oaPushOn() { return !!(window.Notification && Notification.permission === 'granted' && _oaPushSaved()); }
+function _oaSetView() {
+  var c = _oaCfg || {}, ty = c.types || {};
+  var on = _oaPushOn(), needHome = _oaIOS && !_oaStandalone();
+  var h = '<div class="oc"><b>🔔 이 휴대폰으로 알림 받기</b><div class="ot" style="margin:4px 0 6px;line-height:1.6">' +
+    (on ? '켜져 있어요 ✅' : needHome ? '아이폰은 <b>공유(□↑) → 홈 화면에 추가</b> 후, 홈 화면의 <b>루체 원장</b> 아이콘으로 열어야 알림을 켤 수 있어요.' : '아래 버튼을 누르고 알림을 <b>허용</b>해 주세요.') + '</div>' +
+    (on ? '<button class="ob2" onclick="oaPushOff()">알림 끄기</button>' : needHome ? '' : '<button class="ob2 pri" onclick="oaPushEnable()">🔔 알림 켜기</button>') + '</div>';
+  var items = [['req', '📥 학부모 신청·취소 (결석·보강·시간변경)'], ['cmt', '💬 학부모 코멘트'], ['late', '⏰ 미등원 학생'], ['noout', '👋 하원 체크 없는 학생'], ['auto', '📮 21:45 자동 전송 결과'], ['err', '⚠️ 학부모 앱 알림 오류']];
+  h += '<div class="oc"><b>받을 알림</b>' + items.map(function(x) { return '<div class="sw"><span>' + x[1] + '</span><input type="checkbox" ' + (ty[x[0]] === false ? '' : 'checked') + ' onchange="oaCfgSet(\'types/' + x[0] + '\',this.checked)"></div>'; }).join('') + '</div>';
+  var opt = function(list, cur, unit) { return list.map(function(v) { return '<option value="' + v + '"' + (String(cur) === String(v) ? ' selected' : '') + '>' + (v === '' ? '없음' : v + (unit || '')) + '</option>'; }).join(''); };
+  var hrs = ['']; for (var i = 0; i < 24; i++) hrs.push(String(i).padStart(2, '0') + ':00');
+  h += '<div class="oc"><b>시간 설정</b>' +
+    '<div class="sw"><span>미등원 알림: 예정 시각 지나고</span><select onchange="oaCfgSet(\'late\',+this.value)">' + opt([5, 10, 15, 20, 30], c.late || 10, '분') + '</select></div>' +
+    '<div class="sw"><span>하원 체크 없음: 끝나고</span><select onchange="oaCfgSet(\'noout\',+this.value)">' + opt([15, 30, 45, 60], c.noout || 30, '분') + '</select></div>' +
+    '<div class="sw"><span>🌙 조용한 시간</span><span><select onchange="oaCfgSet(\'quietFrom\',this.value)">' + opt(hrs, c.quietFrom || '') + '</select> ~ <select onchange="oaCfgSet(\'quietTo\',this.value)">' + opt(hrs, c.quietTo || '') + '</select></span></div>' +
+    '<div class="ot" style="margin-top:6px;line-height:1.6">조용한 시간에는 알림이 오지 않아요 (신청은 신청함에 그대로 쌓여요). 오류 알림만 예외예요.</div></div>';
+  var base = location.href.replace(/[?#].*$/, '');
+  h += '<div class="oc"><b>바로가기</b><div><button class="ob2" onclick="location.href=\'' + base + '\'">🖥 전체 홈페이지</button><button class="ob2" onclick="location.href=\'' + base + '?kiosk\'">출결 키오스크</button></div></div>';
+  return h;
+}
+function oaCfgSet(path, v) { if (!fbDb) return; fbDb.ref('owner/cfg/' + path).set(v).then(function() { toast('저장했어요'); }).catch(function(e) { toast('⚠️ 저장 실패 — Firebase 규칙에 owner를 넣었는지 확인해주세요'); }); }
+function _oaLoadMsg() {
+  return new Promise(function(ok, no) {
+    if (firebase.messaging) return ok();
+    var sc = document.createElement('script'); sc.src = 'https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging-compat.js';
+    sc.onload = function() { ok(); }; sc.onerror = function() { no(new Error('알림 프로그램을 불러오지 못했어요')); }; document.head.appendChild(sc);
+  });
+}
+async function _oaTid(token) { var b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)); return Array.from(new Uint8Array(b)).map(function(x) { return x.toString(16).padStart(2, '0'); }).join('').slice(0, 20); }
+async function _oaToken() {
+  await _oaLoadMsg();
+  var reg = await navigator.serviceWorker.register('firebase-messaging-sw.js'); await navigator.serviceWorker.ready;
+  return firebase.messaging().getToken({ vapidKey: OA_VAPID, serviceWorkerRegistration: reg });
+}
+async function _oaSaveToken(token) {
+  var tid = await _oaTid(token), old = _oaPushSaved();
+  var up = {}; up['owner_tokens/' + tid] = { token: token, at: Date.now(), ua: (_oaIOS ? 'iOS' : /Android/.test(navigator.userAgent) ? 'Android' : '기타') + (_oaStandalone() ? ' 앱' : '') };
+  if (old && old.tid && old.tid !== tid) up['owner_tokens/' + old.tid] = null;
+  await fbDb.ref().update(up);
+  localStorage.setItem(OA_PUSH, JSON.stringify({ token: token, tid: tid, at: Date.now() }));
+}
+async function oaPushEnable() {
+  var step = '권한 요청';
+  try {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !window.Notification) throw new Error('이 휴대폰·브라우저는 웹 알림을 지원하지 않아요 (아이폰은 iOS 16.4 이상 + 홈 화면 앱)');
+    var perm = await Notification.requestPermission();
+    if (perm !== 'granted') throw new Error('알림 허용을 누르지 않았거나 휴대폰 설정에서 알림이 꺼져 있어요');
+    toast('알림을 켜는 중…'); step = '알림 주소(토큰) 받기';
+    var token = await _oaToken(); if (!token) throw new Error('토큰이 비어 있어요');
+    step = '토큰 저장'; await _oaSaveToken(token);
+    toast('🔔 이제 원장님 알림이 이 휴대폰으로 와요'); oaRender();
+  } catch(e) { console.error(e); alert('🔔 알림을 켜지 못했어요\n\n단계: ' + step + '\n내용: ' + ((e && (e.code ? e.code + ' — ' : '') + (e.message || e)) || '') + (step === '토큰 저장' ? '\n\n→ Firebase 규칙에 owner_tokens 를 넣었는지 확인해주세요' : '')); oaRender(); }
+}
+async function oaPushOff() {
+  var p = _oaPushSaved(); if (!p || !confirm('이 휴대폰에서 원장 알림을 끌까요?')) return;
+  try { await fbDb.ref('owner_tokens/' + p.tid).remove(); } catch(e) {}
+  try { await _oaLoadMsg(); await firebase.messaging().deleteToken(); } catch(e) {}
+  localStorage.removeItem(OA_PUSH); toast('알림을 껐어요'); oaRender();
+}
+// 앱을 열 때마다: 토큰이 바뀌었으면 다시 저장
+async function oaPushRefresh() {
+  var p = _oaPushSaved(); if (!p || !window.Notification || Notification.permission !== 'granted') return;
+  try { var tk = await _oaToken(); if (tk && (tk !== p.token || Date.now() - (p.at || 0) > 7 * 864e5)) await _oaSaveToken(tk); } catch(e) { console.warn('원장 알림 토큰 갱신 실패', e); }
+}
+
 initParentSync();
+if (OAPP) oaStart();
 
 </script>
 </body>
