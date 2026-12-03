@@ -39,6 +39,14 @@ label.f b{color:var(--err);font-weight:400}
 input[type=text],input[type=tel],input[type=date],input[type=email],input[type=password],textarea,select{width:100%;font-size:18px;padding:12px 14px;border:1.5px solid #ddd;border-radius:10px;background:#fff;color:#222;font-family:inherit;-webkit-appearance:none;appearance:none}
 input:focus,textarea:focus,select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(239,218,154,.5)}
 textarea{min-height:120px;resize:vertical}
+/* 학부모 작성 화면: 손가락으로 누르기 쉽게 큰 칸 */
+.step .grid{gap:20px 22px}
+.step label.f{font-size:16px;color:#444;font-weight:600;margin-bottom:8px}
+.step input[type=text],.step input[type=tel],.step input[type=date],.step input[type=email],.step select{font-size:21px;padding:18px 18px;min-height:64px;border-width:2px;border-radius:12px}
+.step textarea{font-size:20px;padding:16px 18px;min-height:150px;border-width:2px;border-radius:12px}
+.step select{background-image:linear-gradient(45deg,transparent 50%,#999 50%),linear-gradient(135deg,#999 50%,transparent 50%);background-position:calc(100% - 22px) 50%,calc(100% - 16px) 50%;background-size:6px 6px;background-repeat:no-repeat;padding-right:40px}
+.step .chip{font-size:18px;padding:14px 22px}
+.step input::placeholder,.step textarea::placeholder{color:#bbb}
 .invalid{border-color:var(--err)!important;background:#FFF6F5!important}
 .chips{display:flex;flex-wrap:wrap;gap:10px}
 .chip{border:1.5px solid #ddd;background:#fff;border-radius:24px;padding:11px 18px;font-size:16px;color:#555;cursor:pointer}
@@ -226,10 +234,10 @@ html.embed .preview{max-height:none}
     <!-- STEP 1 -->
     <section class="step" data-title="학생·보호자">
       <h2>1. 기본 인적사항</h2>
+      <div style="background:#FAF3DC;border:1px solid #EFDA9A;border-radius:12px;padding:10px 14px;margin:0 0 14px;font-size:15px;line-height:1.6;color:#4A3A0A">⌨️ 빈칸을 <b>손가락으로 눌러</b> 키보드로 입력해 주세요. 펜은 마지막 <b>서명</b>할 때만 쓰시면 돼요.</div>
       <h3>학생</h3>
       <div class="grid">
         <div><label class="f">학생 성명 <b>*</b></label><input type="text" data-k="s.name" required autocomplete="off"></div>
-        <div><label class="f">생년월일 <b>*</b></label><input type="date" data-k="s.birth" required></div>
         <div><label class="f">학교 <b>*</b></label><input type="text" data-k="s.school" required placeholder="예: 성신초등학교"></div>
         <div><label class="f">학년 <b>*</b></label>
           <select data-k="s.grade" required><option value="">선택</option>
@@ -454,7 +462,7 @@ const TXT = {
   privacyReq: "학원 서비스 이용을 위해 아래 개인정보의 수집 및 이용 내용을 확인하여 주시기 바랍니다. 이용 동의는 언제든지 철회할 수 있으며, 철회 시 개인정보는 복구·열람할 수 없는 방법으로 삭제됩니다. (일부 정보는 보유기간 동안 보관)",
   privacyItems: [
     "수집 목적 : 수강 등록, 학습 관리, 출결 및 학부모 상담 안내",
-    "필수 항목 : 학생·보호자 성명, 생년월일, 연락처, 학교·학년",
+    "필수 항목 : 학생·보호자 성명, 연락처, 학교·학년",
     "보유 기간 : 퇴원 및 이용 동의 철회 시까지 (결제 정보 → 퇴원일로부터 5년 / 학습 이력 및 상담 내역 → 퇴원일로부터 1년)"
   ],
   req: [
@@ -525,6 +533,8 @@ const fmtPhone = v => { const d=v.replace(/\D/g,"").slice(0,11);
   if(d.startsWith("02")) return d.length<=2?d:d.length<=5?d.slice(0,2)+"-"+d.slice(2):d.length<=9?d.slice(0,2)+"-"+d.slice(2,5)+"-"+d.slice(5):d.slice(0,2)+"-"+d.slice(2,6)+"-"+d.slice(6,10);
   return d.length<=3?d:d.length<=7?d.slice(0,3)+"-"+d.slice(3):d.length<=10?d.slice(0,3)+"-"+d.slice(3,6)+"-"+d.slice(6):d.slice(0,3)+"-"+d.slice(3,7)+"-"+d.slice(7); };
 const todayStr = () => { const d=new Date(); return `${d.getFullYear()}년 ${d.getMonth()+1}월 ${d.getDate()}일`; };
+// 만 14세 미만 여부: 생년월일이 없으면 학년으로 판단 (초등~중1)
+const isU14 = (birth, grade, at) => { if (birth) { const a = ageOn(birth, at); return a !== null && a < 14; } return /^초/.test(grade||"") || grade === "중1"; };
 const ageOn = (birth, at=new Date()) => { if(!birth) return null; const b=new Date(birth+"T00:00:00"); let a=at.getFullYear()-b.getFullYear(); const m=at.getMonth()-b.getMonth(); if(m<0||(m===0&&at.getDate()<b.getDate())) a--; return a; };
 const DEMO = !FIREBASE_CONFIG.apiKey || !FIREBASE_CONFIG.databaseURL;
 const LS_QUEUE = "luce_enroll_queue", LS_DEMO = "luce_enroll_demo";
@@ -698,7 +708,7 @@ function docHTML(d){
   const sigG = d.sig?.g ? `<img src="${d.sig.g}">` : "", sigS = d.sig?.s ? `<img src="${d.sig.s}">` : "";
   const date = d.signedDate || "";
   const birth = s.birth ? s.birth.split("-") : ["","",""];
-  const ag = ageOn(s.birth, d.clientAt? new Date(d.clientAt): new Date()); const under14 = ag!==null && ag<14;
+  const under14 = isU14(s.birth, s.grade, d.clientAt? new Date(d.clientAt): new Date());
   const day = PAYMENT_DAY ? PAYMENT_DAY : "______";
   const stamp = `전자서명 · 제출 ${esc((d.submittedAt||"").replace("T"," ").slice(0,16))} · 양식 ${esc(d.formVersion||"")}`;
   const motives = ["맘카페","블로그·검색","학생 소개","학부모 소개","기타"];
@@ -709,7 +719,7 @@ function docHTML(d){
   <h1>루체수학<span>입학원서</span></h1>
   <h2>1. 기본 인적사항 (학생 및 보호자)</h2>
   <table><colgroup><col style="width:13%"><col style="width:9%"><col style="width:22%"><col style="width:13%"><col style="width:17%"><col style="width:13%"><col style="width:13%"></colgroup>
-    <tr><th>학생 성명</th><td colspan="2">${v(s.name)}</td><th>생년월일</th><td class="c">${v(birth[0])}년 ${v(+birth[1]||"")}월 ${v(+birth[2]||"")}일</td><th>수업 시작일</th><td class="c">${v(a.start||"")}</td></tr>
+    <tr><th>학생 성명</th><td colspan="${s.birth ? 2 : 4}">${v(s.name)}</td>${s.birth ? `<th>생년월일</th><td class="c">${v(birth[0])}년 ${v(+birth[1]||"")}월 ${v(+birth[2]||"")}일</td>` : ""}<th>수업 시작일</th><td class="c">${v(a.start||"")}</td></tr>
     <tr><th>학교</th><td colspan="2">${v(s.school)}</td><th>학년</th><td class="c">${v(s.grade)}</td><th>학생 휴대폰</th><td class="nw">${v(s.phone)}</td></tr>
     <tr><th>주소</th><td colspan="4">${v(s.address)}</td><th>비상연락처</th><td class="nw">${v(s.emergency)}</td></tr>
     <tr><th rowspan="3">보호자</th><th class="sub">부</th><td colspan="3">${v(d.f?.name)}</td><th>휴대폰</th><td class="nw">${v(d.f?.phone)}</td></tr>
@@ -805,7 +815,7 @@ function resetForm(){
 function bindInputs(){
   $$("input[type=tel]").forEach(el => el.addEventListener("input", () => { el.value = fmtPhone(el.value); }));
   $$("[data-k]").forEach(el => el.addEventListener("input", () => el.classList.remove("invalid")));
-  $$("[data-k]").forEach(el => el.addEventListener("change", () => { el.classList.remove("invalid"); if(el.dataset.k==="s.birth") updateUnder14(); }));
+  $$("[data-k]").forEach(el => el.addEventListener("change", () => { el.classList.remove("invalid"); if(el.dataset.k==="s.grade") updateUnder14(); }));
   document.addEventListener("click", e => {
     const chip = e.target.closest(".chip");
     if (chip){ chip.classList.toggle("on"); return; }
@@ -819,16 +829,15 @@ function bindInputs(){
 }
 
 function updateUnder14(){
-  const birth = $('[data-k="s.birth"]').value; const a = ageOn(birth);
   const row = $('[data-c="pUnder14"]'); if(!row) return;
-  const show = a !== null && a < 14; row.classList.toggle("hidden", !show);
+  const show = isU14("", $('[data-k="s.grade"]').value); row.classList.toggle("hidden", !show);
   if (!show) delete data.consent.pUnder14;
 }
 
 function collect(){
   const get = k => $(`[data-k="${k}"]`)?.value.trim() || "";
   const d = {
-    s:{ name:get("s.name"), birth:get("s.birth"), school:get("s.school"), grade:get("s.grade"), phone:get("s.phone"), emergency:get("s.emergency"), address:get("s.address") },
+    s:{ name:get("s.name"), school:get("s.school"), grade:get("s.grade"), phone:get("s.phone"), emergency:get("s.emergency"), address:get("s.address") },
     f:{ name:get("f.name"), phone:get("f.phone") }, m:{ name:get("m.name"), phone:get("m.phone") },
     o:{ rel: $$('[data-multi="orel"] .chip.on').map(c=>c.dataset.o), name:get("o.name"), phone:get("o.phone"), note:get("o.note") },
     motive: $$('[data-multi="motive"] .chip.on').map(c=>c.dataset.o), referrer:get("referrer"),
@@ -853,7 +862,6 @@ function validate(i){
       if (!partial.n.value.trim()) errs.push(bad(partial.n));
       if (partial.p.value.replace(/\D/g,"").length < 9) errs.push(bad(partial.p));
     }
-    const b=$('[data-k="s.birth"]'); if (b.value && (new Date(b.value) > new Date() || ageOn(b.value) > 25)) errs.push(bad(b));
   }
   if (i===2){
     TXT.req.forEach(r => { const row=$(`[data-c="${r.k}"]`); if(row.classList.contains("hidden")) return;
@@ -1023,7 +1031,7 @@ function openAI(){
 
 /* =============================== 원서 내용 수정 =============================== */
 const ED_FIELDS = [
-  ["학생", [["s.name","학생 성명"],["s.birth","생년월일","date"],["s.school","학교"],["s.grade","학년"],["s.phone","학생 휴대폰"],["s.emergency","비상 연락처"],["s.address","주소","full"]]],
+  ["학생", [["s.name","학생 성명"],["s.school","학교"],["s.grade","학년"],["s.phone","학생 휴대폰"],["s.emergency","비상 연락처"],["s.address","주소","full"]]],
   ["보호자", [["f.name","부 성명"],["f.phone","부 휴대폰"],["m.name","모 성명"],["m.phone","모 휴대폰"],
              ["o.rel","비고 보호자","chips","할머니|할아버지|기타 보호자"],["o.name","보호자 성명"],["o.phone","보호자 휴대폰"],["o.note","비고 내용","full"]]],
   ["참고사항 · 학습 현황", [["motive","등록 동기","chips","맘카페|블로그·검색|학생 소개|학부모 소개|기타"],["referrer","소개해 주신 분","full"],
