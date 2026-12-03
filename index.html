@@ -1493,6 +1493,11 @@ input::placeholder { color: var(--muted); }
       </div>
     </div>
     <div class="field mt12">
+      <label>🗓 수업 시작일 <span style="font-weight:400;color:var(--muted);">(이 날부터 출석부·원비 회차에 들어가요 · 비우면 예전부터 다니던 학생)</span></label>
+      <input id="f-start" type="date" style="max-width:200px;">
+      <div id="f-start-fee" style="margin-top:8px;font-size:13px;line-height:1.7;"></div>
+    </div>
+    <div class="field mt12">
       <label>📱 학부모 앱 로그인 번호 <span style="font-weight:400;color:var(--muted);">(보호자 휴대폰 뒷 4자리 · 여러 개는 쉼표로)</span></label>
       <input id="f-pins" placeholder="예: 5678, 1234" inputmode="numeric">
     </div>
@@ -1957,6 +1962,7 @@ function timeToSlot(t) {
 // s.days 는 항상 가장 최근(마지막) 일정
 // 정규 시간표(적용일 이력만) — 원비 회차 계산에 사용
 function _daysRegular(s, ymd) {
+  if (s && s.start && ymd && ymd < s.start) return {};   // 수업 시작일 전에는 수업 없음
   var h = s && s.daysHist;
   if (!h || !h.length || !ymd) return (s && s.days) || {};
   var cur = null;
@@ -1972,6 +1978,7 @@ function _periodOn(s, ymd) {
 // 실제 그날 시간표 = 기간 시간표 > 정규 시간표, 그 위에 그날만 바뀐 시간(s.over[날짜]) 반영
 function daysOn(s, ymd, noOver) {
   if (!ymd) return (s && s.days) || {};
+  if (s && s.start && ymd < s.start) return {};
   var p = _periodOn(s, ymd), base = p ? (p.days || {}) : _daysRegular(s, ymd);
   var o = !noOver && s && s.over && s.over[ymd];
   if (o) {
@@ -1981,7 +1988,7 @@ function daysOn(s, ymd, noOver) {
   }
   return base;
 }
-function daysOnToday(s) { return daysOn(s, toLocalDateStr(new Date()), true); }
+function daysOnToday(s) { var t = toLocalDateStr(new Date()); return daysOn(s, s && s.start && s.start > t ? s.start : t, true); }
 function fmtDays(days) {
   days = days || {};
   var a = DAYS_ALL.filter(function(d) { return days[d]; }).map(function(d) { return d + ' ' + days[d].in + '~' + days[d].out; });
@@ -2404,6 +2411,7 @@ function openAddModal() {
   document.getElementById('form-title').textContent = '신규 학생 등록';
   document.getElementById('f-edit-id').value = '';
   ['f-name','f-school','f-note','f-friend-start','f-friend-ref'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('f-start').value = toLocalDateStr(new Date());
   ['f-grade','f-class'].forEach(id => document.getElementById(id).value = '');
   document.getElementById('f-base').value = '';
   document.getElementById('f-sibling').value = '0';
@@ -2432,6 +2440,7 @@ function openEditModal(id) {
   document.getElementById('f-friend-ref').value   = s.friendRef || '';
   document.getElementById('f-textbook').value = s.textbook || 0;
   document.getElementById('f-note').value    = s.note || '';
+  document.getElementById('f-start').value   = s.start || '';
   document.getElementById('day-schedule-inputs').innerHTML = buildDayInputs(s.days);
   calcDiscount();
   document.getElementById('modal-form').classList.remove('hidden');
@@ -2486,6 +2495,7 @@ function saveStudent() {
     friendRef:   document.getElementById('f-friend-ref').value.trim(),
     textbook:    parseInt(document.getElementById('f-textbook').value) || 0,
     note:        document.getElementById('f-note').value.trim(),
+    start:       document.getElementById('f-start').value || '',
     withdrawn:   false,
   };
 
@@ -3954,8 +3964,18 @@ function getActualSessions(s, rec) {
 
 function calcTotal(s, rec) {
   const unit     = getUnitPrice(s);       // 1회당 단가
-  const possible = getStudentSessions(s); // 청구월 달력 기준 수업 횟수 (결석 차감 없음)
-  return Math.max(0, possible * unit - getDiscount(s) + (rec ? rec.textbook || 0 : 0));
+  const possible = getStudentSessions(s); // 청구월 달력 기준 수업 횟수 (결석 차감 없음, 시작일 전 제외)
+  return Math.max(0, possible * unit - _discFor(s, getWonbiKey(), possible) + (rec ? rec.textbook || 0 : 0));
+}
+// 🆕 신규생: 시작한 달은 시작일부터 센 회차만큼만 청구, 할인도 회차 비율만큼만 (100원 단위)
+function _startMonth(s, mo) { return !!(s && s.start && mo && s.start.slice(0, 7) === mo && s.start.slice(8) !== '01'); }
+function _beforeStart(s, mo) { return !!(s && s.start && mo && mo < s.start.slice(0, 7)); }
+function _discFor(s, mo, cnt) {
+  var disc = getDiscount(s) || 0;
+  if (_beforeStart(s, mo)) return 0;
+  if (!_startMonth(s, mo)) return disc;
+  var base = getBaseSessions(s) || 1;
+  return Math.round(disc * Math.min(1, cnt / base) / 100) * 100;
 }
 
 // 수업 회차 정보 반환
@@ -4017,7 +4037,7 @@ function renderWonbi() {
       <td style="text-align:center">
         <input type="checkbox" class="wb-chk" data-id="${s.id}" style="width:auto;accent-color:var(--accent)">
       </td>
-      <td><strong>${s.name}</strong></td>
+      <td><strong>${s.name}</strong>${_startMonth(s, mo) ? `<div style="font-size:10px;color:var(--green);font-weight:700;">🆕 ${s.start.slice(5).replace('-','/')}부터</div>` : _beforeStart(s, mo) ? `<div style="font-size:10px;color:var(--muted);">${s.start.slice(5).replace('-','/')} 시작 예정</div>` : ''}</td>
       <td><span class="tag tag-blue" style="font-size:11px">${s.cls}</span></td>
       <td style="font-family:'DM Mono',monospace;font-size:12px">${getFinal(s).toLocaleString()}</td>
       <td style="text-align:center;">
@@ -4132,7 +4152,9 @@ function generateWonbiMsg() {
       let line = `${s.name} ${moLabel} 원비`;
       const notes = [];
       // 실제 수업 회차가 기준과 다를 때만 회차 표기
-      if (actSess !== baseSess) {
+      if (_startMonth(s, mo)) {
+        notes.push(`${+s.start.slice(5,7)}/${+s.start.slice(8)} 첫 수업부터 ${actSess}회`);
+      } else if (actSess !== baseSess) {
         notes.push(`${actSess}회 수업`);
       }
       if (rec.absent > 0) notes.push(`결석 ${rec.absent}회 차감`);
@@ -6792,6 +6814,8 @@ function startEnrollRegister(id) {
   }
   var date = d.submittedAt ? toLocalDateStr(new Date(d.submittedAt)) : '';
   document.getElementById('f-note').value = '입학원서 ' + date;
+  if (d.academy && d.academy.start) document.getElementById('f-start').value = d.academy.start;
+  setTimeout(startFeePreview, 0);
   toast('📝 원서 내용을 채웠어요. 반·요일·시간을 확인하고 저장해 주세요.');
 }
 
@@ -7495,13 +7519,13 @@ function _ppFee(s, mo) {
     if (isSchoolClosed(ymd)) { closed.push({ d: ymd, l: _ppHolName(ymd) || '휴무' }); continue; }
     cnt++;
   }
-  var unit = getUnitPrice(s), disc = getDiscount(s) || 0;
+  var unit = getUnitPrice(s), disc = _discFor(s, mo, cnt);
   var wd = loadWonbiData(), rec = wd[mo] && wd[mo][s.id];
   var tb = rec && rec.textbook ? +rec.textbook : (+s.textbook || 0);
   var dd = _daysRegular(s, mo + '-15');
   var pr = (s.periods || []).filter(function(p) { return p.from <= mo + '-31' && p.to >= mo + '-01'; })
     .map(function(p) { return { label: p.label, from: p.from, to: p.to }; });
-  return { mo: mo, sessions: cnt, baseSess: getBaseSessions(s), unit: unit, discount: disc, textbook: tb,
+  return { mo: mo, sessions: cnt, baseSess: getBaseSessions(s), unit: unit, discount: disc, textbook: tb, start: _startMonth(s, mo) ? s.start : null,
     total: Math.max(0, cnt * unit - disc + tb), closed: closed, periods: pr,
     days: DAYS_ALL.filter(function(k) { return dd[k]; }).map(function(k) { return k + ' ' + dd[k].in + '~' + dd[k].out; }).join(', ') };
 }
@@ -7520,7 +7544,11 @@ async function publishParent() {
     Object.keys(att).forEach(function(d) { if (d >= from && att[d] && att[d][s.id]) a[d] = att[d][s.id]; });
     Object.keys(ms).forEach(function(d) { var e = ms[d] && ms[d][s.id]; if (e && d >= from) mk[d] = { orig: e.origDate || '', in: e.in || '', out: e.out || '' }; });
     var nm = new Date(); nm.setDate(1); nm.setMonth(nm.getMonth() + 1);
-    var fee = null; try { fee = _ppFee(s, nm.getFullYear() + '-' + String(nm.getMonth() + 1).padStart(2, '0')); } catch(e) { console.warn('예상 원비 계산 실패', e); }
+    var fee = null; try {
+      var feeMo = nm.getFullYear() + '-' + String(nm.getMonth() + 1).padStart(2, '0');
+      if (s.start && s.start >= t && s.start.slice(0, 7) < feeMo) feeMo = s.start.slice(0, 7);   // 🆕 첫 수업 전에는 첫 달 원비를 보여줌
+      fee = _ppFee(s, feeMo);
+    } catch(e) { console.warn('예상 원비 계산 실패', e); }
     var comp = [];
     try { var gd = loadGradeData(), cr = (gd.comp && gd.comp[s.id]) || [], cut = _ppAdd(t, -75);
       comp = cr.filter(function(x) { return x && x.date && x.date >= cut; }).map(function(x) { return { name: x.name || '', date: x.date, award: x.award || '', score: (x.score == null ? '' : x.score) }; })
@@ -7531,7 +7559,7 @@ async function publishParent() {
     Object.keys(ckAll).forEach(function(d) { if (d >= _ppAdd(t, -40) && ckAll[d][s.id]) ck[d] = ckAll[d][s.id]; });
     var fbAll = fbSentLoad(), fbs = {};
     Object.keys(fbAll).forEach(function(d) { if (d >= _ppAdd(t, -45) && fbAll[d][s.id]) fbs[d] = { msg: fbAll[d][s.id].msg, at: fbAll[d][s.id].at }; });
-    var pub = JSON.parse(JSON.stringify({ fb: fbs, ck: ck, sid: s.id, name: s.name, school: s.school || '', grade: s.grade || '', days: s.days || {}, daysHist: s.daysHist || null, periods: per, over: ov, att: a, mk: mk, fee: fee, comp: comp }));
+    var pub = JSON.parse(JSON.stringify({ fb: fbs, ck: ck, sid: s.id, name: s.name, school: s.school || '', grade: s.grade || '', days: s.days || {}, daysHist: s.daysHist || null, periods: per, over: ov, att: a, mk: mk, fee: fee, comp: comp, start: s.start || null }));
     for (var j = 0; j < pins.length; j++) map[await _ppKey(s.name, pins[j])] = pub;
   }
   var hol = {};
@@ -8326,6 +8354,43 @@ function fbSendAll(cid) {
 }
 
 
+
+
+// ═══════════════════════════════════════════════
+// 🗓 수업 시작일 → 첫 달 원비 미리보기 (학생 등록·수정 창)
+// ═══════════════════════════════════════════════
+function _feeForForm(st, mo) {
+  var y = +mo.slice(0, 4), m = +mo.slice(5, 7), n = new Date(y, m, 0).getDate(), DW = ['일','월','화','수','목','금','토'], cnt = 0;
+  for (var d = 1; d <= n; d++) { var ymd = mo + '-' + String(d).padStart(2, '0'); if (isSchoolClosed(ymd)) continue; if (_daysRegular(st, ymd)[DW[new Date(ymd + 'T00:00:00').getDay()]]) cnt++; }
+  var unit = getUnitPrice(st), disc = _discFor(st, mo, cnt), tb = +st.textbook || 0;
+  return { cnt: cnt, unit: unit, disc: disc, tb: tb, total: Math.max(0, cnt * unit - disc + tb) };
+}
+function startFeePreview() {
+  var box = document.getElementById('f-start-fee'); if (!box) return;
+  var start = document.getElementById('f-start').value, base = parseInt(document.getElementById('f-base').value) || 0;
+  var days = {}; try { days = getDaysFromForm(); } catch(e) {}
+  if (!start || !base || !Object.keys(days).length) { box.innerHTML = start ? '<span style="color:var(--muted);">반·원비·요일을 넣으면 첫 달 원비가 계산돼요</span>' : ''; return; }
+  var st = { cls: document.getElementById('f-class').value, base: base, days: days, start: start,
+    sibling: parseInt(document.getElementById('f-sibling').value) || 0, competition: parseInt(document.getElementById('f-competition').value) || 0,
+    friend: parseInt(document.getElementById('f-friend').value) || 0, friendStart: document.getElementById('f-friend-start').value, textbook: parseInt(document.getElementById('f-textbook').value) || 0 };
+  var mo = start.slice(0, 7), a = mo.split('-').map(Number), nx = new Date(a[0], a[1], 1), mo2 = nx.getFullYear() + '-' + String(nx.getMonth() + 1).padStart(2, '0');
+  var f1 = _feeForForm(st, mo), f2 = _feeForForm(st, mo2), b = getBaseSessions(st);
+  var won = function(n) { return n.toLocaleString() + '원'; };
+  var line = function(lbl, f, first) {
+    return '<div><b>' + lbl + '</b> ' + f.cnt + '회 × ' + won(f.unit) + (f.disc ? ' − 할인 ' + won(f.disc) : '') + (f.tb ? ' + 교재 ' + won(f.tb) : '') + ' = <b style="color:var(--accent);font-size:15px;">' + won(f.total) + '</b>' + (first && f.cnt < b ? ' <span style="color:var(--muted);font-size:12px;">(기본 ' + b + '회 중 ' + f.cnt + '회)</span>' : '') + '</div>';
+  };
+  box.innerHTML = '<div style="background:var(--surface2);border-radius:10px;padding:10px 12px;">' +
+    (start.slice(8) === '01' ? line(a[1] + '월분', f1, false) : line('첫 달 ' + a[1] + '월분 (' + a[1] + '/' + (+start.slice(8)) + '부터)', f1, true)) +
+    line((nx.getMonth() + 1) + '월분 (다음 달)', f2, false) +
+    (f1.cnt === 0 ? '<div style="color:var(--orange);font-size:12px;">⚠️ 시작일부터 이번 달 수업일이 없어요 — 날짜·요일을 확인해주세요</div>' : '') +
+    '<div style="font-size:11px;color:var(--muted);margin-top:2px;">휴원일 빼고 계산 · 시작한 달은 할인도 회차 비율만큼만 적용 · 원비 탭에도 같은 금액으로 나와요</div></div>';
+}
+(function() {
+  var mf = document.getElementById('modal-form');
+  if (mf) { mf.addEventListener('input', function() { clearTimeout(window._sfT); window._sfT = setTimeout(startFeePreview, 150); }); mf.addEventListener('change', function() { setTimeout(startFeePreview, 50); }); }
+  var _sfAdd = openAddModal; openAddModal = function() { _sfAdd(); setTimeout(startFeePreview, 0); };
+  var _sfEdit = openEditModal; openEditModal = function(id) { _sfEdit(id); setTimeout(startFeePreview, 0); };
+})();
 
 // ═══════════════════════════════════════════════════════════════
 // 👩‍🏫 선생님 출퇴근 · 급여
