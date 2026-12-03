@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="루체수학">
 <meta name="theme-color" content="#FAF3DC">
-<meta name="color-scheme" content="light">
+<meta name="color-scheme" content="light only">
 <title>루체수학</title>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
@@ -271,6 +271,7 @@ function renderLogin(msg){
       <button class="btn" id="lBtn">시작하기</button>
     </form>
     <div class="muted small" style="margin-top:18px;line-height:1.7">학원 출결번호(보호자 휴대폰 뒷 4자리)를 입력해 주세요. 로그인이 안 되면 학원으로 연락 주세요.</div>
+    ${inAppBanner()}
   </div>`;
   $("#lPin").addEventListener("input", e => e.target.value = e.target.value.replace(/\D/g,"").slice(0,4));
   try { $("#lName").value = sessionStorage.getItem("lname") || ""; } catch(e) {}
@@ -814,7 +815,8 @@ function viewSet(){
   </div>
   ${pushCard()}
   <div class="card"><h3>📱 홈 화면에 앱으로 추가 <span class="pill p-new" style="vertical-align:2px">권장</span></h3>
-    <div class="small" style="line-height:1.8">아이폰: 사파리 아래 <b>공유 버튼</b> → <b>홈 화면에 추가</b><br>갤럭시: 크롬 오른쪽 위 <b>⋮</b> → <b>홈 화면에 추가</b></div>
+    ${_installEvt ? `<button class="btn" style="margin-bottom:10px" onclick="doInstall()">📲 홈 화면에 앱 설치하기</button>` : ""}
+    <div class="small" style="line-height:1.8">아이폰: 사파리 아래 <b>공유 버튼</b> → <b>홈 화면에 추가</b><br>갤럭시 삼성 인터넷: 아래 <b>≡ 메뉴</b> → <b>현재 페이지 추가</b> → <b>홈 화면</b><br>갤럭시 크롬: 오른쪽 위 <b>⋮</b> → <b>홈 화면에 추가</b> (또는 <b>앱 설치</b>)</div>
   </div>
   <div class="card"><h3>📋 전체 신청 내역</h3>${reqList().filter(r => r.type !== "comment").length ? reqList().filter(r => r.type !== "comment").map(reqItem).join("") : `<div class="empty">아직 신청 내역이 없어요</div>`}</div>
   <button class="btn ghost" style="margin-bottom:10px" onclick="logout()">로그아웃</button>`;
@@ -976,6 +978,30 @@ function liveAlert(icon, text){
 
 /* ---------------- 🔔 휴대폰 알림 (앱이 꺼져 있어도) ---------------- */
 const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const isAndroid = /Android/i.test(navigator.userAgent);
+const isSamsung = /SamsungBrowser/i.test(navigator.userAgent);
+// 카카오톡·네이버·인스타 등 앱 안에서 열린 경우 (알림·홈 화면 추가가 안 됨)
+const inApp = /KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|Line\/|DaumApps|everytimeApp|BAND\//i.test(navigator.userAgent);
+function openExternal(){
+  const url = location.href.split("#")[0];
+  if (/KAKAOTALK/i.test(navigator.userAgent)) { location.href = "kakaotalk://web/openExternal?url=" + encodeURIComponent(url); return; }
+  if (isAndroid) { location.href = "intent://" + url.replace(/^https?:\/\//, "") + "#Intent;scheme=https;package=com.android.chrome;end"; return; }
+  try { navigator.clipboard.writeText(url); toast("주소를 복사했어요 · 사파리에 붙여넣어 주세요"); } catch(e) { toast("오른쪽 아래 ⋯ → 다른 브라우저로 열기를 눌러주세요"); }
+}
+function inAppBanner(){
+  if (!inApp) return "";
+  return `<div style="margin-top:16px;background:#FFF4D6;border:1px solid #F0D58A;border-radius:14px;padding:12px 14px;font-size:14px;line-height:1.6;text-align:left">
+    ⚠️ 지금 <b>${/KAKAOTALK/i.test(navigator.userAgent) ? "카카오톡" : "앱"} 안의 화면</b>에서 열렸어요. 여기서는 알림 받기·홈 화면 추가가 안 돼요.
+    <button class="btn sm" style="margin-top:8px;width:100%" onclick="openExternal()">${isAndroid ? "크롬·인터넷 앱으로 열기" : "사파리로 열기"}</button></div>`;
+}
+// 갤럭시(크롬·삼성 인터넷): 홈 화면에 앱 설치 버튼
+let _installEvt = null;
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); _installEvt = e; try { if (typeof render === "function" && S && S.kids && S.kids.length) render(); } catch(err) {} });
+window.addEventListener("appinstalled", () => { _installEvt = null; toast("📲 홈 화면에 루체수학 앱을 추가했어요"); });
+async function doInstall(){
+  if (!_installEvt) return showHomeGuide();
+  _installEvt.prompt(); try { await _installEvt.userChoice; } catch(e) {} _installEvt = null; render();
+}
 const isStandalone = () => (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
 const PUSH_LS = "luce_parent_push_v1";
 const pushSaved = () => { try { return JSON.parse(localStorage.getItem(PUSH_LS) || "null"); } catch(e) { return null; } };
@@ -1043,6 +1069,10 @@ async function refreshPush(){
     if (t && (t !== p.token || S.kids.some(k => !(p.kids || []).includes(k.h)))) await savePushToken(t); } catch(e) {}
 }
 function showHomeGuide(){
+  if (isAndroid) return sheet(`<h3 style="margin:0 0 8px">📱 갤럭시 홈 화면에 추가하기</h3>
+    <div style="line-height:1.9;font-size:15px"><b>삼성 인터넷</b>: 아래쪽 <b>≡ 메뉴</b> → <b>현재 페이지 추가</b> → <b>홈 화면</b><br><b>크롬</b>: 오른쪽 위 <b>⋮</b> → <b>홈 화면에 추가</b> 또는 <b>앱 설치</b></div>
+    <div class="muted small" style="margin-top:10px">갤럭시는 홈 화면에 추가하지 않아도 알림을 받을 수 있어요. 추가하면 앱처럼 바로 열 수 있어요.</div>
+    <button class="btn" style="margin-top:14px" onclick="closeSheet()">알겠어요</button>`);
   sheet(`<h3 style="margin:0 0 8px">📱 아이폰은 홈 화면에 추가해야 알림이 와요</h3>
     <div style="line-height:1.9;font-size:15px">1. 사파리 아래쪽 <b>공유 버튼</b>(네모에 위 화살표)을 눌러요<br>2. <b>홈 화면에 추가</b>를 눌러요<br>3. 홈 화면에 생긴 <b>루체수학</b> 아이콘으로 앱을 열어요<br>4. 관리 탭에서 <b>🔔 알림 받기</b>를 눌러요</div>
     <div class="muted small" style="margin-top:10px">iOS 16.4 이상에서 쓸 수 있어요. 홈 화면 앱에서는 처음 한 번만 다시 로그인하면 돼요.</div>
@@ -1054,8 +1084,10 @@ function pushCard(){
     on: `<div class="sumbox small" style="line-height:1.7">✅ 이 휴대폰으로 알림을 받고 있어요<br><span class="muted">등원·하원 · 수업 피드백 · 선생님 답장 · 보강 확정 · 학원 공지</span></div><button class="btn ghost" style="margin-top:10px" onclick="disablePush()">알림 끄기</button>`,
     off: `<div class="small muted" style="line-height:1.7;margin-bottom:10px">앱을 닫아둬도 휴대폰 알림으로 받아요: 등원·하원, 수업 피드백, 선생님 답장, 보강 확정, 학원 공지</div><button class="btn" onclick="enablePush()">🔔 알림 받기</button>`,
     needHome: `<div class="small" style="line-height:1.7;margin-bottom:10px">아이폰은 <b>홈 화면에 추가한 앱</b>에서만 알림을 받을 수 있어요.</div><button class="btn" onclick="showHomeGuide()">📱 홈 화면에 추가하는 방법</button>`,
-    denied: `<div class="small" style="line-height:1.7">알림이 꺼져 있어요. 휴대폰 <b>설정 → 알림 → 루체수학</b>(또는 브라우저)에서 허용한 뒤 다시 열어주세요.</div>`,
-    unsupported: `<div class="small muted" style="line-height:1.7">이 휴대폰·브라우저는 알림을 지원하지 않아요. (아이폰은 iOS 16.4 이상, 갤럭시는 크롬에서 돼요) 앱을 열면 기록은 그대로 볼 수 있어요.</div>`
+    denied: isAndroid ? `<div class="small" style="line-height:1.7">알림이 차단돼 있어요. 주소창 왼쪽 <b>자물쇠(🔒) → 권한 → 알림 허용</b>으로 바꾼 뒤 다시 열어주세요. (홈 화면 앱이면 <b>설정 → 애플리케이션 → 루체수학 → 알림</b>)</div>`
+      : `<div class="small" style="line-height:1.7">알림이 꺼져 있어요. 휴대폰 <b>설정 → 알림 → 루체수학</b>(또는 브라우저)에서 허용한 뒤 다시 열어주세요.</div>`,
+    unsupported: inApp ? `<div class="small" style="line-height:1.7">카카오톡 등 <b>앱 안의 화면</b>에서는 알림을 받을 수 없어요.</div><button class="btn" style="margin-top:10px" onclick="openExternal()">${isAndroid ? "크롬·인터넷 앱으로 열기" : "사파리로 열기"}</button>`
+      : `<div class="small muted" style="line-height:1.7">이 휴대폰·브라우저는 알림을 지원하지 않아요. (아이폰은 iOS 16.4 이상, 갤럭시는 삼성 인터넷·크롬에서 돼요) 앱을 열면 기록은 그대로 볼 수 있어요.</div>`
   }[st];
   return `<div class="card"><h3>🔔 휴대폰 알림 ${st === "on" ? '<span class="pill p-ok" style="vertical-align:2px">켜짐</span>' : ""}</h3>${body}</div>`;
 }
