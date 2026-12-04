@@ -900,6 +900,28 @@ function showRules(){
 }
 
 /* ---------------- 선생님 피드백 ---------------- */
+// 📷 피드백 사진: fb_img/{id} 에서 받아와 보여줌 (누르면 크게)
+const fbImgCache = {};
+function fbImgs(f){
+  const ids = (f && f.imgs) || []; if (!ids.length) return "";
+  setTimeout(() => ids.forEach(loadFbImg), 0);
+  return `<div class="fbimgs" style="display:grid;grid-template-columns:repeat(${Math.min(ids.length, 2)},1fr);gap:8px;margin-top:10px">${ids.map(id =>
+    `<img data-fbimg="${id}" onclick="viewImg('${id}')" alt="사진" style="width:100%;aspect-ratio:${ids.length === 1 ? "4/3" : "1/1"};object-fit:cover;border-radius:12px;background:#F3EEDF;cursor:pointer" ${fbImgCache[id] ? `src="${fbImgCache[id]}"` : ""}>`).join("")}</div>`;
+}
+function loadFbImg(id){
+  const put = v => document.querySelectorAll(`img[data-fbimg="${id}"]`).forEach(e => { if (e.src !== v) e.src = v; });
+  if (fbImgCache[id]) return put(fbImgCache[id]);
+  if (fbImgCache[id] === null) return; fbImgCache[id] = null;
+  db.ref("fb_img/" + id).get().then(sn => { const v = sn.val(); if (v) { fbImgCache[id] = v; put(v); } else delete fbImgCache[id]; }).catch(() => { delete fbImgCache[id]; });
+}
+function viewImg(id){
+  const v = fbImgCache[id]; if (!v) return;
+  const o = document.createElement("div");
+  o.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px";
+  o.innerHTML = `<img src="${v}" style="max-width:100%;max-height:82vh;border-radius:8px"><div style="color:#ddd;font-size:13px;margin-top:12px">사진을 길게 누르면 저장할 수 있어요 · 화면을 누르면 닫혀요</div>`;
+  o.onclick = e => { if (e.target === o || e.target.tagName === "DIV") o.remove(); };
+  document.body.appendChild(o);
+}
 function fbList(m){ return Object.entries((m && m.fb) || {}).map(([d, v]) => ({ d, ...v })).sort((a, b) => b.d < a.d ? -1 : b.d > a.d ? 1 : (b.at||0) - (a.at||0)); }
 function lastFb(m){ return fbList(m)[0] || null; }
 function fbCard(){
@@ -908,13 +930,14 @@ function fbCard(){
   return `<div class="card fbcard"><h3>📝 선생님 피드백 ${fresh ? '<span class="pill p-new" style="vertical-align:2px">NEW</span>' : ""}</h3>
     <div class="muted small" style="margin-bottom:6px">${md(f.d)} 수업</div>
     <div class="fbmsg">${esc(f.msg)}</div>
+    ${fbImgs(f)}
     ${cmtThread(f.d)}
     <button class="btn" style="margin-top:12px" onclick="daySheet('${f.d}')">💬 선생님께 코멘트 남기기</button>
     ${fbList(me).length > 1 ? `<button class="btn ghost" style="margin-top:12px" onclick="fbHistory()">지난 피드백 보기 (${fbList(me).length - 1})</button>` : ""}</div>`;
 }
 function fbHistory(){
   sheet(`<h3 style="margin:0 0 10px">📝 ${esc(me.name)} 피드백 모아보기</h3>
-    ${fbList(me).map(f => `<div class="item" style="display:block"><div class="row" style="justify-content:space-between"><div class="tt">${md(f.d)}</div><button class="btn sm ghost" onclick="daySheet('${f.d}')">💬 코멘트</button></div><div class="fbmsg" style="margin-top:6px">${esc(f.msg)}</div>${cmtThread(f.d)}</div>`).join("")}
+    ${fbList(me).map(f => `<div class="item" style="display:block"><div class="row" style="justify-content:space-between"><div class="tt">${md(f.d)}</div><button class="btn sm ghost" onclick="daySheet('${f.d}')">💬 코멘트</button></div><div class="fbmsg" style="margin-top:6px">${esc(f.msg)}</div>${fbImgs(f)}${cmtThread(f.d)}</div>`).join("")}
     <button class="btn" style="margin-top:14px" onclick="closeSheet()">닫기</button>`);
 }
 
@@ -940,7 +963,7 @@ function daySheet(y){
       ${!R.has ? `<span class="ck-wait">아직 기록이 없어요</span>` : ""}
     </div>
     <div class="step" style="margin-top:16px">📝 선생님 피드백</div>
-    ${R.f ? `<div class="fbmsg">${esc(R.f.msg)}</div>` : `<div class="muted small">이 날 피드백은 아직 없어요</div>`}
+    ${R.f ? `<div class="fbmsg">${esc(R.f.msg)}</div>${fbImgs(R.f)}` : `<div class="muted small">이 날 피드백은 아직 없어요</div>`}
     <div class="step" style="margin-top:16px">💬 코멘트</div>
     ${cmtThread(y) || `<div class="muted small" style="margin-bottom:6px">궁금한 점이나 집에서의 모습을 선생님께 남겨주세요.</div>`}
     <textarea id="cmtTxt" maxlength="500" placeholder="예: 숙제 32p는 어려워해서 같이 풀어봤어요" oninput="cmtDraft['${y}']=this.value">${esc(cmtDraft[y] || "")}</textarea>
