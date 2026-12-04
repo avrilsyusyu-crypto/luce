@@ -58,6 +58,31 @@
           ".validate": "!newData.exists() || (newData.hasChildren(['token', 'at']) && newData.child('token').isString() && newData.child('token').val().length < 4096)"
         }
       }
+    },
+    "owner": {
+      ".read": "auth != null && auth.token.email === 'time_fic@naver.com'",
+      ".write": "auth != null && auth.token.email === 'time_fic@naver.com'"
+    },
+    "owner_tokens": {
+      ".read": "auth != null && auth.token.email === 'time_fic@naver.com'",
+      ".write": "auth != null && auth.token.email === 'time_fic@naver.com'"
+    },
+    "sys_err": {
+      ".read": "auth != null && auth.token.email === 'time_fic@naver.com'",
+      ".write": "auth != null && auth.token.email === 'time_fic@naver.com'",
+      "$h": {
+        "$id": {
+          ".write": "!data.exists() && root.child('parent_pub/students/' + $h).exists()",
+          ".validate": "newData.hasChildren(['step', 'at']) && newData.child('step').isString() && newData.child('step').val().length < 100 && (!newData.child('msg').exists() || (newData.child('msg').isString() && newData.child('msg').val().length < 500)) && (!newData.child('env').exists() || (newData.child('env').isString() && newData.child('env').val().length < 100))"
+        }
+      }
+    },
+    "fb_img": {
+      "$id": {
+        ".read": true,
+        ".write": "auth != null && auth.token.email === 'time_fic@naver.com'",
+        ".validate": "!newData.exists() || (newData.isString() && newData.val().beginsWith('data:image/') && newData.val().length < 900000)"
+      }
     }
   }
 }
