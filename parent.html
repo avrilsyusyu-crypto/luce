@@ -237,8 +237,10 @@ let offs = [];
 
 const cfg = () => Object.assign({}, CFG_DEFAULT, cal.cfg || {});
 
+const onLeave = (s, ymd) => (s && ymd && (s.leaves || []).find(l => l.from <= ymd && ymd <= l.to)) || null;
 function daysRegular(s, ymd){
   if (s && s.start && ymd && ymd < s.start) return {};   // 수업 시작일 전
+  if (onLeave(s, ymd)) return {};                          // 휴원 기간
   const h = s && s.daysHist;
   if (!h || !h.length) return (s && s.days) || {};
   let cur = null; for (const x of h) if (x.from <= ymd) cur = x;
@@ -248,6 +250,7 @@ const periodOn = (s, ymd) => ((s && s.periods) || []).find(p => p && p.from <= y
 // 그날 시간표 = 기간 시간표(방학 특강 등) > 정규 시간표, 그 위에 그날만 바뀐 시간
 function daysOn(s, ymd, noOver){
   if (s && s.start && ymd && ymd < s.start) return {};
+  if (onLeave(s, ymd)) return {};
   const p = periodOn(s, ymd); let base = p ? (p.days || {}) : daysRegular(s, ymd);
   const o = !noOver && s && s.over && s.over[ymd];
   if (o) { base = Object.assign({}, base); const dw = dowOf(ymd); if (o.in && o.out) base[dw] = { in:o.in, out:o.out }; else delete base[dw]; }
@@ -427,8 +430,10 @@ function viewHome(){
   const upHol = Object.entries(cal.holidays || {}).filter(([d]) => d >= t && d <= addDays(t, 30)).sort();
   const soon = upHol.filter(([d]) => d <= addDays(t, 21));
   const todayMv = moveState(t);
+  const myLv = (me.leaves || []).filter(l => l.to >= t && l.from <= addDays(t, 30)).sort((a, b) => a.from < b.from ? -1 : 1)[0];
   return `
   ${pushNudge()}
+  ${myLv ? `<div class="holban" style="background:linear-gradient(135deg,#E6F3FF,#CFE6FF);border-color:#9DC6F0;color:#123E6A"><div class="hb"><span class="dd" style="background:#2F6FB5">${myLv.from <= t ? "휴원 중" : "D-" + Math.round((dOf(myLv.from) - dOf(t)) / 864e5)}</span><div><b>🏖 ${mdShort(myLv.from)} ~ ${mdShort(myLv.to)} 휴원${myLv.memo ? " · " + esc(myLv.memo) : ""}</b><div class="small">${mdShort(addDays(myLv.to, 1))}부터 원래 시간표로 다시 수업해요 · 이 기간은 원비에서 빠져요</div></div></div></div>` : ""}
   ${soon.length ? `<div class="holban">${soon.map(([d, l]) => { const n = Math.round((dOf(d) - dOf(t)) / 864e5), mine = daysOn(me, d, true)[dowOf(d)];
       return `<div class="hb"><span class="dd">${n === 0 ? "오늘" : "D-" + n}</span><div><b>${mdShort(d)} ${esc(l)}${/휴무|휴원/.test(l) ? "" : " · 학원 휴무"}</b>${mine ? `<div class="small">이 날 ${esc(me.name)} 수업(${mine.in})은 쉬어요</div>` : ""}</div></div>`; }).join("")}</div>` : ""}
   <div class="card">
