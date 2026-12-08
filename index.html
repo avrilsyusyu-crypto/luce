@@ -7676,7 +7676,7 @@ function _ppProcess() {
     var applyNow = !r.cancel && r.status === 'new';
     if (!cancelNow && !applyNow) return;
     _ppBusy[path] = true;
-    var blocked = applyNow && r.type === 'makeup' && stMkOff()[r.mdate];
+    var blocked = applyNow && r.type === 'makeup' && (stMkOff()[r.mdate] || _ppMkBlocked(r.mdate, r.in, r.out));
     var next = cancelNow ? 'canceled' : (stu && !blocked ? 'applied' : 'rejected');
     fbDb.ref(path + '/status').transaction(function(cur) { return cur === r.status ? next : undefined; }).then(function(res) {
       if (!res.committed) return;
@@ -7684,7 +7684,7 @@ function _ppProcess() {
       else if (stu && !blocked) _ppApply(r);
       var up = {}; up[path + '/doneAt'] = firebase.database.ServerValue.TIMESTAMP; up[path + '/seen'] = false;
       if (!stu && !cancelNow) up[path + '/note'] = '학생 정보를 찾을 수 없어요. 학원으로 연락 주세요';
-      if (blocked) up[path + '/note'] = '이 날은 선생님 사정으로 보강을 받지 않아요. 다른 날로 신청해 주세요';
+      if (blocked) up[path + '/note'] = '이 날·시간은 학원 사정으로 보강을 받지 않아요. 다른 날로 신청해 주세요';
       if (r.type === 'makeup') up['parent_pub/hold/' + r.mdate + '/' + r.id] = null;
       if (r.type === 'move') up['parent_pub/hold/' + r.date + '/' + r.id] = null;
       return fbDb.ref().update(up).then(function() {
@@ -7760,11 +7760,11 @@ function renderParentTab() {
   var act = document.activeElement;
   if (act && box.contains(act) && /INPUT|TEXTAREA|SELECT/.test(act.tagName)) return;   // 입력 중에는 다시 그리지 않음
   var newN = _ppReqs.filter(function(r) { return r.seen === false || r.status === 'new'; }).length;
-  var subs = [['req', '📬 신청·코멘트' + (newN ? ' (' + newN + ')' : '')], ['notice', '📢 공지'], ['sun', '☀️ 일요일 보강'], ['pins', '🔑 로그인 번호'], ['cfg', '⚙️ 보강 설정·알림']];
+  var subs = [['req', '📬 신청·코멘트' + (newN ? ' (' + newN + ')' : '')], ['notice', '📢 공지'], ['sun', '☀️ 일요일 보강'], ['block', '🚫 보강 막기'], ['pins', '🔑 로그인 번호'], ['cfg', '⚙️ 보강 설정·알림']];
   var h = '<div class="flex" style="gap:4px;border-bottom:1px solid var(--border);margin-bottom:14px;flex-wrap:wrap;align-items:flex-end;">' +
     subs.map(function(x) { return '<button class="att-sub-btn' + (_ppSub === x[0] ? ' active' : '') + '" onclick="ppSub(\'' + x[0] + '\')">' + x[1] + '</button>'; }).join('') +
     '<span id="pp-pubat" style="margin-left:auto;font-size:11px;color:var(--muted);padding-bottom:8px;"></span></div>';
-  h += ({ req: _ppViewReq, notice: _ppViewNotice, sun: _ppViewSun, pins: _ppViewPins, cfg: _ppViewCfg })[_ppSub]();
+  h += ({ req: _ppViewReq, notice: _ppViewNotice, sun: _ppViewSun, block: _ppViewBlock, pins: _ppViewPins, cfg: _ppViewCfg })[_ppSub]();
   box.innerHTML = h; _ppRenderHead();
 }
 function _ppViewReq() {
@@ -7856,6 +7856,84 @@ function ppDelSun(d) {
   var cnt = _ppReqs.filter(function(r) { return r.type === 'makeup' && r.mdate === d && (r.status === 'applied' || r.status === 'new'); }).length;
   if (!confirm(_ppMd(d) + ' 일요일 보강을 닫을까요?' + (cnt ? '\n(이미 신청된 ' + cnt + '건은 그대로 남아요)' : ''))) return;
   fbDb.ref('parent_pub/cal/sundays/' + d).remove();
+}
+
+
+// ═══════════════════════════════════════════════
+// 🚫 보강 막기 — 원장님이 정한 날·시간에는 학부모 앱에서 보강 신청이 안 돼요
+//   parent_pub/cal/mkBlock/{id} = {kind:'date'|'week', date | dow, since, until, from?, to?, memo}
+//   from/to 가 없으면 하루 종일
+// ═══════════════════════════════════════════════
+var _PP_DW = ['일','월','화','수','목','금','토'];
+function _ppBlockList() { var b = _ppCal.mkBlock || {}; return Object.keys(b).map(function(k) { return Object.assign({ id: k }, b[k]); }); }
+function _ppBlockHits(b, ymd) {
+  var dw = _PP_DW[new Date(ymd + 'T00:00:00').getDay()];
+  return b.kind === 'week' ? (b.dow === dw && (!b.since || ymd >= b.since) && (!b.until || ymd <= b.until)) : b.date === ymd;
+}
+function _ppMkBlocked(ymd, a, z) {
+  if (!ymd) return false;
+  return _ppBlockList().some(function(b) {
+    if (!_ppBlockHits(b, ymd)) return false;
+    if (!b.from || !b.to || !a || !z) return true;
+    return _ppMin(a) < _ppMin(b.to) && _ppMin(b.from) < _ppMin(z);
+  });
+}
+function _ppBlockTxt(b) {
+  return (b.kind === 'week' ? '매주 ' + b.dow + '요일' + (b.until ? ' (' + _ppMd(b.until) + '까지)' : '') : _ppMd(b.date)) + ' · ' + (b.from && b.to ? b.from + '~' + b.to : '하루 종일');
+}
+function _ppViewBlock() {
+  var t = toLocalDateStr(new Date()), list = _ppBlockList().sort(function(a, b) { return (a.kind + (a.date || a.dow)) < (b.kind + (b.date || b.dow)) ? -1 : 1; });
+  var staff = (typeof stMkOff === 'function') ? stMkOff() : {};
+  var h = '<div class="card" style="max-width:720px;"><div class="card-title"><span class="dot"></span> 보강 막는 날·시간 추가</div>' +
+    '<div style="font-size:12px;color:var(--muted);margin-bottom:10px;line-height:1.7;">정한 날·시간에는 학부모 앱에서 보강 시간이 안 보이고, 신청이 들어와도 자동으로 반려돼요. 정규 수업과 수업 시간 변경은 그대로예요.</div>' +
+    '<div class="flex" style="gap:14px;margin-bottom:10px;font-size:14px;"><label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input type="radio" name="pp-b-kind" value="date" checked style="width:auto;" onchange="_ppBlockKind()"> 특정 날짜</label>' +
+    '<label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input type="radio" name="pp-b-kind" value="week" style="width:auto;" onchange="_ppBlockKind()"> 매주 반복 (요일)</label></div>' +
+    '<div class="grid2"><div class="field" id="pp-b-date-w"><label>날짜</label><input type="date" id="pp-b-date" value="' + t + '"></div>' +
+    '<div class="field" id="pp-b-dow-w" style="display:none;"><label>요일</label><select id="pp-b-dow">' + ['월','화','수','목','금','토','일'].map(function(d) { return '<option>' + d + '</option>'; }).join('') + '</select></div>' +
+    '<div class="field" id="pp-b-until-w" style="display:none;"><label>언제까지 (비우면 계속)</label><input type="date" id="pp-b-until"></div></div>' +
+    '<label style="display:flex;gap:6px;align-items:center;margin-top:12px;font-size:14px;cursor:pointer;"><input type="checkbox" id="pp-b-all" checked style="width:auto;" onchange="document.getElementById(\'pp-b-time\').style.display=this.checked?\'none\':\'\'"> 하루 종일 막기</label>' +
+    '<div class="grid2 mt8" id="pp-b-time" style="display:none;"><div class="field"><label>막는 시간 시작</label><select id="pp-b-from">' + _ppTimeOpts('16:00', '13:00', '22:00') + '</select></div>' +
+    '<div class="field"><label>끝</label><select id="pp-b-to">' + _ppTimeOpts('19:00', '13:30', '22:30') + '</select></div></div>' +
+    '<div class="field mt8"><label>메모 (원장님만 봐요)</label><input id="pp-b-memo" placeholder="예: 학부모 상담, 개인 일정, 시험대비 정원 마감"></div>' +
+    '<button class="btn btn-primary mt12" onclick="ppAddBlock()">🚫 보강 막기</button></div>';
+  h += '<div class="card" style="max-width:720px;"><div class="card-title"><span class="dot"></span> 막아둔 날·시간</div>' +
+    (list.length ? list.map(function(b) {
+      var old = b.kind === 'date' ? b.date < t : (b.until && b.until < t);
+      return '<div class="flex" style="justify-content:space-between;padding:9px 0;border-top:1px solid var(--border);' + (old ? 'opacity:.5;' : '') + '"><div><strong>' + _ppE(_ppBlockTxt(b)) + '</strong>' +
+        (b.memo ? ' <span style="font-size:12px;color:var(--muted);">· ' + _ppE(b.memo) + '</span>' : '') + '</div><button class="btn btn-ghost btn-sm" onclick="ppDelBlock(\'' + b.id + '\')">풀기</button></div>';
+    }).join('') : '<div style="color:var(--muted);font-size:13px;">막아둔 날이 없어요</div>');
+  var sk = Object.keys(staff).sort();
+  if (sk.length) h += '<div style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--border);font-size:12px;color:var(--muted);line-height:1.8;">👩‍🏫 선생님 못 오는 날 (선생님 급여 탭에서 관리): ' + sk.map(function(d) { return _ppMd(d) + ' ' + _ppE(staff[d]); }).join(' · ') + '</div>';
+  return h + '</div>';
+}
+function _ppBlockKind() {
+  var wk = document.querySelector('input[name=pp-b-kind]:checked').value === 'week';
+  document.getElementById('pp-b-date-w').style.display = wk ? 'none' : '';
+  document.getElementById('pp-b-dow-w').style.display = wk ? '' : 'none';
+  document.getElementById('pp-b-until-w').style.display = wk ? '' : 'none';
+}
+function ppAddBlock() {
+  var g = function(x) { return document.getElementById(x); };
+  var wk = document.querySelector('input[name=pp-b-kind]:checked').value === 'week', all = g('pp-b-all').checked, t = toLocalDateStr(new Date());
+  var b = { kind: wk ? 'week' : 'date', memo: g('pp-b-memo').value.trim().slice(0, 60), at: Date.now() };
+  if (wk) { b.dow = g('pp-b-dow').value; b.since = t; if (g('pp-b-until').value) b.until = g('pp-b-until').value; }
+  else { b.date = g('pp-b-date').value; if (!b.date) { toast('⚠️ 날짜를 골라주세요'); return; } }
+  if (!all) { b.from = g('pp-b-from').value; b.to = g('pp-b-to').value; if (_ppMin(b.to) <= _ppMin(b.from)) { toast('⚠️ 끝나는 시간이 더 늦어야 해요'); return; } }
+  // 이미 잡힌 보강 확인 (앞으로 8주)
+  var hits = [];
+  _ppReqs.forEach(function(r) {
+    if (r.type !== 'makeup' || r.cancel || (r.status !== 'applied' && r.status !== 'new') || r.mdate < t) return;
+    if (_ppBlockHits(b, r.mdate) && (!b.from || (_ppMin(r.in) < _ppMin(b.to) && _ppMin(b.from) < _ppMin(r.out)))) hits.push(r.name + ' ' + _ppMd(r.mdate) + ' ' + r.in + '~' + r.out);
+  });
+  fbDb.ref('parent_pub/cal/mkBlock').push().set(b).then(function() {
+    toast('🚫 ' + _ppBlockTxt(b) + ' 보강을 막았어요');
+    if (hits.length) setTimeout(function() { alert('⚠️ 이미 잡혀 있는 보강이 있어요 (그대로 남아 있어요)\n\n' + hits.join('\n') + '\n\n필요하면 학부모님께 따로 연락해 주세요.'); }, 300);
+  }).catch(function(e) { toast('⚠️ 저장 실패: ' + (e.message || e)); });
+}
+function ppDelBlock(id) {
+  var b = _ppBlockList().find(function(x) { return x.id === id; }); if (!b) return;
+  if (!confirm(_ppBlockTxt(b) + ' 막기를 풀까요?')) return;
+  fbDb.ref('parent_pub/cal/mkBlock/' + id).remove().then(function() { toast('보강을 다시 열었어요'); });
 }
 
 function _ppEnrollPins(s) {
