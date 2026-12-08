@@ -3989,7 +3989,12 @@ function getActualSessions(s, rec) {
   return Math.max(0, possible - absDeducted);
 }
 
+function _wbHasOv(rec) { return !!(rec && rec.override !== undefined && rec.override !== null && rec.override !== ''); }
 function calcTotal(s, rec) {
+  if (_wbHasOv(rec)) return Math.max(0, (+rec.override || 0) + (rec.textbook || 0));   // ✏️ 원장님이 직접 정한 원비
+  return _wbAutoTotal(s, rec);
+}
+function _wbAutoTotal(s, rec) {
   const unit     = getUnitPrice(s);       // 1회당 단가
   const possible = getStudentSessions(s); // 청구월 달력 기준 수업 횟수 (결석 차감 없음, 시작일 전 제외)
   return Math.max(0, possible * unit - _discFor(s, getWonbiKey(), possible) + (rec ? rec.textbook || 0 : 0));
@@ -4022,6 +4027,7 @@ function renderWonbiRow(mo, sid) {
   const total  = calcTotal(s, rec);
   const el = (id) => document.getElementById(id);
   if (el(`wb-total-${sid}`)) el(`wb-total-${sid}`).textContent = total.toLocaleString() + '원';
+  if (el(`wb-ov-${sid}`)) el(`wb-ov-${sid}`).textContent = _wbHasOv(rec) ? '✏️ 직접 수정 (자동 ' + _wbAutoTotal(s, rec).toLocaleString() + '원)' : '';
   // 결석 차감 표시 → 실제 회차 기반 증감 표시
   const { possible, actual, baseSess, diff } = getExtraInfo(s, rec);
   if (el(`wb-absdec-${sid}`)) {
@@ -4091,8 +4097,10 @@ function renderWonbi() {
         <input type="number" value="${rec.textbook||0}" min="0" style="width:72px;${iStyle}text-align:right;"
           oninput="setWonbiField('${mo}',${s.id},'textbook',parseInt(this.value)||0)">
       </td>
-      <td style="font-weight:700;color:var(--accent);font-family:'DM Mono',monospace" id="wb-total-${s.id}">
-        ${total.toLocaleString()}원
+      <td style="white-space:nowrap;">
+        <span style="font-weight:700;color:var(--accent);font-family:'DM Mono',monospace" id="wb-total-${s.id}">${total.toLocaleString()}원</span>
+        <button class="btn btn-ghost btn-sm" style="padding:2px 6px;font-size:11px;margin-left:2px;" title="원비 직접 수정" onclick="wbEditTotal('${mo}',${s.id})">✏️</button>
+        <div id="wb-ov-${s.id}" style="font-size:10px;color:var(--orange);font-weight:700;">${_wbHasOv(rec) ? '✏️ 직접 수정 (자동 ' + _wbAutoTotal(s, rec).toLocaleString() + '원)' : ''}</div>
       </td>
       <td>
         <span id="wb-paid-${s.id}" class="${rec.paid?'wb-paid':'wb-unpaid'}"
@@ -7365,9 +7373,9 @@ function ledgerImportTuition() {
     (hist[sid] || []).forEach(function(r) {
       if (!r || !r.paidDate || !r.mo || !r.amount) return;
       var st = students.find(function(x) { return String(x.id) === String(sid); });
-      var it = { id: 'wb-' + sid + '-' + r.mo, date: r.paidDate, type: 'income', cat: 't1', amount: r.amount,
-        memo: (st ? st.name : '학생 ' + sid) + ' ' + Number(r.mo.slice(5)) + '월 원비', who: LG.settings.members[0], src: 'wonbi', ts: Date.parse(r.paidDate) || Date.now() };
-      var k = r.paidDate.slice(0, 7); (byMonth[k] = byMonth[k] || []).push(it);
+      var tb = Math.min(+r.textbook || 0, r.amount), nm = (st ? st.name : '학생 ' + sid) + ' ' + Number(r.mo.slice(5)) + '월', k = r.paidDate.slice(0, 7);
+      if (r.amount - tb > 0) (byMonth[k] = byMonth[k] || []).push({ id: 'wb-' + sid + '-' + r.mo, date: r.paidDate, type: 'income', cat: 't1', amount: r.amount - tb, memo: nm + ' 원비', who: LG.settings.members[0], src: 'wonbi', ts: Date.parse(r.paidDate) || Date.now() });
+      if (tb > 0) (byMonth[k] = byMonth[k] || []).push({ id: 'wb-' + sid + '-' + r.mo + '-tb', date: r.paidDate, type: 'income', cat: 't3', amount: tb, memo: nm + ' 교재비', who: LG.settings.members[0], src: 'wonbi', ts: Date.parse(r.paidDate) || Date.now() });
     });
   });
   var n = 0, jobs = [];
@@ -7384,16 +7392,48 @@ setWonbiField = function(mo, sid, field, val) {
   _origSetWonbiField(mo, sid, field, val);
   if (field !== 'paid') return;
   var id = 'wb-' + sid + '-' + mo;
-  if (prev && prev.paidDate) ledgerOp({ op: 'remove', id: id, key: prev.paidDate.slice(0, 7) });
-  if (val) {
-    var r = getPayHistory(sid).find(function(x) { return x.mo === mo; });
-    var s = students.find(function(x) { return x.id === sid; });
-    if (!r || !r.amount) return;
-    ledgerOp({ op: 'upsert', id: id, key: r.paidDate.slice(0, 7), item: {
-      id: id, date: r.paidDate, type: 'income', cat: 't1', amount: r.amount,
-      memo: (s ? s.name : '학생') + ' ' + Number(mo.slice(5)) + '월 원비', who: '계좌이체', src: 'wonbi', ts: Date.now() } });
-  }
+  if (prev && prev.paidDate) { ledgerOp({ op: 'remove', id: id, key: prev.paidDate.slice(0, 7) }); ledgerOp({ op: 'remove', id: id + '-tb', key: prev.paidDate.slice(0, 7) }); }
+  if (val) _wbLedgerPut(mo, sid);
 };
+// 📒 회계에 원비(수강료)와 교재비를 따로 기록
+function _wbLedgerPut(mo, sid) {
+  var h = loadPayHistory(), r = (h[sid] || []).find(function(x) { return x.mo === mo; });
+  var s = students.find(function(x) { return x.id === sid; }), rec = getWonbiRecord(mo, sid);
+  if (!r || !r.amount) return;
+  var tb = Math.min(+rec.textbook || 0, r.amount), tu = r.amount - tb, id = 'wb-' + sid + '-' + mo, key = r.paidDate.slice(0, 7);
+  r.textbook = tb; savePayHistory(h);
+  var nm = (s ? s.name : '학생') + ' ' + Number(mo.slice(5)) + '월';
+  if (tu > 0) ledgerOp({ op: 'upsert', id: id, key: key, item: { id: id, date: r.paidDate, type: 'income', cat: 't1', amount: tu, memo: nm + ' 원비', who: '계좌이체', src: 'wonbi', ts: Date.now() } });
+  else ledgerOp({ op: 'remove', id: id, key: key });
+  if (tb > 0) ledgerOp({ op: 'upsert', id: id + '-tb', key: key, item: { id: id + '-tb', date: r.paidDate, type: 'income', cat: 't3', amount: tb, memo: nm + ' 교재비', who: '계좌이체', src: 'wonbi', ts: Date.now() } });
+  else ledgerOp({ op: 'remove', id: id + '-tb', key: key });
+}
+// 납부한 뒤 금액(원비 수정·교재비)을 바꾸면 납부 기록과 회계도 같이 고침
+var _wbSetField2 = setWonbiField;
+setWonbiField = function(mo, sid, field, val) {
+  _wbSetField2(mo, sid, field, val);
+  if (field !== 'override' && field !== 'textbook') return;
+  var rec = getWonbiRecord(mo, sid); if (!rec.paid) return;
+  clearTimeout((window._wbLT = window._wbLT || {})[sid + mo]);
+  window._wbLT[sid + mo] = setTimeout(function() {
+    var s = students.find(function(x) { return x.id === sid; }), h = loadPayHistory(), r = (h[sid] || []).find(function(x) { return x.mo === mo; });
+    if (!s || !r) return;
+    var cur = getWonbiKey && getWonbiKey(); r.amount = calcTotal(s, getWonbiRecord(mo, sid)); savePayHistory(h); void cur;
+    _wbLedgerPut(mo, sid); toast('📒 회계 금액도 고쳤어요');
+  }, 900);
+};
+// ✏️ 원비 직접 수정 (교재비 제외 금액) — 비우면 자동 계산으로 돌아감
+function wbEditTotal(mo, sid) {
+  var s = students.find(function(x) { return x.id === sid; }); if (!s) return;
+  var rec = getWonbiRecord(mo, sid), auto = _wbAutoTotal(s, rec) - (rec.textbook || 0);
+  var cur = _wbHasOv(rec) ? rec.override : auto;
+  var v = prompt(s.name + ' ' + Number(mo.slice(5)) + '월 원비 (교재비 빼고)\n\n자동 계산: ' + auto.toLocaleString() + '원\n바꿀 금액을 넣어주세요. 비우면 자동 계산으로 돌아가요.', String(cur));
+  if (v === null) return;
+  v = String(v).replace(/[^0-9]/g, '');
+  setWonbiField(mo, sid, 'override', v === '' || +v === auto ? null : +v);
+  renderWonbi();
+  toast(v === '' || +v === auto ? '자동 계산 원비로 돌렸어요' : '✏️ ' + s.name + ' 원비를 ' + (+v).toLocaleString() + '원으로 바꿨어요');
+}
 
 // 특강 납부 표시 ↔ 회계
 var _origToggleSpecialPaid = toggleSpecialPaid;
@@ -7555,7 +7595,7 @@ function _ppFee(s, mo) {
   var pr = (s.periods || []).filter(function(p) { return p.from <= mo + '-31' && p.to >= mo + '-01'; })
     .map(function(p) { return { label: p.label, from: p.from, to: p.to }; });
   return { mo: mo, sessions: cnt, baseSess: getBaseSessions(s), unit: unit, discount: disc, textbook: tb, start: _startMonth(s, mo) ? s.start : null,
-    total: Math.max(0, cnt * unit - disc + tb), closed: closed, periods: pr,
+    total: _wbHasOv(rec) ? Math.max(0, (+rec.override || 0) + tb) : Math.max(0, cnt * unit - disc + tb), adjusted: _wbHasOv(rec) || null, closed: closed, periods: pr,
     days: DAYS_ALL.filter(function(k) { return dd[k]; }).map(function(k) { return k + ' ' + dd[k].in + '~' + dd[k].out; }).join(', ') };
 }
 
