@@ -880,7 +880,7 @@ const won = n => (+n || 0).toLocaleString("ko-KR") + "원";
 function feeCard(){
   const f = me.fee; if (!f || !f.mo) return "";
   const [y, m] = f.mo.split("-").map(Number);
-  const rows = [
+  const rows = f.adjusted ? [["원비 (학원 안내 금액)", won(f.total - (f.textbook || 0))], ...(f.textbook ? [["교재비", won(f.textbook)]] : [])] : [
     [`수업 ${f.sessions}회 × ${won(f.unit)}`, won(f.sessions * f.unit)],
     ...(f.discount ? [["할인", "-" + won(f.discount)]] : []),
     ...(f.textbook ? [["교재비", won(f.textbook)]] : [])
@@ -892,7 +892,7 @@ function feeCard(){
     ${f.periods && f.periods.length ? `<div class="small" style="color:var(--blue)">❄️ ${f.periods.map(p => esc(p.label)).join(", ")} 기간 시간표·특강비는 별도 안내예요</div>` : ""}
     ${f.closed && f.closed.length ? `<div class="muted small">휴무로 빠지는 수업: ${f.closed.map(x => `${mdShort(x.d)} ${esc(x.l)}`).join(", ")}</div>` : ""}</div>
     <div style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px">${rows.map(([a,b]) => `<div class="row" style="justify-content:space-between;padding:3px 0"><span class="muted">${a}</span><span>${b}</span></div>`).join("")}
-    <div class="row" style="justify-content:space-between;padding:8px 0 0;border-top:1px dashed var(--line);margin-top:6px"><b>예상 원비</b><b style="font-size:19px;color:var(--accent)">${won(f.total)}</b></div></div>
+    <div class="row" style="justify-content:space-between;padding:8px 0 0;border-top:1px dashed var(--line);margin-top:6px"><b>${f.adjusted ? "원비" : "예상 원비"}</b><b style="font-size:19px;color:var(--accent)">${won(f.total)}</b></div></div>
     <div class="muted small" style="margin-top:8px;line-height:1.6">달력 기준 예상 금액이에요. 휴무 일정 등에 따라 바뀔 수 있고, 정확한 금액은 학원 안내를 따라 주세요.</div></div>`;
 }
 function switchKid(h){ saveDraft(); S.cur = h; saveS(); tab = "home"; calMonth = null; selDay = null; ab = { date:null, reason:null, memo:"" }; mk = { orig:null, date:null, dur:cfg().minDur, start:null }; start(); }
