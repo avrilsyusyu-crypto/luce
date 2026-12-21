@@ -8437,12 +8437,47 @@ renderFbResults = function(items, cid) {
     row.insertAdjacentHTML('afterend', '<div class="fb-imgs" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;"></div>');
     var pre = m ? ((sent[m.id] && sent[m.id].imgs) || ((fbDraftLoad()[ymd] || {})[m.id] || {}).imgs || []) : [];
     card.dataset.imgs = pre.join(','); fbDrawImgs(card);
-    mb.addEventListener('input', function() { fbDraftDebounced(cid); });
-    card.querySelector('.fb-to').addEventListener('change', function() { fbDraftDebounced(cid); });
+    mb.addEventListener('input', function() { card.dataset.t = Date.now(); fbDraftDebounced(cid); });
+    card.querySelector('.fb-to').addEventListener('change', function() { fbDupMark(cid); fbDraftDebounced(cid); });
   });
+  fbDupMark(cid);
   fbDraftFromCards(cid);
   box.querySelectorAll('.fb-msg-card').forEach(fbCardState);
 };
+// ⚠️ 같은 학생 카드가 여러 개일 때 (메모를 두 번 붙여넣는 등)
+//   앱·자동 전송에는 학생당 카드 하나만: 사진 있는 카드 > 직접 고친 카드 > 나중에 고친 카드 > 위쪽 카드
+function _fbScore(c) { return (_fbCardImgs(c).length ? 4e13 : 0) + (+c.dataset.t || 0); }
+function fbPickCards(cid) {
+  var best = {}, order = [];
+  document.querySelectorAll('#' + (cid || 'fb-memo-results') + ' .fb-msg-card').forEach(function(c) {
+    var sid = parseInt((c.querySelector('.fb-to') || {}).value); if (!sid) return;
+    if (!best[sid]) { best[sid] = c; order.push(sid); }
+    else if (_fbScore(c) > _fbScore(best[sid])) best[sid] = c;
+  });
+  return order.map(function(sid) { return best[sid]; });
+}
+function fbDupMark(cid) {
+  var box = document.getElementById(cid || 'fb-memo-results'); if (!box) return;
+  var cards = Array.from(box.querySelectorAll('.fb-msg-card')), cnt = {}, picked = fbPickCards(cid);
+  cards.forEach(function(c) { var sid = parseInt((c.querySelector('.fb-to') || {}).value); if (sid) cnt[sid] = (cnt[sid] || 0) + 1; });
+  var names = [];
+  cards.forEach(function(c) {
+    var sid = parseInt((c.querySelector('.fb-to') || {}).value), w = c.querySelector('.fb-dup');
+    if (w) w.remove();
+    if (!sid || cnt[sid] < 2) return;
+    var main = picked.indexOf(c) >= 0, nm = (students.find(function(x) { return x.id === sid; }) || {}).name || '';
+    if (main && names.indexOf(nm) < 0) names.push(nm);
+    c.insertAdjacentHTML('afterbegin', '<div class="fb-dup" style="background:' + (main ? 'rgba(26,158,110,0.10);color:#0e7a52' : 'rgba(229,72,77,0.08);color:var(--red)') + ';border-radius:8px;padding:6px 10px;font-size:12px;font-weight:700;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;">' +
+      (main ? '✅ ' + nm + ' 카드가 ' + cnt[sid] + '개예요 — 앱에는 이 카드가 가요' : '⚠️ ' + nm + ' 카드가 하나 더 있어요 — 이 카드는 앱으로 안 가요') +
+      '<button class="btn btn-ghost btn-sm" style="padding:2px 8px;font-size:11px;" onclick="fbDelCard(this)">🗑 이 카드 지우기</button></div>');
+  });
+  if (names.length) toast('⚠️ 같은 학생 카드가 두 번 있어요: ' + names.join(', ') + ' — 사진·수정한 카드만 앱으로 가요');
+}
+function fbDelCard(btn) {
+  var card = btn.closest('.fb-msg-card'), box = card.closest('[id]'), cid = box && box.id;
+  if (!confirm('이 카드를 목록에서 지울까요? (이미 앱으로 보낸 내용은 그대로예요)')) return;
+  card.remove(); fbDupMark(cid); fbDraftFromCards(cid);
+}
 // ── ⏰ 자동 전송 대기 (오후 9:45에 서버가 안 보낸 것만 보냄) ──
 //   luche_fbdraft_v1 = {_auto: true|false, 날짜: {학생id: {msg, at, name, skip?}}}
 function fbDraftLoad() { try { return JSON.parse(localStorage.getItem('luche_fbdraft_v1') || '{}'); } catch(e) { return {}; } }
@@ -8455,7 +8490,7 @@ var _fbDraftT = null;
 function fbDraftFromCards(cid) {
   var box = document.getElementById(cid || 'fb-memo-results'); if (!box) return;
   var ymd = _fbYmd(), d = fbDraftLoad(), day = d[ymd] || {}, next = {};
-  box.querySelectorAll('.fb-msg-card').forEach(function(c) {
+  fbPickCards(cid || 'fb-memo-results').forEach(function(c) {
     var sid = parseInt((c.querySelector('.fb-to') || {}).value); if (!sid) return;
     var msg = c.querySelector('.fb-msg-box').innerText.trim(); if (!msg) return;
     var s = students.find(function(x) { return x.id === sid; });
@@ -8540,10 +8575,10 @@ async function fbAddImgs(inp) {
     try {
       var data = await _fbShrink(files[i]), id = _fbRid();
       await fbDb.ref('fb_img/' + id).set(data);
-      _fbImgCache[id] = data; ids.push(id); card.dataset.imgs = ids.join(','); fbDrawImgs(card);
+      _fbImgCache[id] = data; ids.push(id); card.dataset.imgs = ids.join(','); card.dataset.t = Date.now(); fbDrawImgs(card);
     } catch(e) { console.error(e); toast('⚠️ ' + (e && e.code === 'PERMISSION_DENIED' ? 'Firebase 규칙에 fb_img를 넣어주세요' : (e.message || '사진 올리기 실패'))); return; }
   }
-  fbDraftFromCards(card.closest('[id]') && card.closest('[id]').id);
+  fbDupMark(card.closest('[id]') && card.closest('[id]').id); fbDraftFromCards(card.closest('[id]') && card.closest('[id]').id);
   toast('📷 사진 ' + files.length + '장을 붙였어요 · 앱으로 보내면 함께 가요');
 }
 function fbDelImg(btn, id) {
@@ -8570,7 +8605,7 @@ function fbSendOne(card) {
   _fbPrune(d); fbSentSave(d); fbCardState(card); fbAutoBar(); toast('📱 학부모 앱으로 보냈어요');
 }
 function fbSendAll(cid) {
-  var cards = Array.from(document.querySelectorAll('#' + cid + ' .fb-msg-card')), ymd = _fbYmd(), d = fbSentLoad();
+  var all = Array.from(document.querySelectorAll('#' + cid + ' .fb-msg-card')), cards = fbPickCards(cid), ymd = _fbYmd(), d = fbSentLoad();
   var ok = 0, skip = [], dup = 0;
   cards.forEach(function(c) {
     var sid = parseInt(c.querySelector('.fb-to').value);
@@ -8579,7 +8614,7 @@ function fbSendAll(cid) {
   });
   if (!ok) { toast('⚠️ 보낼 수 있는 피드백이 없어요'); return; }
   if (dup && !confirm(ymd.slice(5).replace('-', '/') + ' 피드백을 이미 보낸 학생이 ' + dup + '명 있어요. 새 내용으로 다시 보낼까요?')) return;
-  _fbPrune(d); fbSentSave(d); cards.forEach(fbCardState); fbAutoBar();
+  _fbPrune(d); fbSentSave(d); all.forEach(fbCardState); fbAutoBar();
   toast('📱 ' + ok + '명에게 보냈어요' + (skip.length ? ' · 못 보낸 학생: ' + skip.join(', ') + ' (카톡으로 보내주세요)' : ''));
 }
 
