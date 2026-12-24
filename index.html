@@ -7747,10 +7747,28 @@ function ppReject(h, id) {
 }
 function ppReply(h, id) {
   var r = _ppReqs.find(function(x) { return x.h === h && x.id === id; }); if (!r) return;
-  var t = prompt((r.name || '') + ' 학부모 코멘트 (' + _ppMd(r.date) + ')\n\n"' + (r.text || '') + '"\n\n답장 (학부모 앱에 보여요)', r.note || '');
-  if (t === null) return;
-  var up = {}; up['parent_req/' + h + '/' + id + '/note'] = t.trim().slice(0, 300); up['parent_req/' + h + '/' + id + '/seen'] = true;
-  fbDb.ref().update(up).then(function() { toast('↩︎ 답장을 보냈어요'); });
+  var o = document.getElementById('pp-reply-modal'); if (o) o.remove();
+  o = document.createElement('div'); o.id = 'pp-reply-modal';
+  o.style.cssText = 'position:fixed;inset:0;z-index:5000;background:rgba(30,25,15,.45);display:flex;align-items:center;justify-content:center;padding:16px;';
+  o.innerHTML = '<div style="background:#fff;border-radius:16px;width:100%;max-width:560px;max-height:92vh;overflow:auto;padding:18px 18px 16px;box-shadow:0 10px 40px rgba(0,0,0,.2);">' +
+    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><b style="font-size:16px;">↩︎ ' + _ppE(r.name || '') + ' 학부모님께 답장</b><button onclick="document.getElementById(\'pp-reply-modal\').remove()" style="border:none;background:none;font-size:20px;cursor:pointer;color:#999;">✕</button></div>' +
+    '<div style="background:#F6F0DF;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.6;white-space:pre-wrap;margin-bottom:10px;"><span style="color:#8C8574;font-size:12px;">' + _ppMd(r.date) + ' 수업 코멘트</span>\n' + _ppE(r.text || '') + '</div>' +
+    '<textarea id="pp-reply-txt" maxlength="2000" style="width:100%;min-height:200px;font-size:15px;line-height:1.7;padding:12px;border:1px solid #EADFC2;border-radius:10px;box-sizing:border-box;resize:vertical;font-family:inherit;" placeholder="답장을 적어주세요. 엔터로 줄을 바꿀 수 있어요.">' + _ppE(r.note || '') + '</textarea>' +
+    '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:8px;"><span id="pp-reply-n" style="font-size:12px;color:#8C8574;"></span>' +
+    '<button class="btn btn-primary" id="pp-reply-go" style="min-width:140px;">' + (r.note ? '답장 고치기' : '답장 보내기') + '</button></div></div>';
+  o.addEventListener('click', function(e) { if (e.target === o) o.remove(); });
+  document.body.appendChild(o);
+  var ta = document.getElementById('pp-reply-txt'), n = document.getElementById('pp-reply-n');
+  var cnt = function() { n.textContent = ta.value.length + ' / 2000자 · 학부모 앱에 그대로(줄바꿈 포함) 보여요'; };
+  ta.addEventListener('input', cnt); cnt(); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+  document.getElementById('pp-reply-go').onclick = function() {
+    var t = ta.value.replace(/\s+$/, '').replace(/^\s+/, '');
+    if (!t && !r.note) { toast('답장을 적어주세요'); return; }
+    var up = {}; up['parent_req/' + h + '/' + id + '/note'] = t.slice(0, 2000); up['parent_req/' + h + '/' + id + '/seen'] = true;
+    this.disabled = true;
+    fbDb.ref().update(up).then(function() { o.remove(); toast('↩︎ 답장을 보냈어요'); })
+      .catch(function(e) { document.getElementById('pp-reply-go').disabled = false; toast('⚠️ 보내지 못했어요: ' + (e.message || e)); });
+  };
 }
 function ppMarkSeen(h, id) { fbDb.ref('parent_req/' + h + '/' + id + '/seen').set(true); }
 function ppSeenAll() {
