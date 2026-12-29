@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LUCE MATH | 루체수학 특강비 계산기</title>
+<link rel="icon" type="image/png" href="owner-icon-192.png">
+<style>
+:root{--bg:#FBF8EF;--card:#fff;--line:#EADFC2;--line2:#F2EBD8;--ink:#2B2620;--sub:#6F685A;--muted:#9A937F;--gold:#8A733F;--gold-d:#6E5B30;--gold-l:#F6F0DF;--green:#1a9e6e;--red:#d63b3b;--blue:#2F62C8}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Noto Sans KR",sans-serif;font-size:15px;-webkit-text-size-adjust:100%}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{border:1px solid var(--line);border-radius:10px;padding:9px 11px;background:#fff;font-size:15px;width:100%}
+input:focus,select:focus,textarea:focus{outline:2px solid rgba(138,115,63,.25);border-color:var(--gold)}
+button{cursor:pointer;border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 14px;font-weight:600}
+button:hover{border-color:var(--gold)}
+.pri{background:var(--gold);color:#fff;border-color:var(--gold)}
+.pri:hover{background:var(--gold-d)}
+.sm{padding:5px 10px;font-size:13px;border-radius:8px}
+.ghost{background:transparent}
+header{display:flex;align-items:center;gap:14px;padding:16px 24px;border-bottom:1px solid var(--line);background:#fff;position:sticky;top:0;z-index:20}
+header .logo{font-weight:900;letter-spacing:2px;color:var(--gold);font-size:18px}
+header .t{font-size:14px;color:var(--sub);font-weight:600}
+header nav{margin-left:auto;display:flex;gap:6px}
+header nav button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+main{max-width:1280px;margin:0 auto;padding:20px}
+.grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(330px,1fr);gap:18px;align-items:start}
+@media(max-width:960px){.grid{grid-template-columns:1fr}header{padding:12px 14px;flex-wrap:wrap}header nav{margin-left:0;width:100%}main{padding:12px}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:16px}
+.card h2{margin:0 0 14px;font-size:16px;display:flex;align-items:center;gap:8px}
+.card h2 .n{width:22px;height:22px;border-radius:50%;background:var(--gold);color:#fff;font-size:12px;display:inline-flex;align-items:center;justify-content:center}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+label.f{display:block;font-size:12px;font-weight:700;color:var(--sub);margin:0 0 5px}
+.hint{font-size:12px;color:var(--muted);line-height:1.6;margin-top:6px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{flex:1;min-width:90px;padding:10px 8px;border-radius:12px;text-align:center}
+.seg button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.seg button small{display:block;font-weight:400;font-size:11px;opacity:.75;margin-top:2px}
+.week{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+@media(max-width:620px){.week{grid-template-columns:repeat(3,1fr)}}
+.day{border:1px solid var(--line);border-radius:12px;padding:10px;background:#fff}
+.day.reg{border-color:#C9B98A;background:#FDFAF1}.day.add{border-color:#9EC4B3;background:#F3FAF6}
+.day b{display:block;font-size:16px;margin-bottom:6px}
+.day select{padding:6px 8px;font-size:13px;margin-top:4px}
+.day .lb{font-size:11px;color:var(--muted);margin-top:6px}
+table{width:100%;border-collapse:collapse}
+th,td{padding:8px 8px;border-bottom:1px solid var(--line2);text-align:left;font-size:14px}
+th{font-size:12px;color:var(--sub);font-weight:700;background:#FDFBF5}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.cnt input{width:80px;padding:6px 8px;text-align:right}
+.cnt .auto{font-size:11px;color:var(--muted)}
+.res{position:sticky;top:82px}
+.res .big{font-size:38px;font-weight:900;letter-spacing:-1px;color:var(--gold-d);font-variant-numeric:tabular-nums}
+.res .auto{font-size:14px;color:var(--sub)}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px dashed var(--line2);font-size:14px}
+.kv span:last-child{font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
+.kv.h{border-bottom:none;padding-top:12px;font-size:12px;color:var(--muted);font-weight:700}
+.pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700}
+.p-a{background:#F6F0DF;color:var(--gold-d)}.p-b{background:#E4F3EC;color:#0e7a52}.p-c{background:#EAE6F8;color:#4b3a9a}
+.paid{background:#E4F3EC;color:#0e7a52}.unpaid{background:#FDECEC;color:var(--red)}
+.msg{white-space:pre-wrap;background:var(--gold-l);border-radius:12px;padding:14px;font-size:14px;line-height:1.7}
+.dates{max-height:460px;overflow:auto;border:1px solid var(--line2);border-radius:12px}
+.dates td{padding:6px 8px}
+.dates select{padding:5px 6px;font-size:13px}
+.dates tr.x td{color:var(--muted)}
+.k-ext{color:var(--gold-d)}.k-add{color:#0e7a52}
+.sum{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+@media(max-width:700px){.sum{grid-template-columns:repeat(2,1fr)}}
+.sum div{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.sum small{display:block;color:var(--muted);font-size:12px;font-weight:700}
+.sum b{font-size:20px;font-variant-numeric:tabular-nums}
+.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:11px 18px;border-radius:999px;font-size:14px;z-index:99;opacity:0;transition:opacity .25s;pointer-events:none}
+.toast.on{opacity:1}
+.hidden{display:none!important}
+.warn{color:var(--red);font-size:12px;font-weight:700;margin-top:6px}
+.note-std{background:#FFF7E6;border:1px solid #F0D58A;border-radius:10px;padding:8px 12px;font-size:12px;color:#7a5a10;margin-bottom:12px}
+</style>
+</head>
+<body>
+<header>
+  <span class="logo">LUCE MATH</span><span class="t">루체수학 특강비 계산기</span>
+  <nav><button id="tabCalc" class="on" onclick="tab('calc')">🧮 계산</button><button id="tabList" onclick="tab('list')">📋 특강 내역</button><button id="tabSet" onclick="tab('set')">⚙️ 기준 설정</button></nav>
+</header>
+<main>
+<!-- ═════════ 계산 ═════════ -->
+<section id="vCalc">
+  <div id="stdNote"></div>
+  <div class="grid">
+    <div>
+      <div class="card"><h2><span class="n">1</span>학생 정보</h2>
+        <div class="row">
+          <div><label class="f">학생 이름</label><input id="name" list="stuList" placeholder="이름 (학생 현황에서 고르면 자동 입력)"><datalist id="stuList"></datalist></div>
+          <div><label class="f">과정</label><select id="level"><option value="elem">초등부</option><option value="mid">중등부</option><option value="high">고등부</option></select></div>
+          <div><label class="f">월 정규 수업료</label><input id="regFee" inputmode="numeric"><div class="hint" id="regFeeHint"></div></div>
+        </div>
+        <div class="row" style="margin-top:12px">
+          <div><label class="f">특강 시작일</label><input type="date" id="start"></div>
+          <div><label class="f">특강 종료일</label><input type="date" id="end"></div>
+          <div><label class="f">특강 기간 (주)</label><select id="weeks"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option><option value="c">직접 입력</option></select><input id="weeksC" class="hidden" inputmode="decimal" placeholder="예: 2.5" style="margin-top:6px"></div>
+        </div>
+        <div style="margin-top:12px"><label class="f">비고</label><input id="note" placeholder="예: 1/12~1/16 가족여행"></div>
+      </div>
+
+      <div class="card"><h2><span class="n">2</span>특강 유형</h2>
+        <div class="seg" id="typeSeg">
+          <button data-v="A">시간 연장형<small>정규 수업일에 연장</small></button>
+          <button data-v="B">수업 추가형<small>추가 등원 수업</small></button>
+          <button data-v="C">복합형<small>연장 + 추가 등원</small></button>
+        </div>
+      </div>
+
+      <div class="card"><h2><span class="n">3</span>주간 특강 시간표</h2>
+        <div class="week" id="week"></div>
+        <div class="hint">요일마다 <b>정규</b>(원래 수업일) / <b>추가</b>(특강으로 더 오는 날)을 고르고, 그날 <b>연장 시간</b>을 정해 주세요. 추가 등원일의 기본 수업 시간은 <span id="addMinTxt"></span>이에요.</div>
+        <div class="row" style="margin-top:10px"><div><label class="f">추가 등원 기본 수업 시간</label><select id="addMin"></select></div></div>
+      </div>
+
+      <div class="card"><h2><span class="n">4</span>계산 방식</h2>
+        <div class="seg" id="modeSeg">
+          <button data-v="simple">간편 계산<small>요일 × 주 수 · 횟수 직접 수정 가능</small></button>
+          <button data-v="sched">개별 일정<small>날짜마다 결석·여행·휴무 반영</small></button>
+        </div>
+        <div id="simpleBox" style="margin-top:14px">
+          <table class="cnt"><thead><tr><th>항목</th><th class="num">횟수</th><th class="num">회당</th><th class="num">총 시간</th></tr></thead><tbody id="simpleRows"></tbody></table>
+          <div class="hint">횟수는 <b>요일 × 주 수</b>로 자동 계산돼요. 여행 등으로 빠지는 날이 있으면 횟수를 직접 고쳐 주세요(빈칸이면 자동).</div>
+        </div>
+        <div id="schedBox" class="hidden" style="margin-top:14px">
+          <div class="hint" id="schedHint" style="margin:0 0 8px"></div>
+          <div class="dates"><table><thead><tr><th>날짜</th><th>구분</th><th>연장</th></tr></thead><tbody id="dateRows"></tbody></table></div>
+          <div class="hint">공휴일·학원 휴무일은 자동으로 <b>학원 휴무</b>로 표시돼요. 정규 수업·보강·결석·개인 일정·휴무는 특강비에서 빠져요.</div>
+        </div>
+      </div>
+
+      <div class="card"><h2><span class="n">5</span>청구 금액 조정</h2>
+        <div class="row">
+          <div><label class="f">반올림</label><select id="round"><option value="0">반올림 없음</option><option value="100">100원 단위</option><option value="1000">1,000원 단위</option><option value="5000">5,000원 단위</option><option value="10000">10,000원 단위</option></select></div>
+          <div><label class="f">할인 금액 (원)</label><input id="discAmt" inputmode="numeric" placeholder="0"></div>
+          <div><label class="f">할인율 (%)</label><input id="discRate" inputmode="decimal" placeholder="0"></div>
+          <div><label class="f">최종 특강비 직접 지정</label><input id="finalOv" inputmode="numeric" placeholder="비우면 자동"></div>
+        </div>
+        <div style="margin-top:12px" id="reasonBox"><label class="f">조정 사유</label><input id="reason" placeholder="예: 형제 할인, 중간 합류"></div>
+        <div class="warn" id="adjWarn"></div>
+      </div>
+    </div>
+
+    <div class="res">
+      <div class="card" id="resCard"></div>
+      <div class="card"><h2>📨 학부모 안내문</h2><div class="msg" id="msg"></div>
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="pri" onclick="copyMsg()">📋 안내문 복사</button><button onclick="saveRec()" id="saveBtn">💾 내역 저장</button><button class="ghost" onclick="newCalc()">새로 계산</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════ 내역 ═════════ -->
+<section id="vList" class="hidden">
+  <div class="sum" id="sum"></div>
+  <div class="card">
+    <div class="row" style="margin-bottom:12px">
+      <div><label class="f">학생 이름 검색</label><input id="q" placeholder="이름"></div>
+      <div><label class="f">과정</label><select id="fLevel"><option value="">전체</option><option value="elem">초등부</option><option value="mid">중등부</option><option value="high">고등부</option></select></div>
+      <div><label class="f">특강 유형</label><select id="fType"><option value="">전체</option><option value="A">시간 연장형</option><option value="B">수업 추가형</option><option value="C">복합형</option></select></div>
+      <div><label class="f">납부</label><select id="fPaid"><option value="">전체</option><option value="1">납부 완료</option><option value="0">미납</option></select></div>
+    </div>
+    <div style="overflow:auto"><table><thead><tr><th>학생</th><th>과정</th><th>유형</th><th>기간</th><th class="num">추가 학습</th><th class="num">청구 특강비</th><th>납부</th><th></th></tr></thead><tbody id="recRows"></tbody></table></div>
+    <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
+      <button onclick="csvAll()">⬇️ 전체 내역 CSV</button>
+      <button onclick="backup()">💾 JSON 백업</button>
+      <label class="sm" style="border:1px solid var(--line);border-radius:10px;padding:8px 14px;font-weight:600;cursor:pointer;background:#fff">📂 백업 복원<input type="file" accept=".json,application/json" class="hidden" onchange="restore(this)"></label>
+    </div>
+    <div class="hint">내역은 이 브라우저에만 저장되고 외부로 전송되지 않아요. 브라우저 기록을 지우면 사라질 수 있으니 가끔 <b>JSON 백업</b>을 받아 두세요.</div>
+  </div>
+</section>
+
+<!-- ═════════ 설정 ═════════ -->
+<section id="vSet" class="hidden">
+  <div class="card" style="max-width:760px"><h2>⚙️ 기본 교습비 설정</h2>
+    <div class="row">
+      <div><label class="f">초등부 월 정규 수업료</label><input id="s_elem" inputmode="numeric"></div>
+      <div><label class="f">중등부 월 정규 수업료</label><input id="s_mid" inputmode="numeric"></div>
+      <div><label class="f">고등부 월 정규 수업료</label><input id="s_high" inputmode="numeric"></div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <div><label class="f">월 기준 수업 횟수</label><input id="s_regCnt" inputmode="numeric"></div>
+      <div><label class="f">정규 수업 1회 (분)</label><input id="s_regMin" inputmode="numeric"></div>
+    </div>
+    <h2 style="margin-top:22px">시간 연장형 기준 (초·중등 공통)</h2>
+    <div class="row">
+      <div><label class="f">기본 특강비</label><input id="s_extFee" inputmode="numeric"></div>
+      <div><label class="f">기준 기간 (주)</label><input id="s_extWeeks" inputmode="numeric"></div>
+      <div><label class="f">기준 횟수</label><input id="s_extCnt" inputmode="numeric"></div>
+      <div><label class="f">기준 회당 연장 (분)</label><input id="s_extPer" inputmode="numeric"></div>
+    </div>
+    <div class="hint" id="setInfo"></div>
+    <div class="row" style="margin-top:12px"><div><label class="f">기본 반올림</label><select id="s_round"><option value="0">반올림 없음</option><option value="100">100원 단위</option><option value="1000">1,000원 단위</option><option value="5000">5,000원 단위</option><option value="10000">10,000원 단위</option></select></div></div>
+    <div style="display:flex;gap:8px;margin-top:16px"><button class="pri" onclick="saveSettings()">설정 저장</button><button class="ghost" onclick="resetSettings()">처음 값으로</button></div>
+    <div class="hint">바꾼 기준은 새로 계산하는 특강비에 바로 반영돼요. 이미 저장한 내역은 저장할 때의 기준과 금액을 그대로 유지해요.</div>
+  </div>
+</section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ═══════════════════════════════════════════════════════════════
+   LUCE MATH 특강비 계산기
+   · 계산 중간값은 소수점 그대로, 최종 청구 금액에서만 반올림
+   · 저장: 이 브라우저 localStorage (luche_special_v1 / luche_special_cfg_v1)
+   · 학생 목록: 같은 주소의 홈페이지가 저장해 둔 luche_students_v2 를 읽어서 자동 입력 (읽기만 함)
+   ═══════════════════════════════════════════════════════════════ */
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const DOWS = ["월","화","수","목","금","토"], JS_DOW = ["일","월","화","수","목","금","토"];
+const LV = { elem: "초등부", mid: "중등부", high: "고등부" }, TY = { A: "시간 연장형", B: "수업 추가형", C: "복합형" };
+const KIND = { reg: "정규 수업", regx: "정규 + 시간 연장", add: "추가 수업", addx: "추가 + 시간 연장", mk: "정규 수업 보강", abs: "결석", own: "개인 일정", off: "학원 휴무" };
+const DEF = { elem: 260000, mid: 360000, high: 475000, regCnt: 12, regMin: 180, extFee: 150000, extWeeks: 3, extCnt: 9, extPer: 120, round: 1000 };
+const KR_HOL = {"01-01":1,"03-01":1,"05-05":1,"06-06":1,"08-15":1,"10-03":1,"10-09":1,"12-25":1,
+  "2027-02-06":1,"2027-02-07":1,"2027-02-08":1,"2027-02-09":1,"2027-03-02":1,"2027-05-13":1,"2027-08-16":1,"2027-09-14":1,"2027-09-15":1,"2027-09-16":1,"2027-10-04":1,"2027-10-11":1,
+  "2028-01-26":1,"2028-01-27":1,"2028-01-28":1,"2028-05-02":1,"2028-10-02":1,"2028-10-03":1,"2028-10-04":1,"2028-10-05":1};
+const won = n => (Math.round(n) || 0).toLocaleString("ko-KR") + "원";
+const hm = m => { m = Math.round(m); const h = Math.floor(m / 60), r = m % 60; return h && r ? `${h}시간 ${r}분` : h ? `${h}시간` : `${r}분`; };
+const num = v => { const x = parseFloat(String(v ?? "").replace(/[^0-9.\-]/g, "")); return isFinite(x) ? x : NaN; };
+const pad = n => String(n).padStart(2, "0");
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const md = s => s ? `${+s.slice(5, 7)}/${+s.slice(8)}` : "";
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+function toast(t){ const e = $("#toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove("on"), 2200); }
+function load(k, d){ try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch(e) { return d; } }
+function store(k, v){ localStorage.setItem(k, JSON.stringify(v)); }
+
+let CFG = Object.assign({}, DEF, load("luche_special_cfg_v1", {}));
+let RECS = load("luche_special_v1", []);
+let F = null;            // 지금 계산 중인 내용
+let editId = null;       // 수정 중인 내역 id
+let snapCfg = null;      // 수정 중인 내역의 저장 당시 기준 (없으면 현재 기준)
+const cfg = () => snapCfg || CFG;
+
+/* ── 학원 휴무일 (홈페이지 설정) + 공휴일 ── */
+function academyHol(){ try { return (JSON.parse(localStorage.getItem("luche_holidays_v1") || "[]")).map(h => h.date); } catch(e) { return []; } }
+function isOff(d){ return !!(KR_HOL[d] || KR_HOL[d.slice(5)] || academyHol().includes(d)); }
+
+/* ── 학생 현황 (홈페이지) ── */
+function students(){ try { return (JSON.parse(localStorage.getItem("luche_students_v2") || "[]")).filter(s => !s.withdrawn); } catch(e) { return []; } }
+function lvOf(s){ const g = s.grade || ""; return /^중/.test(g) || /중등/.test(s.cls || "") ? "mid" : /^고/.test(g) || /고등/.test(s.cls || "") ? "high" : "elem"; }
+
+function blank(){
+  const t = new Date(), st = new Date(t.getFullYear(), t.getMonth(), t.getDate() + ((8 - t.getDay()) % 7 || 7));
+  const en = new Date(st); en.setDate(st.getDate() + 18);
+  const week = {}; DOWS.forEach(d => week[d] = { kind: "", ext: 0 });
+  return { name: "", level: "elem", regFee: "", start: ymd(st), end: ymd(en), weeks: "3", weeksC: "", note: "", type: "A", mode: "simple",
+    addMin: cfg().regMin, week, cnt: {}, dates: {}, round: String(cfg().round), discAmt: "", discRate: "", finalOv: "", reason: "" };
+}
+
+/* ═════════ 계산 ═════════ */
+function weeksOf(f){ return f.weeks === "c" ? (num(f.weeksC) || 0) : +f.weeks; }
+function buildDates(f){
+  if (!f.start || !f.end || f.end < f.start) return [];
+  const out = []; let d = new Date(f.start + "T00:00:00"); const e = new Date(f.end + "T00:00:00");
+  for (let i = 0; d <= e && i < 120; i++, d.setDate(d.getDate() + 1)) {
+    const y = ymd(d), dw = JS_DOW[d.getDay()], w = f.week[dw];
+    if (!w || !w.kind) continue;
+    const saved = f.dates[y];
+    let kind = w.kind === "reg" ? (w.ext ? "regx" : "reg") : (w.ext ? "addx" : "add"), ext = w.ext || 0;
+    if (isOff(y)) kind = "off";
+    if (saved) { kind = saved.kind; ext = saved.ext ?? ext; }
+    out.push({ y, dw, kind, ext, base: w.kind });
+  }
+  return out;
+}
+function calc(f){
+  const c = cfg(), perMin = c.extFee / (c.extCnt * c.extPer), regFee = num(f.regFee) || c[f.level];
+  const addUnit = regFee / c.regCnt, addMin = +f.addMin || c.regMin;
+  const useExt = f.type !== "B", useAdd = f.type !== "A";
+  let rX = { n: 0, min: 0 }, ad = { n: 0, min: 0 }, aX = { n: 0, min: 0 }, autoN = {};
+  if (f.mode === "simple") {
+    const w = weeksOf(f);
+    DOWS.forEach(d => { const x = f.week[d]; if (!x || !x.kind) return;
+      if (x.kind === "reg" && x.ext) { autoN.rX = (autoN.rX || 0) + w; autoN.rXm = (autoN.rXm || 0) + w * x.ext; }
+      if (x.kind === "add") { autoN.ad = (autoN.ad || 0) + w; if (x.ext) { autoN.aX = (autoN.aX || 0) + w; autoN.aXm = (autoN.aXm || 0) + w * x.ext; } } });
+    const per = (n, m) => n ? m / n : 0, pick = (k, a) => f.cnt[k] !== undefined && f.cnt[k] !== "" ? num(f.cnt[k]) || 0 : a;
+    const rPer = per(autoN.rX, autoN.rXm) || num(f.cnt.rXp) || c.extPer, aPer = per(autoN.aX, autoN.aXm) || num(f.cnt.aXp) || c.extPer;
+    rX.n = pick("rX", autoN.rX || 0); rX.per = num(f.cnt.rXp) || rPer; rX.min = rX.n * rX.per;
+    ad.n = pick("ad", autoN.ad || 0); ad.min = ad.n * addMin;
+    aX.n = pick("aX", autoN.aX || 0); aX.per = num(f.cnt.aXp) || aPer; aX.min = aX.n * aX.per;
+  } else {
+    buildDates(f).forEach(x => {
+      if (x.kind === "regx") { rX.n++; rX.min += +x.ext || 0; }
+      if (x.kind === "add" || x.kind === "addx") { ad.n++; ad.min += addMin; }
+      if (x.kind === "addx") { aX.n++; aX.min += +x.ext || 0; }
+    });
+  }
+  if (!useExt) { rX = { n: 0, min: 0 }; aX = { n: 0, min: 0 }; }
+  if (!useAdd) { ad = { n: 0, min: 0 }; aX = { n: 0, min: 0 }; }
+  const costRX = rX.min * perMin, costAD = ad.n * addUnit * (addMin / c.regMin), costAX = aX.min * perMin;
+  const auto = costRX + costAD + costAX, R = +f.round;
+  const rounded = R ? Math.round(auto / R) * R : Math.round(auto);
+  const dRate = Math.min(100, Math.max(0, num(f.discRate) || 0)), dAmt = Math.max(0, num(f.discAmt) || 0);
+  let disc = dAmt + Math.round(rounded * dRate / 100); disc = Math.min(disc, rounded);
+  const ov = num(f.finalOv), final = isFinite(ov) && f.finalOv !== "" ? Math.max(0, ov) : Math.max(0, rounded - disc);
+  return { perMin, regFee, addUnit, addMin, rX, ad, aX, costRX, costAD, costAX, auto, rounded, disc, final, ov: isFinite(ov) && f.finalOv !== "",
+    extTotal: rX.min + aX.min, studyTotal: rX.min + ad.min + aX.min, total: regFee + final, autoN, adjusted: disc > 0 || (isFinite(ov) && f.finalOv !== "") };
+}
+
+/* ═════════ 화면 ═════════ */
+function fill(){
+  const f = F, c = cfg();
+  $("#name").value = f.name; $("#level").value = f.level; $("#regFee").value = f.regFee ? (+num(f.regFee)).toLocaleString() : "";
+  $("#regFeeHint").textContent = `비우면 ${LV[f.level]} 기본 ${won(c[f.level])}`;
+  $("#start").value = f.start; $("#end").value = f.end; $("#weeks").value = f.weeks; $("#weeksC").value = f.weeksC; $("#weeksC").classList.toggle("hidden", f.weeks !== "c");
+  $("#note").value = f.note; $("#round").value = f.round; $("#discAmt").value = f.discAmt; $("#discRate").value = f.discRate; $("#finalOv").value = f.finalOv; $("#reason").value = f.reason;
+  $("#addMin").innerHTML = [60, 90, 120, 150, 180, 210, 240].map(m => `<option value="${m}" ${+f.addMin === m ? "selected" : ""}>${hm(m)}${m === c.regMin ? " (정규와 같음)" : ""}</option>`).join("");
+  $("#addMinTxt").textContent = hm(f.addMin);
+  $$("#typeSeg button").forEach(b => b.classList.toggle("on", b.dataset.v === f.type));
+  $$("#modeSeg button").forEach(b => b.classList.toggle("on", b.dataset.v === f.mode));
+  drawWeek(); draw();
+  $("#stdNote").innerHTML = snapCfg ? `<div class="note-std">✏️ 저장된 내역을 수정 중이에요 · 저장할 때의 기준(초 ${won(snapCfg.elem)} · 중 ${won(snapCfg.mid)} · 연장 ${won(snapCfg.extFee)}/${hm(snapCfg.extCnt * snapCfg.extPer)})으로 계산해요. <button class="sm" onclick="snapCfg=null;fill();toast('현재 기준으로 다시 계산했어요')">현재 기준으로 다시 계산</button></div>` : "";
+}
+function drawWeek(){
+  const f = F, extOpt = v => [0, 30, 60, 90, 120, 150, 180].map(m => `<option value="${m}" ${+v === m ? "selected" : ""}>${m ? m + "분" : "연장 없음"}</option>`).join("") + (![0, 30, 60, 90, 120, 150, 180].includes(+v) ? `<option selected value="${v}">${v}분</option>` : "") + `<option value="c">직접 입력…</option>`;
+  $("#week").innerHTML = DOWS.map(d => { const w = f.week[d];
+    return `<div class="day ${w.kind}"><b>${d}</b>
+      <select data-d="${d}" data-k="kind"><option value="">없음</option><option value="reg" ${w.kind === "reg" ? "selected" : ""}>정규</option><option value="add" ${w.kind === "add" ? "selected" : ""}>추가</option></select>
+      ${w.kind ? `<div class="lb">연장</div><select data-d="${d}" data-k="ext" ${f.type === "B" ? "disabled" : ""}>${extOpt(w.ext)}</select>` : ""}</div>`; }).join("");
+}
+function draw(){
+  const f = F, r = calc(f), c = cfg(), useExt = f.type !== "B", useAdd = f.type !== "A";
+  $("#simpleBox").classList.toggle("hidden", f.mode !== "simple"); $("#schedBox").classList.toggle("hidden", f.mode !== "sched");
+  if (f.mode === "simple") {
+    const a = r.autoN, inp = (k, v, ph) => `<input data-c="${k}" value="${f.cnt[k] ?? ""}" placeholder="${ph}" inputmode="decimal">`;
+    let h = "";
+    if (useExt) h += `<tr><td class="k-ext">정규 수업일 연장</td><td class="num">${inp("rX", f.cnt.rX, a.rX || 0)}<div class="auto">자동 ${a.rX || 0}회</div></td><td class="num">${inp("rXp", f.cnt.rXp, a.rX ? Math.round(a.rXm / a.rX) : c.extPer)}<div class="auto">분</div></td><td class="num">${hm(r.rX.min)}</td></tr>`;
+    if (useAdd) h += `<tr><td class="k-add">추가 등원 수업</td><td class="num">${inp("ad", f.cnt.ad, a.ad || 0)}<div class="auto">자동 ${a.ad || 0}회</div></td><td class="num">${hm(r.addMin)}</td><td class="num">${hm(r.ad.min)}</td></tr>`;
+    if (useAdd && useExt) h += `<tr><td class="k-ext">추가 등원일 연장</td><td class="num">${inp("aX", f.cnt.aX, a.aX || 0)}<div class="auto">자동 ${a.aX || 0}회</div></td><td class="num">${inp("aXp", f.cnt.aXp, a.aX ? Math.round(a.aXm / a.aX) : c.extPer)}<div class="auto">분</div></td><td class="num">${hm(r.aX.min)}</td></tr>`;
+    $("#simpleRows").innerHTML = h;
+  } else {
+    const ds = buildDates(f);
+    $("#schedHint").innerHTML = ds.length ? `${md(f.start)} ~ ${md(f.end)} · 시간표에 있는 날 <b>${ds.length}일</b> · 날짜마다 구분과 연장 시간을 바꿀 수 있어요` : `<span class="warn">특강 시작일·종료일과 주간 시간표(정규/추가)를 먼저 정해 주세요</span>`;
+    const opts = x => Object.keys(KIND).filter(k => (x.base === "reg" ? !["add", "addx"].includes(k) : !["reg", "regx", "mk"].includes(k))).map(k => `<option value="${k}" ${x.kind === k ? "selected" : ""}>${KIND[k]}</option>`).join("");
+    $("#dateRows").innerHTML = ds.map(x => { const cnt = ["regx", "add", "addx"].includes(x.kind);
+      return `<tr class="${cnt ? "" : "x"}"><td>${md(x.y)} (${x.dw})${isOff(x.y) ? " 🔴" : ""}</td><td><select data-y="${x.y}" data-k="kind">${opts(x)}</select></td>
+        <td>${["regx", "addx"].includes(x.kind) ? `<select data-y="${x.y}" data-k="ext">${[30, 60, 90, 120, 150, 180].map(m => `<option value="${m}" ${+x.ext === m ? "selected" : ""}>${m}분</option>`).join("")}</select>` : "-"}</td></tr>`; }).join("");
+  }
+  // 결과
+  const lines = [];
+  lines.push(`<div class="kv"><span>학생</span><span>${esc(f.name || "이름 없음")} · ${LV[f.level]}</span></div>`);
+  lines.push(`<div class="kv"><span>특강 유형</span><span><span class="pill p-${f.type.toLowerCase()}">${TY[f.type]}</span></span></div>`);
+  lines.push(`<div class="kv"><span>특강 기간</span><span>${f.start && f.end ? md(f.start) + " ~ " + md(f.end) : "-"}${f.mode === "simple" ? ` · ${weeksOf(f)}주` : ""}</span></div>`);
+  lines.push(`<div class="kv"><span>정규 수업료</span><span>${won(r.regFee)}</span></div>`);
+  lines.push(`<div class="kv h"><span>추가 학습량</span><span></span></div>`);
+  if (f.type !== "B") lines.push(`<div class="kv"><span>정규 수업일 연장</span><span>${r.rX.n}회 · ${hm(r.rX.min)}</span></div>`);
+  if (f.type !== "A") lines.push(`<div class="kv"><span>추가 등원</span><span>${r.ad.n}회 · ${hm(r.ad.min)}</span></div>`);
+  if (f.type === "C") lines.push(`<div class="kv"><span>추가 등원일 연장</span><span>${r.aX.n}회 · ${hm(r.aX.min)}</span></div>`);
+  lines.push(`<div class="kv"><span><b>전체 추가 학습 시간</b></span><span>${hm(r.studyTotal)}</span></div>`);
+  lines.push(`<div class="kv h"><span>특강비 계산</span><span></span></div>`);
+  if (f.type !== "B") lines.push(`<div class="kv"><span>정규 수업일 연장 <small style="color:var(--muted)">(${hm(r.rX.min)} × ${won(r.perMin * 60)}/시간)</small></span><span>${won(r.costRX)}</span></div>`);
+  if (f.type !== "A") lines.push(`<div class="kv"><span>추가 등원 수업 <small style="color:var(--muted)">(${r.ad.n}회 × ${won(r.addUnit * r.addMin / c.regMin)})</small></span><span>${won(r.costAD)}</span></div>`);
+  if (f.type === "C") lines.push(`<div class="kv"><span>추가 등원일 연장</span><span>${won(r.costAX)}</span></div>`);
+  lines.push(`<div class="kv"><span>자동 산정 특강비</span><span>${won(r.auto)}</span></div>`);
+  if (+f.round) lines.push(`<div class="kv"><span>${(+f.round).toLocaleString()}원 단위 반올림</span><span>${won(r.rounded)}</span></div>`);
+  if (r.disc) lines.push(`<div class="kv"><span>할인</span><span style="color:var(--red)">-${won(r.disc)}</span></div>`);
+  if (r.ov) lines.push(`<div class="kv"><span>직접 지정</span><span>${won(r.final)}</span></div>`);
+  $("#resCard").innerHTML = `<div class="auto">최종 청구 특강비${+f.round && !r.adjusted ? ` (${(+f.round).toLocaleString()}원 단위 반올림)` : r.adjusted ? " (조정됨)" : ""}</div>
+    <div class="big">${won(r.final)}</div><div class="auto" style="margin-bottom:10px">자동 산정 ${won(r.auto)} · 정규 원비 포함 총 수강료 <b>${won(r.total)}</b></div>${lines.join("")}`;
+  $("#adjWarn").textContent = (num(f.discAmt) < 0 || num(f.discRate) < 0 || num(f.finalOv) < 0) ? "음수는 넣을 수 없어요" : (num(f.discAmt) || 0) + Math.round(r.rounded * (num(f.discRate) || 0) / 100) > r.rounded ? "할인이 특강비보다 커서 0원까지만 빼요" : "";
+  $("#reasonBox").classList.toggle("hidden", !r.adjusted && !f.reason);
+  $("#msg").textContent = makeMsg(f, r);
+  $("#saveBtn").textContent = editId ? "💾 수정 내용 저장" : "💾 내역 저장";
+}
+function makeMsg(f, r){
+  const L = ["안녕하세요. 루체수학입니다.", "", `${f.name || "○○"} 학생의 방학 특강비를 안내드립니다.`, "", `특강 기간: ${f.start ? fmtD(f.start) : ""}~${f.end ? fmtD(f.end) : ""}`, ""];
+  const ext = r.rX.n + r.aX.n;
+  if (f.type !== "B" && ext) L.push(`시간 연장 수업: 총 ${ext}회 / ${hm(r.extTotal)}`);
+  if (f.type !== "A" && r.ad.n) L.push(`추가 등원 수업: 총 ${r.ad.n}회`);
+  L.push(`전체 추가 학습 시간: ${hm(r.studyTotal)}`, "", `특강비: ${won(r.final)}`, "", "특강비는 정규 수업료와 별도로 추가되는 금액입니다.", "", "감사합니다.");
+  return L.join("\n");
+}
+function fmtD(s){ const d = new Date(s + "T00:00:00"); return `${d.getMonth() + 1}월 ${d.getDate()}일(${JS_DOW[d.getDay()]})`; }
+function copyMsg(){ const t = $("#msg").textContent; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast("📋 안내문을 복사했어요")).catch(() => { const a = document.createElement("textarea"); a.value = t; document.body.appendChild(a); a.select(); document.execCommand("copy"); a.remove(); toast("📋 안내문을 복사했어요"); }); }
+
+/* ── 입력 연결 ── */
+function bind(){
+  const on = (sel, ev, fn) => $(sel).addEventListener(ev, fn);
+  on("#name", "input", e => { F.name = e.target.value.trim(); const s = students().find(x => x.name === F.name);
+    if (s) { F.level = lvOf(s); F.regFee = s.base ? String(s.base) : ""; DOWS.forEach(d => { const k = (s.days || {})[d]; if (k) F.week[d] = { kind: "reg", ext: F.week[d].ext || 0 }; else if (F.week[d].kind === "reg") F.week[d] = { kind: "", ext: 0 }; }); F.dates = {}; fill(); toast(`👤 ${s.name} · ${LV[F.level]} · 정규 ${Object.keys(s.days || {}).join("·")}요일을 불러왔어요`); return; }
+    draw(); });
+  on("#level", "change", e => { F.level = e.target.value; F.regFee = ""; fill(); });
+  on("#regFee", "input", e => { F.regFee = String(num(e.target.value) || ""); $("#regFeeHint").textContent = `비우면 ${LV[F.level]} 기본 ${won(cfg()[F.level])}`; draw(); });
+  on("#regFee", "blur", () => fill());
+  ["start", "end", "note", "discAmt", "discRate", "finalOv", "reason", "weeksC"].forEach(k => on("#" + k, "input", e => { F[k] = e.target.value; if (k === "start" || k === "end") F.dates = {}; draw(); }));
+  on("#start", "change", () => { syncWeeks(); draw(); }); on("#end", "change", () => { syncWeeks(); draw(); });
+  on("#weeks", "change", e => { F.weeks = e.target.value; F.cnt = {}; fill(); });
+  on("#round", "change", e => { F.round = e.target.value; draw(); });
+  on("#addMin", "change", e => { F.addMin = +e.target.value; fill(); });
+  $("#typeSeg").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; F.type = b.dataset.v; F.cnt = {}; fill(); });
+  $("#modeSeg").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; F.mode = b.dataset.v; fill(); });
+  $("#week").addEventListener("change", e => { const s = e.target; const d = s.dataset.d, k = s.dataset.k; if (!d) return;
+    let v = s.value; if (k === "ext" && v === "c") { v = prompt(`${d}요일 연장 시간 (분)`, "45"); v = Math.max(0, Math.round(num(v) || 0)); }
+    F.week[d][k] = k === "ext" ? +v : v; if (k === "kind" && !v) F.week[d].ext = 0; F.dates = {}; F.cnt = {}; fill(); });
+  $("#simpleRows").addEventListener("input", e => { const k = e.target.dataset.c; if (!k) return; const v = e.target.value.trim(); if (v === "") delete F.cnt[k]; else F.cnt[k] = v; clearTimeout(bind.t); bind.t = setTimeout(() => { const a = document.activeElement, sel = a && a.dataset.c; draw(); if (sel) { const n = $(`[data-c="${sel}"]`); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } } }, 400); });
+  $("#dateRows").addEventListener("change", e => { const s = e.target, y = s.dataset.y; if (!y) return; const x = buildDates(F).find(z => z.y === y);
+    F.dates[y] = { kind: s.dataset.k === "kind" ? s.value : x.kind, ext: s.dataset.k === "ext" ? +s.value : (x.ext || cfg().extPer) }; draw(); });
+}
+function syncWeeks(){ if (!F.start || !F.end || F.end < F.start) return; const w = Math.round(((new Date(F.end) - new Date(F.start)) / 864e5 + 1) / 7 * 2) / 2; if (w >= 1 && w <= 6 && Number.isInteger(w)) { F.weeks = String(w); } else if (w > 0) { F.weeks = "c"; F.weeksC = String(w); } $("#weeks").value = F.weeks; $("#weeksC").value = F.weeksC; $("#weeksC").classList.toggle("hidden", F.weeks !== "c"); }
+function newCalc(){ editId = null; snapCfg = null; F = blank(); fill(); window.scrollTo({ top: 0, behavior: "smooth" }); }
+
+/* ═════════ 내역 ═════════ */
+function saveRec(){
+  const r = calc(F);
+  if (!F.name) { toast("학생 이름을 넣어 주세요"); $("#name").focus(); return; }
+  if (r.adjusted && !F.reason && !confirm("금액을 조정했는데 사유가 비어 있어요. 그대로 저장할까요?")) return;
+  const old = RECS.find(x => x.id === editId);
+  const rec = { id: editId || Date.now().toString(36), savedAt: new Date().toISOString(), form: JSON.parse(JSON.stringify(F)), cfg: JSON.parse(JSON.stringify(cfg())),
+    result: { auto: r.auto, rounded: r.rounded, disc: r.disc, final: r.final, total: r.total, regFee: r.regFee, studyTotal: r.studyTotal, rXn: r.rX.n, rXmin: r.rX.min, adn: r.ad.n, admin: r.ad.min, aXn: r.aX.n, aXmin: r.aX.min, costRX: r.costRX, costAD: r.costAD, costAX: r.costAX },
+    paid: old ? old.paid : false, paidAt: old ? old.paidAt : null };
+  if (old) RECS[RECS.indexOf(old)] = rec; else RECS.unshift(rec);
+  store("luche_special_v1", RECS); editId = rec.id; snapCfg = rec.cfg; fill(); toast(old ? "💾 수정 내용을 저장했어요" : "💾 내역에 저장했어요");
+}
+function filtered(){
+  const q = $("#q").value.trim(), lv = $("#fLevel").value, ty = $("#fType").value, pd = $("#fPaid").value;
+  return RECS.filter(x => (!q || x.form.name.includes(q)) && (!lv || x.form.level === lv) && (!ty || x.form.type === ty) && (pd === "" || String(+!!x.paid) === pd));
+}
+function drawList(){
+  const all = RECS, tot = all.reduce((a, x) => a + x.result.final, 0), paid = all.filter(x => x.paid).reduce((a, x) => a + x.result.final, 0);
+  $("#sum").innerHTML = `<div><small>특강 학생</small><b>${new Set(all.map(x => x.form.name)).size}명</b></div><div><small>예상 특강 매출</small><b>${won(tot)}</b></div><div><small>납부 완료</small><b style="color:var(--green)">${won(paid)}</b></div><div><small>미납</small><b style="color:var(--red)">${won(tot - paid)}</b></div>`;
+  const list = filtered();
+  $("#recRows").innerHTML = list.length ? list.map(x => { const f = x.form, r = x.result;
+    return `<tr><td><b>${esc(f.name)}</b>${f.note ? `<div style="font-size:11px;color:var(--muted)">${esc(f.note)}</div>` : ""}</td><td>${LV[f.level]}</td><td><span class="pill p-${f.type.toLowerCase()}">${TY[f.type]}</span></td>
+      <td style="white-space:nowrap">${md(f.start)}~${md(f.end)}</td><td class="num">${hm(r.studyTotal)}</td><td class="num"><b>${won(r.final)}</b>${r.final !== Math.round(r.auto) ? `<div style="font-size:11px;color:var(--muted)">자동 ${won(r.auto)}</div>` : ""}</td>
+      <td><button class="sm pill ${x.paid ? "paid" : "unpaid"}" style="border:none" onclick="togglePaid('${x.id}')">${x.paid ? "납부 " + md(x.paidAt) : "미납"}</button></td>
+      <td style="white-space:nowrap"><button class="sm" onclick="editRec('${x.id}')">수정</button> <button class="sm" onclick="csvOne('${x.id}')">CSV</button> <button class="sm ghost" onclick="delRec('${x.id}')">삭제</button></td></tr>`; }).join("")
+    : `<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:30px">저장된 특강 내역이 없어요</td></tr>`;
+}
+function togglePaid(id){ const x = RECS.find(r => r.id === id); if (!x) return; x.paid = !x.paid; x.paidAt = x.paid ? ymd(new Date()) : null; store("luche_special_v1", RECS); drawList(); }
+function editRec(id){ const x = RECS.find(r => r.id === id); if (!x) return; F = JSON.parse(JSON.stringify(x.form)); editId = id; snapCfg = x.cfg; tab("calc"); fill(); }
+function delRec(id){ const x = RECS.find(r => r.id === id); if (!x || !confirm(`${x.form.name} 특강 내역을 삭제할까요?`)) return; RECS = RECS.filter(r => r.id !== id); store("luche_special_v1", RECS); if (editId === id) { editId = null; snapCfg = null; } drawList(); }
+const CSV_H = ["학생", "과정", "특강 유형", "시작일", "종료일", "정규 수업료", "정규일 연장 횟수", "정규일 연장(분)", "추가 등원 횟수", "추가 등원(분)", "추가일 연장 횟수", "추가일 연장(분)", "전체 추가 학습(분)", "연장 비용", "추가 등원 비용", "추가일 연장 비용", "자동 산정", "반올림 후", "할인", "최종 청구", "정규 포함 총액", "조정 사유", "비고", "납부", "납부일", "저장일"];
+function csvRow(x){ const f = x.form, r = x.result; return [f.name, LV[f.level], TY[f.type], f.start, f.end, r.regFee, r.rXn, r.rXmin, r.adn, r.admin, r.aXn, r.aXmin, r.studyTotal, Math.round(r.costRX), Math.round(r.costAD), Math.round(r.costAX), Math.round(r.auto), r.rounded, r.disc, r.final, r.total, f.reason, f.note, x.paid ? "납부" : "미납", x.paidAt || "", x.savedAt.slice(0, 10)]; }
+function dl(name, text, type){ const b = new Blob([text], { type }); const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
+function csv(rows){ return "\ufeff" + [CSV_H].concat(rows).map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\r\n"); }
+function csvAll(){ if (!RECS.length) return toast("저장된 내역이 없어요"); dl(`루체수학_특강비_${ymd(new Date())}.csv`, csv(filtered().map(csvRow)), "text/csv"); }
+function csvOne(id){ const x = RECS.find(r => r.id === id); if (x) dl(`특강비_${x.form.name}_${x.form.start}.csv`, csv([csvRow(x)]), "text/csv"); }
+function backup(){ dl(`루체수학_특강비_백업_${ymd(new Date())}.json`, JSON.stringify({ app: "luce-special", at: new Date().toISOString(), cfg: CFG, recs: RECS }, null, 1), "application/json"); toast("💾 백업 파일을 받았어요"); }
+function restore(inp){ const fl = inp.files[0]; inp.value = ""; if (!fl) return; const rd = new FileReader();
+  rd.onload = () => { try { const j = JSON.parse(rd.result); if (j.app !== "luce-special" || !Array.isArray(j.recs)) throw 0;
+      if (!confirm(`백업(${(j.at || "").slice(0, 10)}, 내역 ${j.recs.length}건)으로 복원할까요?\n지금 내역은 백업 내용으로 바뀌어요.`)) return;
+      RECS = j.recs; store("luche_special_v1", RECS); if (j.cfg) { CFG = Object.assign({}, DEF, j.cfg); store("luche_special_cfg_v1", CFG); } drawList(); toast("📂 복원했어요"); }
+    catch(e) { alert("특강비 계산기 백업 파일이 아니에요"); } };
+  rd.readAsText(fl); }
+
+/* ═════════ 설정 ═════════ */
+const SK = ["elem", "mid", "high", "regCnt", "regMin", "extFee", "extWeeks", "extCnt", "extPer"];
+function drawSet(){ SK.forEach(k => $("#s_" + k).value = (+CFG[k]).toLocaleString()); $("#s_round").value = CFG.round; setInfo(); }
+function setInfo(){ const v = k => num($("#s_" + k).value) || 0, tm = v("extCnt") * v("extPer");
+  $("#setInfo").innerHTML = `기준 총 연장 시간 <b>${hm(tm)}</b> · 연장 1시간당 <b>${won(tm ? v("extFee") / tm * 60 : 0)}</b> · 초등 추가 1회 <b>${won(v("elem") / (v("regCnt") || 1))}</b> · 중등 추가 1회 <b>${won(v("mid") / (v("regCnt") || 1))}</b>`; }
+function saveSettings(){ const n = {}; for (const k of SK) { const v = num($("#s_" + k).value); if (!(v > 0)) { toast("0보다 큰 숫자를 넣어 주세요"); $("#s_" + k).focus(); return; } n[k] = v; }
+  n.round = +$("#s_round").value; CFG = n; store("luche_special_cfg_v1", CFG); if (!editId) { F.round = String(CFG.round); F.addMin = CFG.regMin; } drawSet(); toast("⚙️ 기준을 저장했어요"); }
+function resetSettings(){ if (!confirm("처음 기준값으로 되돌릴까요?")) return; CFG = Object.assign({}, DEF); store("luche_special_cfg_v1", CFG); drawSet(); toast("처음 값으로 되돌렸어요"); }
+
+function tab(t){ ["calc", "list", "set"].forEach(x => { $("#v" + x[0].toUpperCase() + x.slice(1)).classList.toggle("hidden", x !== t); $("#tab" + x[0].toUpperCase() + x.slice(1)).classList.toggle("on", x === t); });
+  if (t === "list") drawList(); if (t === "set") drawSet(); if (t === "calc") fill(); }
+
+/* ── 시작 ── */
+$("#stuList").innerHTML = students().map(s => `<option value="${esc(s.name)}">${esc(s.grade || "")} ${esc(s.cls || "")}</option>`).join("");
+["q", "fLevel", "fType", "fPaid"].forEach(k => $("#" + k).addEventListener(k === "q" ? "input" : "change", drawList));
+SK.forEach(k => $("#s_" + k).addEventListener("input", setInfo));
+F = blank(); bind(); fill();
+</script>
+</body>
+</html>
