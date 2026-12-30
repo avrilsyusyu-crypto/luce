@@ -41,8 +41,9 @@ body { font-family: 'Noto Sans KR', sans-serif; background: var(--bg); color: va
 .main { padding: 24px; max-width: 1400px; margin: 0 auto; }
 
 /* Tabs */
-.tabs { display: flex; gap: 4px; margin-bottom: 24px; border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: thin; }
-.tab-btn { white-space: nowrap; flex-shrink: 0; padding: 9px 18px; border: none; background: transparent; color: var(--muted); font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; transition: all 0.2s; }
+.tabs { display: flex; gap: 2px; margin-bottom: 24px; border-bottom: 1px solid var(--border); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -ms-overflow-style: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.tab-btn { white-space: nowrap; flex-shrink: 0; padding: 9px 14px; border: none; background: transparent; color: var(--muted); font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.2s; }
 .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
 .tab-btn:hover:not(.active) { color: var(--text); }
 .tab-content { display: none; }
@@ -208,11 +209,15 @@ input::placeholder { color: var(--muted); }
 .att-block.att-present { background:rgba(26,158,110,0.15);  color:#0e7a52; border:1px solid rgba(26,158,110,0.35); }
 /* 🏫 키오스크 등하원: 등원 = 초록 테두리(지금 학원에 있음), 하원 = 초록으로 채움 */
 .att-block.ck-in  { transition:background .8s ease; color:#0e7a52 !important; border:3px solid var(--green) !important; border-style:solid !important; box-shadow:0 0 0 2px rgba(26,158,110,0.15); }
+.att-block.ck-in.ck-mk { color:var(--blue) !important; border-color:var(--blue) !important; box-shadow:0 0 0 2px rgba(47,98,200,0.15); }
 @keyframes ckPop { 0% { transform:scale(.86); box-shadow:0 0 0 6px rgba(26,158,110,0.35); } 60% { transform:scale(1.06); } 100% { transform:scale(1); } }
 .att-block.ck-new { animation:ckPop .7s ease-out 2; }
 .att-block.ck-now { box-shadow:0 0 0 2px rgba(26,158,110,0.15), 0 0 10px rgba(26,158,110,0.35); }
 .att-block.ck-out { background:var(--green) !important; color:#fff !important; border:3px solid var(--green) !important; border-style:solid !important; }
 .att-block.ck-out .att-badge, .att-block.ck-out .att-name { color:#fff !important; }
+/* 📅 보충 학생은 같은 모양을 파랑으로 */
+.att-block.ck-now.ck-mk { box-shadow:0 0 0 2px rgba(47,98,200,0.15), 0 0 10px rgba(47,98,200,0.35); }
+.att-block.ck-out.ck-mk { background:var(--blue) !important; border-color:var(--blue) !important; }
 .ck-row-in  { box-shadow:inset 4px 0 0 var(--green); }
 .ck-row-out { box-shadow:inset 4px 0 0 var(--green); background:rgba(26,158,110,0.10) !important; }
 .ck-count { display:inline-flex; gap:6px; margin-left:8px; font-size:12px; font-weight:700; vertical-align:middle; }
@@ -885,76 +890,6 @@ input::placeholder { color: var(--muted); }
 
     <!-- 문자 미리보기 영역 -->
     <div id="wb-msg-area"></div>
-
-    <!-- ══ (예전) 특강 카드 — 원비 탭의 🎓 특강비 계산기로 바뀌어서 숨김 ══ -->
-    <div class="card" data-old="1" style="margin-top:16px;display:none;">
-      <div class="card-title"><span class="dot" style="background:var(--purple)"></span> 🎓 특강 (특별 교육비)</div>
-
-      <!-- 특강 기간 설정 -->
-      <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:14px;">
-        <div class="field" style="margin:0;min-width:160px;">
-          <label>특강 시작일</label>
-          <div class="cal-wrap">
-            <button class="cal-input-btn" id="sp-start-btn" onclick="openCal('sp-start',renderSpecial,event)" style="font-size:13px;padding:7px 11px;">
-              <span>날짜 선택</span>
-            </button>
-            <input type="hidden" id="sp-start" value="">
-          </div>
-        </div>
-        <div class="field" style="margin:0;min-width:160px;">
-          <label>특강 종료일</label>
-          <div class="cal-wrap">
-            <button class="cal-input-btn" id="sp-end-btn" onclick="openCal('sp-end',renderSpecial,event)" style="font-size:13px;padding:7px 11px;">
-              <span>날짜 선택</span>
-            </button>
-            <input type="hidden" id="sp-end" value="">
-          </div>
-        </div>
-        <div class="field" style="margin:0;">
-          <label>주 횟수</label>
-          <select id="sp-weekly" onchange="renderSpecial()" style="padding:7px 10px;font-family:inherit;font-size:13px;border:1px solid var(--border);border-radius:8px;background:var(--surface);">
-            <option value="3">주 3회</option>
-            <option value="2">주 2회</option>
-            <option value="4">주 4회</option>
-            <option value="5">주 5회</option>
-          </select>
-        </div>
-        <div class="field" style="margin:0;">
-          <label>기준 금액 (3주 3일 / 9회)</label>
-          <input type="number" id="sp-base-price" value="110000" step="10000"
-            oninput="renderSpecial()"
-            style="width:120px;padding:7px 10px;font-family:inherit;font-size:13px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);">
-        </div>
-        <button class="btn btn-ghost btn-sm" onclick="saveSpecialConfig()" style="align-self:flex-end;padding:7px 14px;">💾 설정 저장</button>
-      </div>
-
-      <!-- 단가 안내 -->
-      <div id="sp-unit-info" style="font-size:12px;color:var(--muted);margin-bottom:14px;"></div>
-
-      <!-- 학생 선택 + 목록 -->
-      <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap;">
-        <div style="font-size:13px;font-weight:700;">특강 수강생</div>
-        <button class="btn btn-ghost btn-sm" onclick="openSpecialEnroll()" style="font-size:12px;">+ 학생 추가</button>
-        <button class="btn btn-ghost btn-sm" onclick="generateSpecialMsg()" style="font-size:12px;color:var(--purple);border-color:var(--purple);">📋 원비 문자 생성</button>
-      </div>
-      <div id="sp-student-list"></div>
-
-      <!-- 문자 미리보기 -->
-      <div id="sp-msg-area" style="margin-top:14px;"></div>
-    </div>
-
-    <!-- 특강 학생 추가 모달 -->
-    <div id="modal-special-enroll" class="modal-overlay hidden">
-      <div class="modal" style="max-width:360px;">
-        <div class="modal-title">🎓 특강 수강생 추가
-          <button class="modal-close" onclick="closeModal('modal-special-enroll')">✕</button>
-        </div>
-        <div style="max-height:360px;overflow-y:auto;" id="sp-enroll-list"></div>
-        <div class="modal-footer">
-          <button class="btn btn-primary" onclick="confirmSpecialEnroll()">추가</button>
-        </div>
-      </div>
-    </div>
 
   </div>
 
@@ -2128,7 +2063,7 @@ function switchTab(name, btn) {
   btn.classList.add('active');
   document.getElementById('tab-' + name).classList.add('active');
   // 탭별 렌더링
-  if (name === 'wonbi')   { renderWonbi(); loadSpecialConfig(); renderSpecial(); }
+  if (name === 'wonbi')   { renderWonbi(); }
   if (name === 'att')     { renderAttendance(); }
   if (name === 'monthly') { renderMonthly(); }
   if (name === 'student') { renderStudentTable(); }
@@ -3440,9 +3375,9 @@ function renderAttendance() {
         const status = (mk && mk.regular && raw !== 'absent') ? 'makeup' : raw;
         const label  = mk ? (status === 'makeup' ? '보충' : '보충·' + ATT_LABELS[status]) : ATT_LABELS[status];
         const extra  = mk ? `onclick="openMakeupTimeModal('${ymd}',${s.id})" title="${s.name} 보충 ${mk.time.in}~${mk.time.out}${mk.origDate ? ' (' + mk.origDate.slice(5).replace('-','/') + ' 결석분)' : ''} · 눌러서 시간 변경"` : `title="${s.name} (${label})"`;
-        const ck = _ckOf(ymd, s.id);
-        html += `<div class="att-block ${ATT_CLS[status]}${ck.cls ? ' ' + ck.cls : ''}" ${extra} ${/ck-in/.test(ck.cls) ? `data-fill="${ymd}|${slot}"` : ''}
-          style="position:relative;inset:auto;flex:0 0 58px;width:58px;height:42px;box-sizing:border-box;${mk ? 'border-style:dashed;border-width:1.5px;' : ''}${/ck-in/.test(ck.cls) ? _ckFillBg(ymd, slot) : ''}">
+        const ck = _ckOf(ymd, s.id), isMk = !!mk || status === 'makeup';
+        html += `<div class="att-block ${ATT_CLS[status]}${ck.cls ? ' ' + ck.cls : ''}${isMk ? ' ck-mk' : ''}" ${extra} ${/ck-in/.test(ck.cls) ? `data-fill="${ymd}|${slot}${isMk ? '|mk' : ''}"` : ''}
+          style="position:relative;inset:auto;flex:0 0 58px;width:58px;height:42px;box-sizing:border-box;${mk ? 'border-style:dashed;border-width:1.5px;' : ''}${/ck-in/.test(ck.cls) ? _ckFillBg(ymd, slot, isMk) : ''}">
           <span class="att-name">${s.name}</span>
           <span class="att-badge">${ck.badge || ((mk ? '📅 ' : '') + label)}</span>
         </div>`;
@@ -3497,14 +3432,14 @@ function renderAttendance() {
             style="padding:3px 6px;border-radius:6px;border:1px solid rgba(138,115,63,0.3);background:rgba(138,115,63,0.08);color:var(--accent);font-size:10px;cursor:pointer;${status==='absent'?'':'display:none'}">📅</button>`;
 
     const ckr = _ckOf(ymd, s.id);
-    return `<div class="${ckr.cls ? 'ck-row-' + ckr.cls.split(' ')[0].slice(3) : ''}" style="display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid rgba(138,115,63,0.15);transition:background .15s;${isMakeup?'background:rgba(138,115,63,0.04);':''}"
+    return `<div class="${ckr.cls ? 'ck-row-' + ckr.cls.split(' ')[0].slice(3) : ''}" style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:10px 14px;border-bottom:1px solid rgba(138,115,63,0.15);transition:background .15s;${isMakeup?'background:rgba(138,115,63,0.04);':''}"
       onmouseover="this.style.background='rgba(138,115,63,0.07)'" onmouseout="this.style.background='${isMakeup?'rgba(138,115,63,0.04)':''}'">
-      <div style="flex:1;min-width:0;">
+      <div style="flex:1 1 120px;min-width:120px;">
         <div style="font-weight:700;font-size:13px;">${s.name}${nameExtra}</div>
         <div style="font-size:11px;color:var(--muted);">${s.grade} · ${timeStr}</div>${typeof ckBadge === 'function' ? ckBadge(ymd, s.id) : ''}
         ${todayMkTag}
       </div>
-      <div style="display:flex;gap:3px;flex-shrink:0;align-items:center;">
+      <div style="display:flex;flex-wrap:wrap;gap:3px;flex-shrink:0;align-items:center;margin-left:auto;">
         ${['present','absent','extend','makeup','early'].map(st =>
           `<button onclick="setAtt('${ymd}',${s.id},'${st}')"
             style="padding:4px 7px;border-radius:6px;border:1px solid;font-size:10px;font-weight:700;cursor:pointer;transition:all .15s;
@@ -6269,7 +6204,7 @@ function saveSpecialConfig() {
 }
 
 // 설정 불러오기
-function loadSpecialConfig() {
+function loadSpecialConfig() { if (!document.getElementById('sp-start')) return;
   var d = loadSpecialData();
   var cfg = d.config || {};
   if (cfg.start) {
@@ -6285,7 +6220,7 @@ function loadSpecialConfig() {
 }
 
 // 특강 렌더링
-function renderSpecial() {
+function renderSpecial() { if (!document.getElementById('sp-start')) return;
   var start     = document.getElementById('sp-start').value;
   var end       = document.getElementById('sp-end').value;
   var weekly    = parseInt(document.getElementById('sp-weekly').value) || 3;
@@ -8264,14 +8199,15 @@ function _ckFillPct(ymd, slot) {
   var d = new Date(), now = d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60, a = _ppMin(slot);
   return Math.max(0, Math.min(100, Math.round((now - a) / 30 * 100)));
 }
-function _ckFillBg(ymd, slot) {
+function _ckFillCol(mk) { return mk ? 'rgba(47,98,200,0.28)' : 'rgba(26,158,110,0.32)'; }   // 보충은 파랑, 정규는 초록
+function _ckFillBg(ymd, slot, mk) {
   var p = _ckFillPct(ymd, slot);
-  return 'background:linear-gradient(to bottom, rgba(26,158,110,0.32) ' + p + '%, #fff ' + p + '%) !important;';
+  return 'background:linear-gradient(to bottom, ' + _ckFillCol(mk) + ' ' + p + '%, #fff ' + p + '%) !important;';
 }
 function ckFillTick() {
   document.querySelectorAll('.att-block[data-fill]').forEach(function(el) {
     var a = el.getAttribute('data-fill').split('|'), p = _ckFillPct(a[0], a[1]);
-    el.style.setProperty('background', 'linear-gradient(to bottom, rgba(26,158,110,0.32) ' + p + '%, #fff ' + p + '%)', 'important');
+    el.style.setProperty('background', 'linear-gradient(to bottom, ' + _ckFillCol(a[2] === 'mk') + ' ' + p + '%, #fff ' + p + '%)', 'important');
     el.classList.toggle('ck-now', p > 0 && p < 100);
   });
 }
