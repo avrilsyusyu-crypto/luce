@@ -1076,7 +1076,7 @@ input::placeholder { color: var(--muted); }
             <input type="text" id="comp-name" placeholder="예: KMC 한국수학경시"></div>
           <div class="field mt12"><label>날짜</label>
             <div class="cal-wrap" style="display:inline-block;">
-  <button class="cal-input-btn" id="comp-date-btn" onclick="openCal('comp-date',null,event)" style="font-size:13px;padding:7px 11px;"><span>대회 날짜</span></button>
+  <button class="cal-input-btn" id="comp-date-btn" onclick="openCal('comp-date',function(){var v=document.getElementById('comp-score').value;if(v)previewAward(v);},event)" style="font-size:13px;padding:7px 11px;"><span>대회 날짜</span></button>
   <input type="hidden" id="comp-date" value="">
 </div></div>
           <div class="grid2 mt12">
@@ -5756,29 +5756,40 @@ function previewAward(val) {
   if (!el) return;
   if (!val) { el.innerHTML = ''; return; }
   var s = parseFloat(val);
-  var award = scoreToAward(s);
+  var cDate = (document.getElementById('comp-date') || {}).value || '';
+  var cut = awardCut(cDate);
+  var award = scoreToAward(s, cDate);
   var disc  = awardToDiscount(award);
   var colors = {'대상':'var(--yellow)','금상':'var(--yellow)','은상':'#888','동상':'#a0764a','장려':'var(--accent)','':`var(--muted)`};
   var color = colors[award] || 'var(--muted)';
-  var label = award ? award : (s < 60 ? '해당 없음' : '');
+  var label = award ? award : '';
   var discStr = disc > 0 ? ' — 할인 <strong>' + disc.toLocaleString() + '원</strong>' : (award && disc===0 ? ' — 할인 없음' : '');
   el.innerHTML = label
     ? '<span style="font-size:13px;font-weight:700;color:'+color+';">'+label+'</span>' + discStr
-    : '<span style="font-size:12px;color:var(--muted);">60점 미만 — 수상 없음</span>';
+    : '<span style="font-size:12px;color:var(--muted);">' + cut.장려 + '점 미만 — 수상 없음</span>';
+  el.innerHTML += '<div style="font-size:11px;color:var(--muted);margin-top:3px;">' + (cut.isNew ? '새 수상 기준 (2027년 1월~)' : '예전 수상 기준 (2026년까지)') + '</div>';
   // comp-award 셀렉트도 자동 선택
   var selEl = document.getElementById('comp-award');
-  if (selEl && award) selEl.value = award;
+  if (selEl) selEl.value = award;
 }
 
 // 점수 → 수상 자동 판정
-function scoreToAward(score) {
-  if (score === null || score === undefined) return '';
-  var s = parseFloat(score);
-  if (s >= 100) return '대상';
-  if (s >= 95)  return '금상';
-  if (s >= 85)  return '은상';
-  if (s >= 70)  return '동상';
-  if (s >= 60)  return '장려';
+// KMM 수상 기준 — 2027년 1월 제22회(응시 1/25~1/31)부터 새 기준
+//   새 기준: 대상 100 · 금상 94~99 · 은상 84~93 · 동상 70~83 · 장려 50~69
+//   예전 기준: 대상 100 · 금상 95~99 · 은상 85~94 · 동상 70~84 · 장려 60~69
+var AWARD_NEW_FROM = '2027-01-01';
+function awardCut(date) {
+  var nw = !date || date >= AWARD_NEW_FROM;   // 날짜를 아직 안 골랐으면 새 기준
+  return nw ? { 금상: 94, 은상: 84, 동상: 70, 장려: 50, isNew: true } : { 금상: 95, 은상: 85, 동상: 70, 장려: 60, isNew: false };
+}
+function scoreToAward(score, date) {
+  if (score === null || score === undefined || score === '') return '';
+  var s = parseFloat(score), c = awardCut(date);
+  if (s >= 100)  return '대상';
+  if (s >= c.금상) return '금상';
+  if (s >= c.은상) return '은상';
+  if (s >= c.동상) return '동상';
+  if (s >= c.장려) return '장려';
   return '';
 }
 
@@ -5803,11 +5814,7 @@ function saveCompRecord() {
 
   // 점수 입력 시 수상 자동 판정 (수상 선택이 없을 때만)
   if (scoreNum !== null && !award) {
-    award = scoreToAward(scoreNum);
-  }
-  // 점수로 수상 판정했을 때 선택된 수상이 없으면 자동값 사용
-  if (scoreNum !== null && award === '') {
-    award = scoreToAward(scoreNum);
+    award = scoreToAward(scoreNum, date);
   }
 
   var d = loadGradeData();
@@ -5837,8 +5844,8 @@ function saveCompRecord() {
     var msg = '';
     if (disc > 0) {
       msg = award + ' 🎉 경시 할인 ' + disc.toLocaleString() + '원 자동 적용!';
-    } else if (scoreNum !== null && scoreNum < 60) {
-      msg = '점수 ' + scoreNum + '점 — 할인 미적용 (60점 미만)';
+    } else if (scoreNum !== null && scoreNum < awardCut(date).장려) {
+      msg = '점수 ' + scoreNum + '점 — 할인 미적용 (' + awardCut(date).장려 + '점 미만)';
     } else {
       msg = award ? (award + ' — 원비 할인 없음') : '기록 추가됨';
     }
