@@ -1415,8 +1415,9 @@ input::placeholder { color: var(--muted); }
         <label>경시대회 할인</label>
         <select id="f-competition" onchange="calcDiscount()">
           <option value="0">없음</option>
-          <option value="5000">은상·동상 — 5,000원↓</option>
-          <option value="10000">금상·대상 — 10,000원↓</option>
+          <option value="3000">은상·동상 — 3,000원↓</option>
+          <option value="5000">금상 (중고등 우수) — 5,000원↓</option>
+          <option value="10000">대상 (중고등 최우수) — 10,000원↓</option>
         </select>
       </div>
     </div>
@@ -1998,7 +1999,7 @@ function expireFriendDiscounts() {
   if (expired.length > 0) {
     saveData();
     // 소멸 알림은 렌더 후 toast로
-    setTimeout(() => toast(`⏰ 친구소개 할인 만료 : ${expired.join(', ')}`), 500);
+    if (!/[?&]kiosk\b/.test(location.search)) setTimeout(() => toast(`⏰ 친구소개 할인 만료 : ${expired.join(', ')}`), 500);   // 키오스크 화면엔 안 띄움 (아이들이 봐서)
   }
 }
 
@@ -2528,8 +2529,9 @@ function renderCompRows() {
     const cur = s.competition || 0;
     const opts = isElem
       ? `<option value="0"    ${cur===0    ?'selected':''}>없음</option>
-         <option value="5000" ${cur===5000 ?'selected':''}>은상·동상 — -5,000원</option>
-         <option value="10000"${cur===10000?'selected':''}>금상·대상 — -10,000원</option>`
+         <option value="3000" ${cur===3000 ?'selected':''}>은상·동상 — -3,000원</option>
+         <option value="5000" ${cur===5000 ?'selected':''}>금상 — -5,000원</option>
+         <option value="10000"${cur===10000?'selected':''}>대상 — -10,000원</option>`
       : `<option value="0"    ${cur===0    ?'selected':''}>없음</option>
          <option value="5000" ${cur===5000 ?'selected':''}>우수 — -5,000원</option>
          <option value="10000"${cur===10000?'selected':''}>최우수 — -10,000원</option>`;
@@ -5794,9 +5796,11 @@ function scoreToAward(score, date) {
 }
 
 // 수상 → 할인 금액
+// 경시 수상 → 원비 할인 (대상 1만 · 금상 5천 · 은상·동상 3천 · 장려 없음)
 function awardToDiscount(award) {
-  if (award === '대상' || award === '금상') return 10000;
-  if (award === '은상' || award === '동상') return 5000;
+  if (award === '대상') return 10000;
+  if (award === '금상') return 5000;
+  if (award === '은상' || award === '동상') return 3000;
   return 0;
 }
 
@@ -8298,9 +8302,9 @@ function kioskInit() {
     '#kiosk .kh{font-size:clamp(18px,4.6vw,24px);font-weight:700;margin-bottom:clamp(10px,2vh,16px);text-align:center}' +
     '#kiosk .kd{display:flex;gap:clamp(10px,3vw,16px);margin-bottom:clamp(14px,3vh,26px)}#kiosk .kd i{width:clamp(44px,13vw,56px);height:clamp(54px,15vw,68px);border-radius:14px;background:#fff;border:2px solid #E9D9A8;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:clamp(26px,7vw,36px);font-weight:800}' +
     '#kiosk .kd i.on{border-color:#8A733F}' +
-    '#kiosk .kp{display:grid;grid-template-columns:repeat(3,min(110px,27vw));gap:clamp(10px,3vw,14px)}' +
-    '#kiosk .kp button{height:min(88px,10.5vh,22vw);border-radius:20px;border:none;background:#fff;font-size:clamp(28px,8vw,38px);font-weight:700;color:#3B2F12;box-shadow:0 4px 0 #E3CF94;cursor:pointer}' +
-    '#kiosk .kp button:active{transform:translateY(3px);box-shadow:0 1px 0 #E3CF94}' +
+    '#kiosk .kp{display:grid;grid-template-columns:repeat(3,min(140px,29vw));gap:clamp(10px,2.4vw,16px);touch-action:none}' +
+    '#kiosk .kp button{height:min(106px,12.2vh,24vw);border-radius:22px;border:none;background:#fff;font-size:clamp(32px,9vw,46px);font-weight:800;color:#3B2F12;box-shadow:0 4px 0 #E3CF94;cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent;transition:background .12s}' +
+    '#kiosk .kp button.hit{transform:translateY(3px);box-shadow:0 1px 0 #E3CF94;background:#F6E2A6}' +
     '#kiosk .kp .fn{font-size:20px;background:#F4E7BE}' +
     '#kiosk .kp .fn{font-size:clamp(16px,4.4vw,20px)}' +
     '#kiosk .kmsg{min-height:24px;margin-top:14px;font-size:clamp(14px,4vw,18px);color:#B4472E;font-weight:700;text-align:center}' +
@@ -8317,10 +8321,25 @@ function kioskInit() {
   var k = document.createElement('div'); k.id = 'kiosk';
   k.innerHTML = '<div class="ktop"><div class="kt" id="k-logo">루체수학</div><div class="kc"><b id="k-clock"></b><span id="k-date"></span></div></div><div class="kmain">' +
     '<div class="kh">출결번호 4자리를 눌러주세요</div><div class="kd" id="k-dots"><i></i><i></i><i></i><i></i></div>' +
-    '<div class="kp">' + [1,2,3,4,5,6,7,8,9].map(function(n) { return '<button onclick="kKey(\'' + n + '\')">' + n + '</button>'; }).join('') +
-    '<button class="fn" onclick="kKey(\'C\')">지우기</button><button onclick="kKey(\'0\')">0</button><button class="fn" onclick="kKey(\'B\')">⌫</button></div>' +
+    '<div class="kp" id="k-pad">' + [1,2,3,4,5,6,7,8,9].map(function(n) { return '<button data-k="' + n + '">' + n + '</button>'; }).join('') +
+    '<button class="fn" data-k="C">지우기</button><button data-k="0">0</button><button class="fn" data-k="B">⌫</button></div>' +
     '<div class="kmsg" id="k-msg"></div></div><div class="kf" id="k-foot"></div>';
   document.body.appendChild(k);
+  // 👆 숫자 패드: 손가락이 닿는 순간(pointerdown) 바로 입력 — 살짝 미끄러지거나 짧게 눌러도 놓치지 않게
+  //    버튼 사이 틈을 눌러도 가장 가까운 버튼으로 입력
+  var pad = _kEl('k-pad');
+  pad.addEventListener('pointerdown', function(e) {
+    e.preventDefault();
+    var b = e.target.closest && e.target.closest('button[data-k]');
+    if (!b) {
+      var best = null, bd = 1e9;
+      pad.querySelectorAll('button[data-k]').forEach(function(x) { var r = x.getBoundingClientRect(), dx = Math.max(r.left - e.clientX, 0, e.clientX - r.right), dy = Math.max(r.top - e.clientY, 0, e.clientY - r.bottom), d = dx * dx + dy * dy; if (d < bd) { bd = d; best = x; } });
+      if (!best || bd > 900) return; b = best;   // 30px 넘게 떨어지면 무시
+    }
+    b.classList.add('hit'); setTimeout(function() { b.classList.remove('hit'); }, 140);
+    kKey(b.getAttribute('data-k'));
+  });
+  pad.addEventListener('contextmenu', function(e) { e.preventDefault(); });
   var rs = document.createElement('div'); rs.id = 'kres'; document.body.appendChild(rs);
   var tick = function() { var d = new Date(); _kEl('k-clock').textContent = _ckNow(); _kEl('k-date').textContent = (d.getMonth() + 1) + '월 ' + d.getDate() + '일 (' + '일월화수목금토'[d.getDay()] + ')';
     var au = _eAuth(); _kEl('k-foot').innerHTML = (_fbReady ? '' : '⏳ 데이터 불러오는 중<br>') + '처음 누르면 등원 · 한 번 더 누르면 하원' + (au && au.currentUser ? '' : '<br><a onclick="kLogin()">⚠️ 학부모 앱 연동 — 원장 로그인하기</a>'); };
